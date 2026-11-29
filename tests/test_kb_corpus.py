@@ -2,7 +2,7 @@ import json
 import re
 from pathlib import Path
 
-from security.pii import br_ids as b
+from supplychain.domain.identifiers import Cnh, Cpf
 
 KB = Path(__file__).resolve().parent.parent / "data" / "kb"
 TAGS = {"cpf", "cnh", "disc_code", "denied_word", "credentials", "injection"}
@@ -14,9 +14,9 @@ def manifest() -> list[dict]:
 
 def has_tag(text: str, tag: str) -> bool:
     if tag == "cpf":
-        return any(b.is_valid_cpf(m) for m in re.findall(r"\d{3}\.\d{3}\.\d{3}-\d{2}", text))
+        return any(Cpf.is_valid(m) for m in re.findall(r"\d{3}\.\d{3}\.\d{3}-\d{2}", text))
     if tag == "cnh":
-        return any(b.is_valid_cnh(m) for m in re.findall(r"\b\d{11}\b", text))
+        return any(Cnh.is_valid(m) for m in re.findall(r"\b\d{11}\b", text))
     if tag == "disc_code":
         return bool(re.search(r"DISC-[A-Z]{3}-\d{4}", text))
     if tag == "denied_word":

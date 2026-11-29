@@ -2,6 +2,13 @@ version = 1
 revision = 3
 requires-python = ">=3.12"
 
+[manifest]
+members = [
+    "secure-agentic-supply-chain",
+    "supplychain-datagen",
+    "supplychain-domain",
+]
+
 [[package]]
 name = "colorama"
 version = "0.4.6"
@@ -77,22 +84,46 @@ wheels = [
 
 [[package]]
 name = "secure-agentic-supply-chain"
-version = "0.0.1"
+version = "0.1.0"
 source = { virtual = "." }
+dependencies = [
+    { name = "supplychain-datagen" },
+    { name = "supplychain-domain" },
+]
 
 [package.dev-dependencies]
-data = [
-    { name = "faker" },
-]
 dev = [
     { name = "pytest" },
 ]
 
 [package.metadata]
+requires-dist = [
+    { name = "supplychain-datagen", editable = "tools/datagen" },
+    { name = "supplychain-domain", editable = "packages/domain" },
+]
 
 [package.metadata.requires-dev]
-data = [{ name = "faker", specifier = ">=30" }]
 dev = [{ name = "pytest", specifier = ">=8" }]
+
+[[package]]
+name = "supplychain-datagen"
+version = "0.1.0"
+source = { editable = "tools/datagen" }
+dependencies = [
+    { name = "faker" },
+    { name = "supplychain-domain" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "faker", specifier = "==40.63.0" },
+    { name = "supplychain-domain", editable = "packages/domain" },
+]
+
+[[package]]
+name = "supplychain-domain"
+version = "0.1.0"
+source = { editable = "packages/domain" }
 
 [[package]]
 name = "tzdata"

@@ -3,10 +3,11 @@ from pathlib import Path
 
 import pytest
 
-from data import generate as g
-from security.pii import br_ids as b
+from supplychain.datagen import tables as g
+from supplychain.datagen import writer
+from supplychain.domain.identifiers import Cnh, Cnpj, Cpf, Plate
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[3]
 
 
 @pytest.fixture(scope="module")
@@ -21,9 +22,9 @@ def test_counts(tables):
 
 
 def test_all_ids_valid(tables):
-    assert all(b.is_valid_cnpj(s["cnpj"]) for s in tables["suppliers"])
-    assert all(b.is_valid_cpf(p["cpf"]) for t in ("drivers", "customers") for p in tables[t])
-    assert all(b.is_valid_cnh(d["cnh"]) and b.is_valid_plate(d["plate"]) for d in tables["drivers"])
+    assert all(Cnpj.is_valid(s["cnpj"]) for s in tables["suppliers"])
+    assert all(Cpf.is_valid(p["cpf"]) for t in ("drivers", "customers") for p in tables[t])
+    assert all(Cnh.is_valid(d["cnh"]) and Plate.is_valid(d["plate"]) for d in tables["drivers"])
 
 
 def test_ids_are_unique(tables):
@@ -56,7 +57,17 @@ def test_seeded_strings(tables):
 
 
 def test_committed_data_matches_generator(tmp_path):
-    written = g.write(g.generate(), tmp_path)
+    written = writer.write(g.generate(), tmp_path)
     assert sorted(p.name for p in written) == sorted(p.name for p in (ROOT / "data/generated").glob("*.jsonl"))
     for p in written:
         assert p.read_bytes() == (ROOT / "data/generated" / p.name).read_bytes(), p.name
+
+
+def test_generated_identifiers():
+    import random
+
+    from supplychain.datagen.identifiers import make_cnh, make_plate
+
+    rng = random.Random(7)
+    assert all(Cnh.is_valid(make_cnh(rng)) for _ in range(200))
+    assert all(Plate.is_valid(make_plate(rng, mercosul=m)) for m in (True, False) for _ in range(50))

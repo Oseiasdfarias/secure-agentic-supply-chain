@@ -1,17 +1,24 @@
 [project]
 name = "secure-agentic-supply-chain"
-version = "0.0.1"
+version = "0.1.0"
 description = "Local-first, AgentCore-ready multi-agent system with security and LGPD privacy by design."
 requires-python = ">=3.12"
-dependencies = []
+dependencies = ["supplychain-domain", "supplychain-datagen"]
 
 [dependency-groups]
 dev = ["pytest>=8"]
-data = ["faker>=30"]
 
 [tool.uv]
 package = false
 
+[tool.uv.workspace]
+members = ["packages/*", "tools/*"]
+
+[tool.uv.sources]
+supplychain-domain = { workspace = true }
+supplychain-datagen = { workspace = true }
+
 [tool.pytest.ini_options]
-testpaths = ["tests"]
-pythonpath = [".", "tests", "src"]
+testpaths = ["packages", "tools", "tests"]
+addopts = "--import-mode=importlib"
+pythonpath = ["tests"]

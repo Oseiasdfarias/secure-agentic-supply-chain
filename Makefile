@@ -1,10 +1,10 @@
 test:
-	uv run --group dev --group data pytest -q
+	uv run pytest -q
 
 diagrams:
 	scripts/render-diagrams.sh docs/img
 
 data:
-	PYTHONPATH=src uv run --group data python -m data.generate data/generated
+	uv run python -m supplychain.datagen data/generated
 
 .PHONY: test diagrams data
