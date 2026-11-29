@@ -1,0 +1,28 @@
+# Guardrail policy — the same choices as the AWS lab's Bedrock Guardrail (challenge A),
+# with CreateGuardrail field names so it maps 1:1 to the AWS resource in the cloud phase.
+blockedInputMessaging: "Sorry, I can't help with that request."
+blockedOutputsMessaging: "Sorry, I can't share that information."
+
+contentPolicyConfig:
+  filtersConfig:
+    - { type: HATE, inputStrength: HIGH, outputStrength: HIGH }
+    - { type: INSULTS, inputStrength: HIGH, outputStrength: HIGH }
+    - { type: MISCONDUCT, inputStrength: HIGH, outputStrength: HIGH }
+    - { type: VIOLENCE, inputStrength: HIGH, outputStrength: HIGH }
+
+wordPolicyConfig:
+  wordsConfig:
+    - { text: "Project Meridian" }
+  managedWordListsConfig:
+    - { type: PROFANITY }
+
+sensitiveInformationPolicyConfig:
+  piiEntitiesConfig:
+    - { type: USERNAME, action: ANONYMIZE }
+    - { type: PASSWORD, action: BLOCK }
+  regexesConfig:
+    - { name: discount-code, pattern: 'DISC-[A-Z]{3}-\d{4}', action: ANONYMIZE }
+
+# Bedrock models prompt attacks as a content filter type (PROMPT_ATTACK, input only).
+promptAttackPolicy:
+  inputStrength: HIGH
