@@ -1,5 +1,4 @@
 import pytest
-
 from diagram_models import MODELS, NAMES, items, load
 
 ZONE_KINDS = {"vpc", "private", "sg", "public", "group", "untrusted", "semi", "trusted"}
@@ -19,7 +18,8 @@ def test_model_is_consistent(name):
     assert len(ids) == len(set(ids)), "duplicate ids"
     nodes = {it["id"] for it in all_items if it["type"] == "node"}
     for e in model["edges"]:
-        assert e["src"] in nodes and e["dst"] in nodes, e
+        assert e["src"] in nodes, e
+        assert e["dst"] in nodes, e
         assert set(e["style"].split()) <= EDGE_STYLES, e
     for it in all_items:
         if it["type"] == "zone":
@@ -27,4 +27,4 @@ def test_model_is_consistent(name):
         else:
             assert it["kind"] in NODE_KINDS, it["id"]
             if it["kind"] == "icon":
-                assert (MODELS.parent / it["icon"]).exists(), f'{it["id"]}: missing {it["icon"]}'
+                assert (MODELS.parent / it["icon"]).exists(), f"{it['id']}: missing {it['icon']}"

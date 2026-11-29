@@ -5,7 +5,7 @@ class DomainError(Exception):
     """Base class for every domain rule violation."""
 
 
-class InvalidIdentifier(DomainError):
+class InvalidIdentifierError(DomainError):
     """An identifier failed format or check-digit validation."""
 
     def __init__(self, kind: str) -> None:

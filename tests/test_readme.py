@@ -15,14 +15,22 @@ def test_readme_images_exist():
 def test_readme_sections_in_order():
     heads = re.findall(r"^## (.+)$", README.read_text(), re.M)
     assert heads == [
-        "Why", "Architecture", "Security by design", "Tech stack", "Roadmap",
-        "Getting started", "Diagrams as code", "Design decisions", "Disclaimer", "License",
+        "Why",
+        "Architecture",
+        "Security by design",
+        "Tech stack",
+        "Roadmap",
+        "Getting started",
+        "Diagrams as code",
+        "Design decisions",
+        "Disclaimer",
+        "License",
     ]
 
 
 def test_readme_relative_links_resolve():
     links = re.findall(r"\]\((?!https?://|#)([^)\s]+)\)", README.read_text())
-    missing = [l for l in links if not (ROOT / l.split("#")[0]).exists()]
+    missing = [link for link in links if not (ROOT / link.split("#")[0]).exists()]
     assert missing == []
 
 

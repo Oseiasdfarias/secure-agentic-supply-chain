@@ -17,7 +17,12 @@ def tables():
 
 def test_counts(tables):
     assert {k: len(v) for k, v in tables.items()} == {
-        "suppliers": 20, "drivers": 30, "customers": 100, "inventory": 50, "orders": 300, "inspections": 80,
+        "suppliers": 20,
+        "drivers": 30,
+        "customers": 100,
+        "inventory": 50,
+        "orders": 300,
+        "inspections": 80,
     }
 
 
@@ -40,10 +45,14 @@ def test_ids_are_unique(tables):
 def test_referential_integrity(tables):
     ids = {t: {r["id"] for r in rows} for t, rows in tables.items()}
     for o in tables["orders"]:
-        assert o["customer_id"] in ids["customers"] and o["driver_id"] in ids["drivers"]
-        assert o["items"] and all(i["sku"] in ids["inventory"] and i["qty"] > 0 for i in o["items"])
+        assert o["customer_id"] in ids["customers"]
+        assert o["driver_id"] in ids["drivers"]
+        assert o["items"]
+        assert all(i["sku"] in ids["inventory"] and i["qty"] > 0 for i in o["items"])
     assert all(s["supplier_id"] in ids["suppliers"] for s in tables["inventory"])
-    assert all(q["supplier_id"] in ids["suppliers"] and q["sku"] in ids["inventory"] for q in tables["inspections"])
+    assert all(
+        q["supplier_id"] in ids["suppliers"] and q["sku"] in ids["inventory"] for q in tables["inspections"]
+    )
 
 
 def test_deterministic():
@@ -58,7 +67,9 @@ def test_seeded_strings(tables):
 
 def test_committed_data_matches_generator(tmp_path):
     written = writer.write(g.generate(), tmp_path)
-    assert sorted(p.name for p in written) == sorted(p.name for p in (ROOT / "data/generated").glob("*.jsonl"))
+    assert sorted(p.name for p in written) == sorted(
+        p.name for p in (ROOT / "data/generated").glob("*.jsonl")
+    )
     for p in written:
         assert p.read_bytes() == (ROOT / "data/generated" / p.name).read_bytes(), p.name
 

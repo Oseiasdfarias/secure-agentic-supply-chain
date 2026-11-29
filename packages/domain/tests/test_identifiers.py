@@ -2,7 +2,7 @@ import random
 
 import pytest
 
-from supplychain.domain.errors import InvalidIdentifier
+from supplychain.domain.errors import InvalidIdentifierError
 from supplychain.domain.identifiers import Cnh, Cnpj, Cpf, Plate
 
 
@@ -11,25 +11,38 @@ def test_cpf_accepts_both_formats(value):
     assert Cpf.is_valid(value)
 
 
-@pytest.mark.parametrize("value", ["529.982.247-24", "111.111.111-11", "00000000000", "5299822472", "529982247251"])
+@pytest.mark.parametrize(
+    "value", ["529.982.247-24", "111.111.111-11", "00000000000", "5299822472", "529982247251"]
+)
 def test_cpf_rejects_invalid(value):
     assert not Cpf.is_valid(value)
 
 
-@pytest.mark.parametrize("value", ["(52) 99822-4725", "CPF 529.982.247-25", "529 982 247 25", "529.982.24725"])
+@pytest.mark.parametrize(
+    "value", ["(52) 99822-4725", "CPF 529.982.247-25", "529 982 247 25", "529.982.24725"]
+)
 def test_cpf_rejects_non_canonical(value):
     assert not Cpf.is_valid(value)
 
 
-@pytest.mark.parametrize("value", ["11.222.333/0001-81", "11222333000181", "12.ABC.345/01DE-35", "12ABC34501DE35"])
+@pytest.mark.parametrize(
+    "value", ["11.222.333/0001-81", "11222333000181", "12.ABC.345/01DE-35", "12ABC34501DE35"]
+)
 def test_cnpj_valid(value):
     assert Cnpj.is_valid(value)
 
 
 @pytest.mark.parametrize(
     "value",
-    ["11.222.333/0001-82", "00.000.000/0000-00", "1122233300018", "12.ABC.345/01DE-36", "12.ABC.345/01DE-3A",
-     "1@.ABC.345/01DE-35", "11.222.333.0001-81"],
+    [
+        "11.222.333/0001-82",
+        "00.000.000/0000-00",
+        "1122233300018",
+        "12.ABC.345/01DE-36",
+        "12.ABC.345/01DE-3A",
+        "1@.ABC.345/01DE-35",
+        "11.222.333.0001-81",
+    ],
 )
 def test_cnpj_invalid(value):
     assert not Cnpj.is_valid(value)
@@ -61,7 +74,8 @@ def test_cnh_flipped_digit_is_invalid():
 
 
 @pytest.mark.parametrize(
-    ("value", "ok"), [("ABC1D23", True), ("ABC-1234", True), ("ABC1234", True), ("AB1C234", False), ("ABCD123", False)]
+    ("value", "ok"),
+    [("ABC1D23", True), ("ABC-1234", True), ("ABC1234", True), ("AB1C234", False), ("ABCD123", False)],
 )
 def test_plates(value, ok):
     assert Plate.is_valid(value) is ok
@@ -76,14 +90,14 @@ def test_outer_whitespace_ok():
 
 
 def test_errors_do_not_echo_value():
-    with pytest.raises(InvalidIdentifier) as exc:
+    with pytest.raises(InvalidIdentifierError) as exc:
         Cpf.parse("529.982.247-24")
     assert "529" not in str(exc.value)
     assert str(exc.value) == "invalid CPF"
 
 
 def test_direct_construction_validates():
-    with pytest.raises(InvalidIdentifier):
+    with pytest.raises(InvalidIdentifierError):
         Cpf("123")
 
 

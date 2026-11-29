@@ -1,0 +1,11 @@
+# Secret scanning. Synthetic test data contains fake credentials and personal data on purpose.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Deliberately fake data used by tests (never real secrets)"
+paths = [
+  '''^data/kb/''',
+  '''^data/generated/''',
+  '''(^|/)tests/''',
+]

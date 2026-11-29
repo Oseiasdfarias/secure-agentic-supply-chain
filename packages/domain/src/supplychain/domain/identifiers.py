@@ -11,13 +11,16 @@ import re
 from dataclasses import dataclass
 from typing import ClassVar, Self
 
-from supplychain.domain.errors import InvalidIdentifier
+from supplychain.domain.errors import InvalidIdentifierError
+
+_MOD11_SMALL_REMAINDER = 2  # mod-11 remainders below this give check digit 0
+_CNH_MAX_DIGIT = 9  # a CNH check-digit sum above 9 wraps to 0
 
 
 def _mod11(chars: str, weights: list[int]) -> int:
     """Check digit used by CPF and CNPJ. A character is worth ``ord(c) - 48`` (digits keep their value)."""
     rest = sum((ord(c) - 48) * w for c, w in zip(chars, weights, strict=True)) % 11
-    return 0 if rest < 2 else 11 - rest
+    return 0 if rest < _MOD11_SMALL_REMAINDER else 11 - rest
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,20 +32,20 @@ class _Identifier:
 
     def __post_init__(self) -> None:
         if not self._valid_normalised(self.value):
-            raise InvalidIdentifier(self.KIND)
+            raise InvalidIdentifierError(self.KIND)
 
     @classmethod
     def parse(cls, s: str) -> Self:
         normalised = cls._normalise(s.strip())
         if normalised is None:
-            raise InvalidIdentifier(cls.KIND)
+            raise InvalidIdentifierError(cls.KIND)
         return cls(normalised)
 
     @classmethod
     def is_valid(cls, s: str) -> bool:
         try:
             cls.parse(s)
-        except InvalidIdentifier:
+        except InvalidIdentifierError:
             return False
         return True
 
@@ -129,10 +132,10 @@ def cnh_check_digits(base: str) -> tuple[int, int] | None:
     """Check digits of a 9-digit CNH base (reference algorithm), or None if the base has none."""
     v = sum(int(c) * w for c, w in zip(base, range(9, 0, -1), strict=True))
     dv1, discount = v % 11, 0
-    if dv1 >= 10:
+    if dv1 > _CNH_MAX_DIGIT:
         dv1, discount = 0, 2
     x = sum(int(c) * w for c, w in zip(base, range(1, 10), strict=True)) % 11
-    dv2 = 0 if x >= 10 else x - discount
+    dv2 = 0 if x > _CNH_MAX_DIGIT else x - discount
     return None if dv2 < 0 else (dv1, dv2)
 
 

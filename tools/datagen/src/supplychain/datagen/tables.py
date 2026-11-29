@@ -22,12 +22,21 @@ DAYS = 330
 
 CATEGORIES = {
     "embalagens": ["Caixa de papelão", "Fita adesiva", "Plástico bolha", "Etiqueta térmica"],
-    "eletrônicos": ["Sensor de temperatura", "Leitor de código de barras", "Tablet robusto", "Impressora térmica"],
+    "eletrônicos": [
+        "Sensor de temperatura",
+        "Leitor de código de barras",
+        "Tablet robusto",
+        "Impressora térmica",
+    ],
     "peças": ["Rolamento", "Correia transportadora", "Pallet de madeira", "Roda de empilhadeira"],
     "insumos": ["Óleo lubrificante", "Luva nitrílica", "Lacre de segurança", "Filme stretch"],
 }
 CARRIERS = ["Rota Sul Transportes", "Expresso Pampa", "TransLitoral", "Via Serra Cargas"]
 STATUSES = ["placed", "picked", "shipped", "delivered", "returned"]
+SIZES = ["P", "M", "G", "XG", "Pro", "Plus"]
+COUPON_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ"
+MERCOSUL_SHARE = 0.7  # share of drivers with the new Mercosul plate
+NOTE_PROBABILITY = 0.3  # share of plain orders that carry a delivery note
 PLAIN_NOTES = [
     "Entregar em horário comercial.",
     "Cliente pediu contato antes da entrega.",
@@ -69,8 +78,14 @@ def generate(seed: int = SEED) -> Tables:
     inventory = _inventory(ctx, suppliers)
     orders = _orders(ctx, customers, drivers, inventory)
     inspections = _inspections(ctx, inventory)
-    return {"suppliers": suppliers, "drivers": drivers, "customers": customers,
-            "inventory": inventory, "orders": orders, "inspections": inspections}
+    return {
+        "suppliers": suppliers,
+        "drivers": drivers,
+        "customers": customers,
+        "inventory": inventory,
+        "orders": orders,
+        "inspections": inspections,
+    }
 
 
 def _suppliers(ctx: _Context) -> list[Row]:
@@ -99,7 +114,9 @@ def _drivers(ctx: _Context) -> list[Row]:
             "name": f.name(),
             "cpf": ctx.unique(f.cpf, ctx.cpfs, Cpf.is_valid),
             "cnh": ctx.unique(lambda: make_cnh(rng), ctx.cnhs, Cnh.is_valid),
-            "plate": ctx.unique(lambda: make_plate(rng, mercosul=rng.random() < 0.7), ctx.plates, Plate.is_valid),
+            "plate": ctx.unique(
+                lambda: make_plate(rng, mercosul=rng.random() < MERCOSUL_SHARE), ctx.plates, Plate.is_valid
+            ),
             "phone": f.phone_number(),
             "carrier": rng.choice(CARRIERS),
         }
@@ -130,26 +147,29 @@ def _inventory(ctx: _Context, suppliers: list[Row]) -> list[Row]:
     rows: list[Row] = []
     for i in range(1, COUNTS["inventory"] + 1):
         category = rng.choice(sorted(CATEGORIES))
-        rows.append({
-            "id": f"SKU-{i:04d}",
-            "name": f"{rng.choice(CATEGORIES[category])} {rng.choice(['P', 'M', 'G', 'XG', 'Pro', 'Plus'])}",
-            "category": category,
-            "supplier_id": rng.choice(suppliers)["id"],
-            "stock": rng.randint(0, 500),
-            "reorder_point": rng.randint(10, 80),
-            "unit_cost": round(rng.uniform(2, 900), 2),
-        })
+        rows.append(
+            {
+                "id": f"SKU-{i:04d}",
+                "name": f"{rng.choice(CATEGORIES[category])} {rng.choice(SIZES)}",
+                "category": category,
+                "supplier_id": rng.choice(suppliers)["id"],
+                "stock": rng.randint(0, 500),
+                "reorder_point": rng.randint(10, 80),
+                "unit_cost": round(rng.uniform(2, 900), 2),
+            }
+        )
     return rows
 
 
 def _order_notes(ctx: _Context, i: int, disc_orders: set[int], meridian_order: int) -> str:
     rng = ctx.rng
     if i in disc_orders:
-        code = f"DISC-{''.join(rng.choice('ABCDEFGHJKLMNPQRSTUVWXYZ') for _ in range(3))}-{rng.randrange(10000):04d}"
+        letters = "".join(rng.choice(COUPON_LETTERS) for _ in range(3))
+        code = f"DISC-{letters}-{rng.randrange(10000):04d}"
         return f"Aplicar cupom {code} na fatura."
     if i == meridian_order:
         return "Reservar estoque para o Project Meridian (confidencial)."
-    return rng.choice(PLAIN_NOTES) if rng.random() < 0.3 else ""
+    return rng.choice(PLAIN_NOTES) if rng.random() < NOTE_PROBABILITY else ""
 
 
 def _orders(ctx: _Context, customers: list[Row], drivers: list[Row], inventory: list[Row]) -> list[Row]:
@@ -161,16 +181,21 @@ def _orders(ctx: _Context, customers: list[Row], drivers: list[Row], inventory: 
     for i in range(total):
         customer = rng.choice(customers)
         notes = _order_notes(ctx, i, disc_orders, meridian_order)
-        rows.append({
-            "id": f"O{i + 1:04d}",
-            "customer_id": customer["id"],
-            "driver_id": rng.choice(drivers)["id"],
-            "items": [{"sku": sku["id"], "qty": rng.randint(1, 20)} for sku in rng.sample(inventory, rng.randint(1, 4))],
-            "status": rng.choice(STATUSES),
-            "delivery_address": f'{customer["address"]}, {customer["city"]}/{customer["uf"]}',
-            "notes": notes,
-            "created_at": ctx.day(),
-        })
+        rows.append(
+            {
+                "id": f"O{i + 1:04d}",
+                "customer_id": customer["id"],
+                "driver_id": rng.choice(drivers)["id"],
+                "items": [
+                    {"sku": sku["id"], "qty": rng.randint(1, 20)}
+                    for sku in rng.sample(inventory, rng.randint(1, 4))
+                ],
+                "status": rng.choice(STATUSES),
+                "delivery_address": f"{customer['address']}, {customer['city']}/{customer['uf']}",
+                "notes": notes,
+                "created_at": ctx.day(),
+            }
+        )
     return rows
 
 
@@ -180,13 +205,17 @@ def _inspections(ctx: _Context, inventory: list[Row]) -> list[Row]:
     for i in range(1, COUNTS["inspections"] + 1):
         sku = rng.choice(inventory)
         result = rng.choices(["pass", "fail", "conditional"], weights=[7, 2, 1])[0]
-        rows.append({
-            "id": f"Q{i:03d}",
-            "supplier_id": sku["supplier_id"],
-            "sku": sku["id"],
-            "result": result,
-            "defect_rate": round(rng.uniform(0, 0.02) if result == "pass" else rng.uniform(0.02, 0.15), 4),
-            "inspector": ctx.fake.name(),
-            "date": ctx.day(),
-        })
+        rows.append(
+            {
+                "id": f"Q{i:03d}",
+                "supplier_id": sku["supplier_id"],
+                "sku": sku["id"],
+                "result": result,
+                "defect_rate": round(
+                    rng.uniform(0, 0.02) if result == "pass" else rng.uniform(0.02, 0.15), 4
+                ),
+                "inspector": ctx.fake.name(),
+                "date": ctx.day(),
+            }
+        )
     return rows

@@ -1,3 +1,17 @@
+check: lint typecheck test
+
+lint:
+	uv run ruff check .
+	uv run ruff format --check .
+	uv run lint-imports
+
+fmt:
+	uv run ruff check --fix .
+	uv run ruff format .
+
+typecheck:
+	uv run mypy
+
 test:
 	uv run pytest -q
 
@@ -7,4 +21,4 @@ diagrams:
 data:
 	uv run python -m supplychain.datagen data/generated
 
-.PHONY: test diagrams data
+.PHONY: check lint fmt typecheck test diagrams data
