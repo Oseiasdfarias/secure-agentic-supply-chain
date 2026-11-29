@@ -1,0 +1,8 @@
+# Illustrative managed-word list (Bedrock's PROFANITY list is maintained by AWS).
+merda
+porra
+caralho
+puta
+fuck
+shit
+bullshit
