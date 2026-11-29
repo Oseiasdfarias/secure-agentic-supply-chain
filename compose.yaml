@@ -93,3 +93,24 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
+
+  opensearch:
+    # The knowledge base's vector store (OpenSearch Serverless in the lab). Single node, 512 MB heap.
+    # The security plugin is off ONLY because the port binds to 127.0.0.1 and M6 moves it to an internal
+    # network; the index holds no personal data (masked at ingestion).
+    image: opensearchproject/opensearch:2.19.2
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+      bootstrap.memory_lock: "false"
+    ports:
+      - "127.0.0.1:9200:9200"
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9200/_cluster/health | grep -q -e green -e yellow"]
+      interval: 10s
+      timeout: 5s
+      retries: 30

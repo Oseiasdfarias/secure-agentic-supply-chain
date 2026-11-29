@@ -24,6 +24,13 @@ data:
 run-tools:
 	uv run python -m supplychain.tools_gateway
 
+run-kb:
+	uv run python -m supplychain.kb_specialist
+
+# chunk, mask and index data/kb into OpenSearch (needs make up and: ollama pull bge-m3)
+ingest:
+	uv run python -m supplychain.kb_specialist ingest
+
 run-orchestrator:
 	uv run python -m supplychain.orchestrator
 
@@ -48,4 +55,4 @@ logs:
 token:
 	@scripts/token.sh $(PERSONA)
 
-.PHONY: check lint fmt typecheck test diagrams data run-tools run-orchestrator ask integration up down logs token
+.PHONY: check lint fmt typecheck test diagrams data run-tools run-kb ingest run-orchestrator ask integration up down logs token

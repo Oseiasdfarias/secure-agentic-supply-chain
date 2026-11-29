@@ -29,3 +29,4 @@ A running record of **how** this project was built, written while each step is i
 | M3 | 04 | [Guardrails: the Bedrock policy, locally](m3/04-guardrails.md) | 2026-11-29 |
 | M3 | 05 | [Security trace, anonymized logs and the attack suite](m3/05-security-trace-and-attacks.md) | 2026-11-29 |
 | M4 | 01 | [Memory that remembers people without knowing who they are](m4/01-memory.md) | 2026-11-29 |
+| M5 | 01 | [A knowledge base that distrusts its own documents](m5/01-knowledge-base-and-a2a.md) | 2026-11-29 |

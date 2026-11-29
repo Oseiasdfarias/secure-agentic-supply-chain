@@ -4,16 +4,13 @@ Needs `make up` and Ollama with the configured model. Skipped unless RUN_INTEGRA
 """
 
 import os
-import subprocess
-from pathlib import Path
 
 import pytest
+from integration_support import GATEWAY, ROOT, ask
 from starlette.testclient import TestClient
 
 from supplychain.orchestrator.main import Settings, create_app
 
-ROOT = Path(__file__).resolve().parents[2]
-GATEWAY = "http://127.0.0.1:8101/mcp"
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.skipif(
@@ -22,33 +19,17 @@ pytestmark = [
 ]
 
 
-def token(persona: str) -> str:
-    out = subprocess.run(
-        [str(ROOT / "scripts/token.sh"), persona], check=True, capture_output=True, text=True
-    )
-    return out.stdout.strip()
-
-
 @pytest.fixture(scope="module")
 def client(tmp_path_factory) -> TestClient:
     settings = Settings(
         gateway_url=GATEWAY,
         llm_provider="ollama",  # pinned: ignore the shell's LLM_PROVIDER
+        kb_specialist_url="",  # the knowledge base has its own tests (test_knowledge_base.py)
         memory_db_path=tmp_path_factory.mktemp("memory") / "memory.sqlite3",
         memory_extraction_delay_seconds=3600,  # the test flushes extraction itself
         request_timeout=360.0,  # a 3B model on CPU can take minutes on a long tool-using answer
     )
     return TestClient(create_app(settings))
-
-
-SESSION_HEADER = "X-Amzn-Bedrock-AgentCore-Runtime-Session-Id"
-
-
-def ask(client: TestClient, persona: str, prompt: str, session: str | None = None) -> dict[str, str]:
-    headers = {"Authorization": f"Bearer {token(persona)}"}
-    if session is not None:
-        headers[SESSION_HEADER] = session
-    return client.post("/invocations", json={"prompt": prompt}, headers=headers).json()
 
 
 def test_analyst_reads_stock(client):
