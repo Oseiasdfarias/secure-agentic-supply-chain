@@ -141,7 +141,7 @@ Base: **OWASP Top 10 for LLM Applications (2025)** e as orientações do OWASP p
 - **Política de dados** em `policy/data-classification.yaml`, com a classe de cada entidade (pessoal, sensível ou público) e a ação (mask, pseudonymize, block ou allow). O código **lê** essa política.
 - **Pseudonimização** determinística **por ator** (`<CPF_1>` é sempre o mesmo CPF para a mesma persona), reversível só pelo vault. **Anonimização** (irreversível) é usada nos logs.
 - **Escopo por ator, não por sessão:** a memória de longo prazo atravessa sessões, então os pseudônimos também precisam atravessar. Escopo por sessão deixaria os records sem sentido na sessão seguinte.
-- **TTL do pseudônimo = expiração da memória.** Quando ele expira, os records que o citam ficam **anonimizados de fato**, porque não há mais como reverter. Esse é o ciclo de vida pseudonimização → anonimização, e um ADR próprio explica.
+- **TTL do pseudônimo = expiração da memória.** Quando ele expira, o token não tem mais como ser revertido. Isso **favorece** a anonimização, mas não a garante: pela LGPD (art. 12), só há anonimização se a reidentificação não for possível por meios razoáveis. Os records precisam estar livres de quase-identificadores que o detector não pegou, e os arquivos de persistência e os backups do vault não podem sobreviver ao TTL. Esse é o ciclo de vida pseudonimização → anonimização, e um ADR próprio explica.
 - **Layout no Valkey:**
   - `pii:{actor}:fwd:{HMAC(valor)}` → token (a busca é pelo HMAC, então o valor claro nunca vira nome de chave);
   - `pii:{actor}:rev:{token}` → AES-GCM(valor).
@@ -235,7 +235,7 @@ secure-agentic-supply-chain/
 - Repositório git próprio (em `projetos/`), com branch `develop` como base de PRs, conforme as regras do usuário. **Começa só local** (`git init` com `main` + `develop`). O remoto no GitHub fica para quando o usuário decidir.
 
 ### 9.1 Esclarecimentos da revisão (decisões minhas)
-- **De-tokenização nas ferramentas:** o LLM só vê pseudônimos (`<CPF_1>`) e chama as ferramentas com eles. O `tools-gateway` está na **zona confiável**: resolve os pseudônimos dos argumentos no vault, executa a ferramenta e pseudonimiza a resposta antes de devolvê-la. Os valores reais existem só no vault, no gateway e nos dados.
+- **De-tokenização nas ferramentas:** o LLM só vê pseudônimos (`<CPF_1>`) e chama as ferramentas com eles. O `tools-gateway` está na **zona confiável**: resolve os pseudônimos dos argumentos no vault, executa a ferramenta e pseudonimiza a resposta antes de devolvê-la. Os valores reais existem no vault, no gateway e nos dados, e também na entrada do orquestrador **até o passo 3**, quando a camada de PII os troca por pseudônimos e os grava no vault pela conta `pii-writer`, que só escreve.
 - **`reveal_*`:** não é uma ferramenta do LLM. É uma ação **do painel**, feita por um humano autorizado. O LLM nunca recebe valores reais.
 - **Identidade e personas:** o Keycloak tem dois clients M2M, cada um representando uma persona:
   - `analyst-client`, só com `supplychain/read`;

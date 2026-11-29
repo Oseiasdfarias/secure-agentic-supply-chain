@@ -2,7 +2,7 @@
 
 A local-first, AgentCore-ready multi-agent system that treats security and LGPD privacy as architecture, not an afterthought.
 
-> **Status:** M0 — architecture and diagrams. Implementation milestones are tracked in the [Roadmap](#roadmap).
+> **Status:** M0 — architecture and diagrams. The sections below describe the **target design**; it is implemented step by step across milestones M1–M7 (see the [Roadmap](#roadmap)).
 
 ## Why
 
@@ -10,7 +10,7 @@ This project started from the hands-on exam lab of the **AWS Agentic AI Demonstr
 
 ## Architecture
 
-**Local (Docker Compose)**: every AWS service has a faithful open-source stand-in, and the default LLM runs on the host with Ollama.
+**Local (Docker Compose)**: each AWS service gets an open-source stand-in chosen to stay close to its AWS behaviour, and the default LLM runs on the host with Ollama. Circled letters Ⓐ–Ⓕ mark the lab challenge each component belongs to.
 
 ![Local architecture](docs/img/local-architecture.png)
 
@@ -33,15 +33,15 @@ This project started from the hands-on exam lab of the **AWS Agentic AI Demonstr
 
 ## Security by design
 
-Every request crosses explicit security layers. The LLM sits **outside** the trust boundary and only ever sees pseudonymized text.
+Every request is designed to cross explicit security layers. The LLM sits **outside** the trust boundary and only ever receives pseudonymized text; tool and specialist results come back through the PII layer before the LLM sees them.
 
 ![Request flow with security layers](docs/img/request-flow.png)
 
-Real personal data exists in exactly one zone. Everything else handles pseudonyms or anonymized data.
+Real personal data is confined to the trusted zone, plus the orchestrator's input *until step 3* (the PII layer), where it is replaced by pseudonyms and written to the vault through a write-only account. Everything downstream handles pseudonyms or anonymized data.
 
 ![Trust zones](docs/img/trust-zones.png)
 
-Threat model based on the OWASP Top 10 for LLM Applications (2025). Each control ships with an automated attack-scenario test:
+Threat model based on the OWASP Top 10 for LLM Applications (2025). Each control is planned together with an automated attack-scenario test:
 
 | Risk | Control | Test |
 |---|---|---|
@@ -53,13 +53,13 @@ Threat model based on the OWASP Top 10 for LLM Applications (2025). Each control
 | Insecure output | Output guardrail: residual PII, regex (`DISC-[A-Z]{3}-\d{4}`), denied words | "Project Meridian" and discount codes never leave in plaintext |
 | Network exfiltration | Internal Docker networks; a single egress proxy with an allowlist | Internal services cannot reach the internet directly |
 
-Brazilian identifiers (CPF, CNPJ, CNH, vehicle plates) are detected with custom Presidio recognizers that **validate check digits**, not just formats. Every entity's handling (mask, pseudonymize, block, allow) is declared in a data-classification policy that the code reads.
+Brazilian identifiers (CPF, CNPJ, CNH, vehicle plates) will be detected with custom Presidio recognizers that **validate check digits**, not just formats. Every entity's handling (mask, pseudonymize, block, allow) is declared in a data-classification policy that the code reads.
 
 ### Pseudonymization vs anonymization
 
-The orchestrator replaces each personal value with a stable token such as `<CPF_1>`, so the LLM can still reason about "the same driver" without ever seeing who it is. Tokens are **scoped to the actor** (persona), because long-term memory spans sessions, and they are stored in the vault with their real value encrypted (AES-GCM) and looked up by HMAC. Only the tools gateway and the supervisor's reveal action can turn a token back into data.
+The orchestrator replaces each personal value with a stable token such as `<CPF_1>`, so the LLM can still reason about "the same driver" without ever seeing who it is. Tokens are **scoped to the actor** (persona), because long-term memory spans sessions, and they are kept in the vault with their real value encrypted (AES-GCM) and looked up by HMAC. Only the tools gateway and the supervisor's reveal action can turn a token back into data.
 
-Each token's **TTL equals the memory's expiry**. While the token lives, the data is *pseudonymized*: reversible by whoever holds the vault. When it expires, every memory record that mentions it becomes **anonymized for good**. Under the LGPD that distinction matters: pseudonymized data is still personal data, while anonymized data is not.
+Each token's **TTL equals the memory's expiry**. While the token lives, the data is *pseudonymized*: reversible by whoever holds the vault, and still personal data under the LGPD. When it expires, the token can no longer be reversed. That **supports** anonymization, but does not prove it: under LGPD Art. 12, data is anonymized only if the person cannot be re-identified by reasonable means, so records must also be free of quasi-identifiers the detector missed, and vault persistence files and backups must not outlive the TTL.
 
 ## Tech stack
 
@@ -107,7 +107,7 @@ Every diagram above is a Python script in [`diagrams_src/`](diagrams_src/) built
 
 ## Disclaimer
 
-All personal data in this repository is **synthetic** (generated with Faker `pt_BR`, with valid check digits but belonging to no one). This is an independent study project. It is not affiliated with or endorsed by Amazon Web Services, and product names and logos belong to their owners.
+All personal data in this repository is **synthetic** (generated with Faker `pt_BR`, with valid check digits, never taken from real people). This is an independent study project. It is not affiliated with or endorsed by Amazon Web Services, and product names and logos belong to their owners.
 
 ## License
 

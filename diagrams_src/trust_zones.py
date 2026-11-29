@@ -4,53 +4,46 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from diagrams import Cluster, Diagram, Edge
 from diagrams.aws.management import CloudwatchLogs
 from diagrams.generic.storage import Storage
 from diagrams.onprem.client import User
 from diagrams.programming.framework import FastAPI
 from diagrams.programming.flowchart import Document
 
-from diagrams_src._common import GRAPH_ATTR, brand
+from diagrams_src._common import DANGER, WARN, brand, diagram, edge, light, zone
 
 NAME = "trust-zones"
 
 
-def render(out_dir: Path) -> Path:
-    out_dir.mkdir(parents=True, exist_ok=True)
-    with Diagram(
-        "Trust zones — real PII vs pseudonyms",
-        filename=str(out_dir / NAME),
-        show=False,
-        outformat="png",
-        direction="LR",
-        graph_attr=GRAPH_ATTR,
-    ):
-        with Cluster("untrusted"):
-            user_input = User("user input")
+def render(out_dir: Path, fmt: str = "png") -> Path:
+    with diagram("Trust zones — real PII vs pseudonyms", out_dir, NAME, fmt=fmt):
+        with zone("untrusted", "untrusted"):
+            user_input = light(User, "user input")
             docs = Document("RAG documents\n(may be poisoned)")
-            llm = brand("openai", "external LLM")
+            llm = brand("openai", "LLM\n(Ollama or external)")
 
-        with Cluster("semi-trusted: pseudonyms only"):
+        with zone("semi-trusted: pseudonyms only (after step 3)", "semi"):
             orchestrator = brand("agentcore", "orchestrator")
             kb = brand("agentcore", "kb-specialist")
-            memory = Storage("memory")
+            memory = light(Storage, "memory")
             logs = CloudwatchLogs("logs")
 
-        with Cluster("trusted: real PII"):
+        with zone("trusted: real PII", "trusted"):
             bff = FastAPI("bff (reveal)")
             tools = brand("mcp", "tools-gateway")
             vault = brand("valkey", "vault")
-            data = Storage("business data")
+            data = light(Storage, "business data")
 
-        user_input >> Edge(xlabel="raw text → guardrails") >> orchestrator
-        docs >> Edge(xlabel="untrusted content", style="dashed") >> kb
-        orchestrator >> Edge(xlabel="pseudonym <CPF_1>", color="firebrick") >> llm
-        orchestrator >> Edge(xlabel="pseudonym <CPF_1>") >> memory
-        orchestrator >> Edge(xlabel="anonymized") >> logs
-        orchestrator >> Edge(xlabel="pseudonym <CPF_1>") >> tools
-        tools >> Edge(xlabel="real value") >> data
-        tools >> Edge(xlabel="real value (AES-GCM)") >> vault
-        bff >> Edge(xlabel="real value\n(supervisor only)", style="dashed") >> vault
-        orchestrator >> Edge(xlabel="A2A") >> kb
-    return out_dir / f"{NAME}.png"
+        user_input >> edge("raw text: real PII until step 3", DANGER) >> orchestrator
+        docs >> edge("untrusted content", WARN, dashed=True) >> kb
+        orchestrator >> edge("pseudonym <CPF_1>", DANGER) >> llm
+        orchestrator >> edge("pseudonym <CPF_1>") >> memory
+        orchestrator >> edge("anonymized") >> logs
+        orchestrator >> edge("A2A") >> kb
+        orchestrator >> edge("pii-writer (write-only)") >> vault
+        orchestrator >> edge("pseudonym <CPF_1>") >> tools
+        tools >> edge("pseudonymized result") >> orchestrator
+        tools >> edge("real value") >> data
+        tools >> edge("real value (AES-GCM)") >> vault
+        bff >> edge("real value\n(supervisor only)", dashed=True) >> vault
+    return out_dir / f"{NAME}.{fmt}"

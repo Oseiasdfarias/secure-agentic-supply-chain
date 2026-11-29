@@ -1,65 +1,61 @@
-"""Local (Docker Compose) architecture."""
+"""Local (Docker Compose) architecture, same visual language as the AWS diagram."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from diagrams import Cluster, Diagram, Edge
 from diagrams.generic.storage import Storage
 from diagrams.onprem.client import Users
 from diagrams.onprem.network import Envoy
 from diagrams.programming.framework import FastAPI, React
 from diagrams.programming.language import Python
 
-from diagrams_src._common import GRAPH_ATTR, brand
+from diagrams_src._common import DANGER, badge, brand, diagram, edge, light, zone
 
 NAME = "local-architecture"
 
 
-def render(out_dir: Path) -> Path:
-    out_dir.mkdir(parents=True, exist_ok=True)
-    with Diagram(
-        "Secure Agentic Supply Chain — local (Docker Compose)",
-        filename=str(out_dir / NAME),
-        show=False,
-        outformat="png",
-        direction="LR",
-        graph_attr=GRAPH_ATTR,
-    ):
-        users = Users("analyst /\nsupervisor")
-        ollama = brand("ollama", "ollama\n(host, default LLM)")
+def render(out_dir: Path, fmt: str = "png") -> Path:
+    with diagram("Secure Agentic Supply Chain — local (Docker Compose)", out_dir, NAME, fmt=fmt):
+        users = light(Users, "analyst /\nsupervisor")
+
+        with zone("docker-compose", "vpc"):
+            with zone("frontend net", "group"):
+                web = React("web\n(React + Vite)")
+                bff = FastAPI("bff\n(FastAPI · SSE)")
+            with zone("identity", "group"):
+                keycloak = brand("keycloak", "Keycloak\n(OAuth2 M2M)" + badge("B"))
+
+            with zone("agents net (internal)", "private"):
+                with zone("security layers", "sg"):
+                    orchestrator = brand("agentcore", "orchestrator\n(Strands + AgentCore SDK)" + badge("C"))
+                kb = brand("agentcore", "kb-specialist\n(A2A :9000)" + badge("D"))
+                tools = brand("mcp", "tools-gateway\n(MCP /mcp)" + badge("C"))
+
+            with zone("data net (internal)", "private"):
+                vault = brand("valkey", "vault\n(Valkey · TTL · AES-GCM)")
+                memory = light(Storage, "memory\n(AgentCore-like API)" + badge("E"))
+                search = brand("opensearch", "OpenSearch\n(k-NN index)" + badge("D"))
+                ingest = Python("ingest\n(chunk + embed)")
+
+            with zone("egress", "public"):
+                egress = Envoy("egress-proxy\n(allowlist)" + badge("F"))
+
+        ollama = brand("ollama", "Ollama\n(host, default LLM)")
         openai = brand("openai", "OpenAI API\n(demos only)")
 
-        with Cluster("docker-compose"):
-            with Cluster("frontend net"):
-                web = React("web\nReact + Vite")
-                bff = FastAPI("bff\nFastAPI · SSE")
-            keycloak = brand("keycloak", "keycloak\nOAuth2 client credentials")
-
-            with Cluster("agents net (internal)"):
-                orchestrator = brand("agentcore", "orchestrator\nStrands + AgentCore SDK")
-                kb = brand("agentcore", "kb-specialist\nA2A :9000")
-                tools = brand("mcp", "tools-gateway\nMCP /mcp")
-
-            with Cluster("data net (internal)"):
-                vault = brand("valkey", "vault\nValkey · TTL · AES-GCM")
-                memory = Storage("memory\nAgentCore-like API")
-                search = brand("opensearch", "opensearch\nk-NN index")
-                ingest = Python("ingest\nchunk + embed")
-
-            egress = Envoy("egress-proxy\nallowlist")
-
-        users >> web >> bff
-        bff >> Edge(labeldistance="3.5", labelangle="25", taillabel="client credentials") >> keycloak
-        bff >> Edge(labeldistance="3.5", labelangle="25", taillabel="JWT") >> orchestrator
-        bff >> Edge(labeldistance="3.5", labelangle="25", taillabel="reveal (supervisor)", style="dashed") >> vault
-        orchestrator >> Edge(labeldistance="3.5", labelangle="25", taillabel="MCP + JWT scope") >> tools
-        orchestrator >> Edge(labeldistance="3.5", labelangle="25", taillabel="A2A") >> kb
-        orchestrator >> Edge(labeldistance="3.5", labelangle="25", taillabel="pseudonymized events") >> memory
-        tools >> Edge(labeldistance="3.5", labelangle="25", taillabel="resolve pseudonyms") >> vault
-        kb >> search
+        users >> edge("Access chat") >> web >> bff
+        bff >> edge("client credentials", dashed=True) >> keycloak
+        bff >> edge("JWT") >> orchestrator
+        bff >> edge("reveal (supervisor)", dashed=True) >> vault
+        orchestrator >> edge("MCP + JWT scope") >> tools
+        orchestrator >> edge("A2A") >> kb
+        orchestrator >> edge("pseudonymized events") >> memory
+        orchestrator >> edge("pii-writer (write-only)") >> vault
+        tools >> edge("resolve pseudonyms") >> vault
+        kb >> edge("vector search") >> search
         ingest >> search
-        orchestrator >> Edge(labeldistance="3.5", labelangle="25", taillabel="LLM (local)") >> ollama
-        orchestrator >> Edge(labeldistance="3.5", labelangle="25", taillabel="pseudonymized text only", color="firebrick") >> egress
-        egress >> Edge(labeldistance="3.5", labelangle="25", taillabel="api.openai.com only", color="firebrick") >> openai
-    return out_dir / f"{NAME}.png"
+        orchestrator >> edge("LLM (local)") >> ollama
+        orchestrator >> edge("pseudonymized text only", DANGER) >> egress
+        egress >> edge("api.openai.com only", DANGER) >> openai
+    return out_dir / f"{NAME}.{fmt}"

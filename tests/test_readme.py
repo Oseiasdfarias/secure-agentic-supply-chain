@@ -24,3 +24,13 @@ def test_readme_relative_links_resolve():
     links = re.findall(r"\]\((?!https?://|#)([^)\s]+)\)", README.read_text())
     missing = [l for l in links if not (ROOT / l.split("#")[0]).exists()]
     assert missing == []
+
+
+def test_readme_says_sections_describe_target_design():
+    assert "target design" in README.read_text()
+
+
+def test_readme_lgpd_claim_is_qualified():
+    text = README.read_text()
+    assert "anonymized for good" not in text
+    assert "Art. 12" in text
