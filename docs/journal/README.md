@@ -19,3 +19,5 @@ A running record of **how** this project was built, written while each step is i
 | M0 | 04 | [Synthetic Brazilian data and a poisoned knowledge base](m0/04-synthetic-data.md) | 2026-11-29 |
 | M0 | 05 | [Publishing: GitHub repo, logo and badges](m0/05-publishing-branding.md) | 2026-11-29 |
 | M0 | 06 | [Engineering foundation: Clean Architecture workspace and quality gates](m0/06-engineering-foundation.md) | 2026-11-29 |
+| M1 | 01 | [Tools gateway: the MCP server over the supply-chain data](m1/01-tools-gateway.md) | 2026-11-29 |
+| M1 | 02 | [Orchestrator: an AgentCore-compatible agent with a switchable LLM](m1/02-orchestrator.md) | 2026-11-29 |

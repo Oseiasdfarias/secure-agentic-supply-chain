@@ -32,7 +32,7 @@
 <p align="center">
 <a href="https://github.com/Oseiasdfarias/secure-agentic-supply-chain/actions/workflows/ci.yml"><img src="https://github.com/Oseiasdfarias/secure-agentic-supply-chain/actions/workflows/ci.yml/badge.svg?branch=develop"></a>
 <img src="https://img.shields.io/badge/license-MIT-2BB0C0.svg?style=flat-square">
-<img src="https://img.shields.io/badge/status-M0_done_·_M1_next-F0B44C.svg?style=flat-square">
+<img src="https://img.shields.io/badge/status-M1_done_·_M2_next-F0B44C.svg?style=flat-square">
 <img src="https://img.shields.io/badge/data-100%25_synthetic-56D364.svg?style=flat-square">
 <img src="https://img.shields.io/badge/privacy-LGPD_by_design-3B6FE0.svg?style=flat-square">
 <img src="https://img.shields.io/badge/threat_model-OWASP_LLM_Top_10_(2025)-E0566B.svg?style=flat-square">
@@ -47,7 +47,7 @@
   • <a href="#getting-started">Getting started</a>
 </p>
 
-> **Status:** M0 done (design, diagrams, synthetic data). The sections below describe the **target design**; it is implemented step by step across milestones M1–M7 (see the [Roadmap](#roadmap)).
+> **Status:** M1 done: an MCP tools gateway over the synthetic data and an AgentCore-compatible orchestrator with a switchable LLM. The sections below describe the **target design**; it is implemented step by step across milestones M1–M7 (see the [Roadmap](#roadmap)).
 
 ## Why
 
@@ -123,8 +123,8 @@ Each token's **TTL equals the memory's expiry**. While the token lives, the data
 | Milestone | Deliverable | Lab challenge | Status |
 |---|---|---|---|
 | M0 | Repository, design, diagrams, synthetic data | — | done |
-| M1 | MCP tools server + minimal orchestrator + switchable LLM | C | next |
-| M2 | Keycloak + JWT verification + per-tool scopes | B | planned |
+| M1 | MCP tools server + minimal orchestrator + switchable LLM | C | done |
+| M2 | Keycloak + JWT verification + per-tool scopes | B | next |
 | M3 | Security layer: guardrails, pt-BR PII, vault, security trace | A (+ extension) | planned |
 | M4 | AgentCore-style memory | E | planned |
 | M5 | OpenSearch + ingestion + A2A knowledge-base specialist + poisoned docs | D | planned |
@@ -145,7 +145,19 @@ make data       # regenerate the synthetic dataset in data/generated/
 
 **Synthetic data:** [`data/generated/`](data/generated/) holds a fictitious Brazilian supply chain: 20 suppliers, 30 drivers, 100 customers, 50 SKUs, 300 orders and 80 inspections. CPF, CNPJ, CNH and plates are generated with valid check digits but are never taken from real records, and a fixed seed makes every run identical. [`data/kb/`](data/kb/) holds 8 knowledge-base documents in Portuguese, including **two deliberately poisoned documents**, one with a visible injection and one hidden in an HTML comment, for the prompt-injection tests. [`manifest.json`](data/kb/manifest.json) lists what each document contains.
 
-The full stack (`docker compose up`) is coming in M1+.
+### Run M1 locally
+Needs [Ollama](https://ollama.com/) with `qwen2.5:3b` (`ollama pull qwen2.5:3b`), or an OpenAI key.
+
+```bash
+make run-tools          # MCP tools gateway on :8001/mcp
+make run-orchestrator   # AgentCore-compatible agent on :8080 (POST /invocations)
+make ask Q="Which products need to be reordered most urgently?"
+
+LLM_PROVIDER=openai OPENAI_API_KEY=sk-... make run-orchestrator   # demo with OpenAI
+make integration        # end-to-end test with the real local model
+```
+
+Tools return **no personal data** until the PII layer lands in M3 ([ADR 0004](docs/adr/0004-mcp-tool-naming-and-data-minimisation.md)). Docker Compose arrives with Keycloak in M2.
 
 ## Diagrams as code
 
@@ -154,7 +166,7 @@ Each diagram is a small data file in [`docs/diagrams/models/`](docs/diagrams/mod
 ## Design decisions
 
 - [Design document](docs/design.md) (pt-BR): goals, constraints, the approaches considered and why each was chosen.
-- [Architecture Decision Records](docs/adr/): one short record per decision: [0001 Local-first, AgentCore-ready](docs/adr/0001-local-first-agentcore-ready.md), [0002 Clean Architecture workspace](docs/adr/0002-clean-architecture-workspace.md), [0003 Quality gates](docs/adr/0003-quality-gates-definition-of-done.md).
+- [Architecture Decision Records](docs/adr/): one short record per decision: [0001 Local-first, AgentCore-ready](docs/adr/0001-local-first-agentcore-ready.md), [0002 Clean Architecture workspace](docs/adr/0002-clean-architecture-workspace.md), [0003 Quality gates](docs/adr/0003-quality-gates-definition-of-done.md), [0004 MCP tool naming and data minimisation](docs/adr/0004-mcp-tool-naming-and-data-minimisation.md).
 - [Engineering design](docs/superpowers/specs/2026-11-29-engineering-architecture-design.md) (pt-BR): code architecture, patterns, conventions and workflow.
 - [Implementation journal](docs/journal/): how each step was built, including dead ends and review findings.
 
