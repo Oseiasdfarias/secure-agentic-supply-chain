@@ -54,6 +54,22 @@ LLM → answer with order ids, no raw CPF or name
 - **Live:** with real Keycloak tokens and the gateway container, the orchestrator's Valkey user tokenized C001's CPF and the gateway resolved it.
 - **End to end** (Keycloak + Valkey + gateway + orchestrator + qwen2.5:3b): 12 integration tests. The new one: the analyst asks for orders by a real CPF → `pii={"CPF": 1}`, the answer lists C001's orders, and no raw CPF or name appears.
 
+## Review fixes (critical)
+An independent review of M3a found two **Critical** issues that broke the core promise. Both were fixed under tests that failed first.
+- **Names leaked through the person tools.** Values in JSON have no cue words, so NER alone missed many: offline, 107 of 300 orders had the driver's full name in clear, and 12 of 20 live responses leaked a name. My test had checked only O0001.
+
+  Fix: **structural tokenization**. Views declare `PERSONAL_FIELDS` and the tool tokenizes them, while NER stays as a safety net. Now **every** order and customer is tested, with a detector that detects nothing. The live re-probe found 0 of 40 leaking.
+- **A token could silently move to another person.** The `seq` counter's TTL was not refreshed when a token was reused. Once it expired, the next new value got `<CPF_1>` again and overwrote the live entry: customer A's token fetched customer B's orders.
+
+  Fix: the counter has no TTL, and `rev` is written with `NX`. A regression test against real Valkey reproduced the bug first.
+- **Also fixed (Important):**
+  - more CPF shapes and unformatted mobiles are detected;
+  - values echoed back by a tool are re-tokenized exactly;
+  - non-text results are refused;
+  - a detector crash maps to `security layer unavailable`.
+- **Documented as known risks** (ADR 0006): the orchestrator holds the AES key, tokens are enumerable per client, the SDK logs exceptions, and some values are over-redacted.
+- **Lesson:** a privacy test that samples one record proves little. The guarantee must not depend on the probabilistic part (NER), and it must be tested on the whole dataset.
+
 ## For the docs site
 - **The sequence above is the main story of the project:** show it as an animated sequence diagram.
 - "One middleware guards every tool": the review value of a single boundary.
