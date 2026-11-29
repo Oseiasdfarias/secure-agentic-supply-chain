@@ -3,7 +3,7 @@ name = "secure-agentic-supply-chain"
 version = "0.1.0"
 description = "Local-first, AgentCore-ready multi-agent system with security and LGPD privacy by design."
 requires-python = ">=3.12"
-dependencies = ["supplychain-domain", "supplychain-datagen", "supplychain-tools-gateway"]
+dependencies = ["supplychain-domain", "supplychain-datagen", "supplychain-tools-gateway", "supplychain-orchestrator"]
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.8", "mypy>=1.13", "import-linter>=2.1", "pre-commit>=4"]
@@ -18,11 +18,12 @@ members = ["packages/*", "services/*", "tools/*"]
 supplychain-domain = { workspace = true }
 supplychain-datagen = { workspace = true }
 supplychain-tools-gateway = { workspace = true }
+supplychain-orchestrator = { workspace = true }
 
 [tool.pytest.ini_options]
 testpaths = ["packages", "services", "tools", "tests"]
 addopts = "--import-mode=importlib"
-pythonpath = ["tests", "services/tools-gateway/tests"]
+pythonpath = ["tests", "services/tools-gateway/tests", "services/orchestrator/tests"]
 
 [tool.ruff]
 line-length = 110
@@ -48,7 +49,7 @@ files = ["packages", "services", "tools"]
 exclude = ["/tests/"]
 namespace_packages = true
 explicit_package_bases = true
-mypy_path = ["packages/domain/src", "services/tools-gateway/src", "tools/datagen/src"]
+mypy_path = ["packages/domain/src", "services/orchestrator/src", "services/tools-gateway/src", "tools/datagen/src"]
 
 [[tool.mypy.overrides]]
 module = ["faker", "faker.*"]
@@ -83,6 +84,23 @@ type = "forbidden"
 source_modules = ["supplychain.tools_gateway.application"]
 forbidden_modules = ["mcp", "starlette", "uvicorn", "pydantic", "pydantic_settings"]
 
+[[tool.importlinter.contracts]]
+name = "orchestrator application is framework-free"
+type = "forbidden"
+source_modules = ["supplychain.orchestrator.application"]
+forbidden_modules = ["strands", "bedrock_agentcore", "mcp", "starlette", "pydantic", "pydantic_settings"]
+
+[[tool.importlinter.contracts]]
+name = "services are independent of each other"
+type = "independence"
+modules = ["supplychain.tools_gateway", "supplychain.orchestrator"]
+
+[[tool.importlinter.contracts]]
+name = "datagen does not depend on services"
+type = "forbidden"
+source_modules = ["supplychain.datagen"]
+forbidden_modules = ["supplychain.tools_gateway", "supplychain.orchestrator"]
+
 # Added when the packages exist (see the engineering design, section 6):
-#   - datagen must not import supplychain.security or any service
+#   - datagen must not import supplychain.security
 #   - layers contract per service; independence contract between services
