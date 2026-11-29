@@ -30,6 +30,7 @@
 </p>
 
 <p align="center">
+<a href="https://github.com/Oseiasdfarias/secure-agentic-supply-chain/actions/workflows/ci.yml"><img src="https://github.com/Oseiasdfarias/secure-agentic-supply-chain/actions/workflows/ci.yml/badge.svg?branch=develop"></a>
 <img src="https://img.shields.io/badge/license-MIT-2BB0C0.svg?style=flat-square">
 <img src="https://img.shields.io/badge/status-M0_done_·_M1_next-F0B44C.svg?style=flat-square">
 <img src="https://img.shields.io/badge/data-100%25_synthetic-56D364.svg?style=flat-square">
@@ -114,6 +115,7 @@ Each token's **TTL equals the memory's expiry**. While the token lives, the data
 - **Retrieval and memory:** OpenSearch k-NN, local embeddings, AgentCore-Memory-like store
 - **Frontend:** React 19, Vite, TypeScript, TanStack Query, Tailwind/shadcn; FastAPI BFF with SSE
 - **Infrastructure:** Docker Compose (now), Terraform (AWS phase)
+- **Code quality:** uv workspace (Clean Architecture per service), ruff, mypy `--strict`, import-linter (architecture rules as tests), pre-commit + gitleaks, GitHub Actions
 - **Diagrams:** diagrams as code: Python model → HTML/CSS + ELK.js → headless Chrome
 
 ## Roadmap
@@ -135,6 +137,7 @@ Each token's **TTL equals the memory's expiry**. While the token lives, the data
 Prerequisites: [uv](https://docs.astral.sh/uv/) and Google Chrome or Chromium (used headless to render the diagrams; set `CHROME=/path/to/chrome` if it is not on `PATH`).
 
 ```bash
+make check      # everything CI runs: ruff, architecture contracts, mypy --strict, tests
 make test       # run the test suite
 make diagrams   # regenerate docs/img/*.png
 make data       # regenerate the synthetic dataset in data/generated/
@@ -151,7 +154,8 @@ Each diagram is a small data file in [`docs/diagrams/models/`](docs/diagrams/mod
 ## Design decisions
 
 - [Design document](docs/design.md) (pt-BR): goals, constraints, the approaches considered and why each was chosen.
-- [Architecture Decision Records](docs/adr/): one short record per decision, starting with [ADR 0001 — Local-first, AgentCore-ready](docs/adr/0001-local-first-agentcore-ready.md).
+- [Architecture Decision Records](docs/adr/): one short record per decision: [0001 Local-first, AgentCore-ready](docs/adr/0001-local-first-agentcore-ready.md), [0002 Clean Architecture workspace](docs/adr/0002-clean-architecture-workspace.md), [0003 Quality gates](docs/adr/0003-quality-gates-definition-of-done.md).
+- [Engineering design](docs/superpowers/specs/2026-11-29-engineering-architecture-design.md) (pt-BR): code architecture, patterns, conventions and workflow.
 - [Implementation journal](docs/journal/): how each step was built, including dead ends and review findings.
 
 ## Disclaimer

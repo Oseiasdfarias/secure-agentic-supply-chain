@@ -18,3 +18,4 @@ A running record of **how** this project was built, written while each step is i
 | M0 | 03 | [Diagrams v2: HTML/CSS + ELK.js](m0/03-diagrams-html-elk.md) | 2026-11-29 |
 | M0 | 04 | [Synthetic Brazilian data and a poisoned knowledge base](m0/04-synthetic-data.md) | 2026-11-29 |
 | M0 | 05 | [Publishing: GitHub repo, logo and badges](m0/05-publishing-branding.md) | 2026-11-29 |
+| M0 | 06 | [Engineering foundation: Clean Architecture workspace and quality gates](m0/06-engineering-foundation.md) | 2026-11-29 |

@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: uv sync --frozen
+      - name: Lint (ruff + architecture contracts)
+        run: make lint
+      - name: Type check (mypy --strict)
+        run: make typecheck
+      - name: Tests (incl. diagram rendering with headless Chrome)
+        env:
+          CI: "true"
+        run: make test
