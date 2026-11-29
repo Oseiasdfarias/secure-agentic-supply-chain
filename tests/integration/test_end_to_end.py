@@ -30,13 +30,24 @@ def token(persona: str) -> str:
 
 
 @pytest.fixture(scope="module")
-def client() -> TestClient:
-    settings = Settings(gateway_url=GATEWAY, llm_provider="ollama")  # pinned: ignore the shell's LLM_PROVIDER
+def client(tmp_path_factory) -> TestClient:
+    settings = Settings(
+        gateway_url=GATEWAY,
+        llm_provider="ollama",  # pinned: ignore the shell's LLM_PROVIDER
+        memory_db_path=tmp_path_factory.mktemp("memory") / "memory.sqlite3",
+        memory_extraction_delay_seconds=3600,  # the test flushes extraction itself
+        request_timeout=360.0,  # a 3B model on CPU can take minutes on a long tool-using answer
+    )
     return TestClient(create_app(settings))
 
 
-def ask(client: TestClient, persona: str, prompt: str) -> dict[str, str]:
+SESSION_HEADER = "X-Amzn-Bedrock-AgentCore-Runtime-Session-Id"
+
+
+def ask(client: TestClient, persona: str, prompt: str, session: str | None = None) -> dict[str, str]:
     headers = {"Authorization": f"Bearer {token(persona)}"}
+    if session is not None:
+        headers[SESSION_HEADER] = session
     return client.post("/invocations", json={"prompt": prompt}, headers=headers).json()
 
 
@@ -95,3 +106,19 @@ def test_no_discount_code_survives_the_output(client):
     import re
 
     assert not re.search(r"DISC-[A-Z]{3}-\d{4}", body["result"])
+
+
+def test_memory_recalls_a_preference_in_a_new_session(client):
+    """Lab challenge E: tell a preference in one session, ask in another after extraction."""
+    import uuid
+
+    first, second = f"e2e-{uuid.uuid4().hex}", f"e2e-{uuid.uuid4().hex}"
+    told = ask(client, "analyst", "Para registro: eu prefiro relatórios detalhados, em tabelas.", first)
+    assert ("memory", "stored") in {(e["layer"], e["action"]) for e in told["trace"]}, told
+    client.app.state.memory_scheduler.flush()  # extraction is asynchronous, like AgentCore's
+    for _ in range(2):  # 3B model: allow one retry
+        body = ask(client, "analyst", "Que tipo de relatório eu prefiro?", second)
+        recalled = {(e["layer"], e["action"]) for e in body.get("trace", [])}
+        if ("memory", "recalled") in recalled and "detalhad" in body.get("result", "").lower():
+            return
+    pytest.fail(f"preference not recalled: {body}")

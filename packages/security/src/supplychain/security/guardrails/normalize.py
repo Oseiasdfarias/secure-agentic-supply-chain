@@ -12,6 +12,7 @@ Two views, both with an index map back to the original characters (so masking hi
 from __future__ import annotations
 
 import unicodedata
+from functools import lru_cache
 
 ZERO_WIDTH = frozenset(map(chr, (0x200B, 0x200C, 0x200D, 0x2060, 0xFEFF, 0x00AD)))
 DASHES = frozenset(map(chr, (0x2010, 0x2011, 0x2012, 0x2013, 0x2014, 0x2015, 0x2212, 0xFE58, 0xFE63, 0xFF0D)))
@@ -80,5 +81,6 @@ def fold_with_map(text: str) -> tuple[str, list[int]]:
     return "".join(out), index
 
 
+@lru_cache(maxsize=64)  # every guardrail step folds the same text: fold it once per pipeline run
 def fold(text: str) -> str:
     return fold_with_map(text)[0]

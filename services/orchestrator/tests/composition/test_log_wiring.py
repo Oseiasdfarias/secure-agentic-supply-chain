@@ -9,10 +9,14 @@ from supplychain.orchestrator.main import Settings, create_app
 CPF = "529.982.247-25"
 
 
-def test_framework_loggers_mask_identifiers(capsys):
+def test_framework_loggers_mask_identifiers(capsys, tmp_path):
     import uvicorn
 
-    app = create_app(Settings(), verifier=FakeTokenVerifier(), pseudonymizer=pseudonymizer())
+    app = create_app(
+        Settings(memory_db_path=tmp_path / "m.sqlite3"),
+        verifier=FakeTokenVerifier(),
+        pseudonymizer=pseudonymizer(),
+    )
     uvicorn.Config(app, log_config=uvicorn.config.LOGGING_CONFIG).configure_logging()
     for name in ("bedrock_agentcore.app", "uvicorn.error"):
         try:

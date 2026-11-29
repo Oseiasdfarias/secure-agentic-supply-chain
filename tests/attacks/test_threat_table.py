@@ -94,9 +94,34 @@ def test_logs_never_carry_identifiers(capsys):
     assert "ana@example.com" not in err
 
 
-@pytest.mark.xfail(reason="M4: memory stores only pseudonymized events and records", strict=True)
-def test_memory_stores_only_pseudonyms():
-    raise NotImplementedError("memory arrives in M4")
+def test_memory_stores_only_pseudonyms(tmp_path):
+    from datetime import timedelta
+
+    from orchestrator_fakes import FakeExtractor, guardrails, pseudonymizer
+
+    from supplychain.orchestrator.adapters.sqlite_memory import SqliteMemoryStore
+    from supplychain.orchestrator.application.memory import ConversationMemory, ExtractMemories, Strategy
+    from supplychain.orchestrator.application.use_cases import AnswerQuestion
+
+    path = tmp_path / "memory.sqlite3"
+    store = SqliteMemoryStore(path, "supply_chain_memory", timedelta(days=30))
+    shared = pseudonymizer()
+    inbound, outbound = guardrails()
+    leaky = FakeExtractor([(Strategy.SEMANTIC, f"Júlia Vieira tem o CPF {CPF}")])  # a model that leaks
+
+    class Now:
+        def schedule(self, actor_id, session_id):
+            ExtractMemories(store, leaky, shared, outbound)(actor_id, session_id)
+
+    memory = ConversationMemory(store, Now())
+    agent = FakeChatAgent(f"Achei o CPF {CPF} da Júlia Vieira.")
+    AnswerQuestion(agent, shared, (inbound, outbound), memory=memory)(
+        f"Pedidos de Júlia Vieira, CPF {CPF}?", ANALYST, ANALYST_CREDS, session_id="s1"
+    )
+    on_disk = b"".join(p.read_bytes() for p in tmp_path.iterdir())  # database, WAL and shared memory
+    assert b"<CPF_1>" in on_disk  # the turn and the record were written
+    for raw in (CPF, "Júlia", "Vieira"):
+        assert raw.encode() not in on_disk, raw
 
 
 # 5. Excessive agency -----------------------------------------------------------------------------------
