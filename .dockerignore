@@ -4,6 +4,7 @@
 .*_cache
 .superpowers
 .env
+**/.env
 docs
 data
 web

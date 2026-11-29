@@ -10,7 +10,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from jwt.algorithms import RSAAlgorithm
 
 from supplychain.security.auth.errors import InvalidTokenError
-from supplychain.security.auth.jwks import JwksTokenVerifier
+from supplychain.security.auth.jwks import JwksOptions, JwksTokenVerifier
 from supplychain.security.auth.model import READ, WRITE
 
 ISSUER = "http://localhost:8180/realms/supplychain"
@@ -25,17 +25,25 @@ def free_port() -> int:
         return int(s.getsockname()[1])
 
 
+def jwks_body(*keys: tuple[str, object]) -> bytes:
+    entries = [
+        json.loads(RSAAlgorithm.to_jwk(k.public_key())) | {"kid": kid, "use": "sig", "alg": "RS256"}
+        for kid, k in keys
+    ]
+    return json.dumps({"keys": entries}).encode()
+
+
+SERVED = {"body": jwks_body((KID, KEY))}  # what the fake JWKS endpoint returns (tests may rotate it)
+
+
 @pytest.fixture(scope="module")
 def jwks_url():
-    jwk = json.loads(RSAAlgorithm.to_jwk(KEY.public_key()))
-    body = json.dumps({"keys": [jwk | {"kid": KID, "use": "sig", "alg": "RS256"}]}).encode()
-
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
-            self.wfile.write(body)
+            self.wfile.write(SERVED["body"])
 
         def log_message(self, *args):
             pass
@@ -52,6 +60,7 @@ def token(key=KEY, **claims) -> str:
     payload = {
         "iss": ISSUER,
         "azp": "analyst-client",
+        "typ": "Bearer",
         "scope": "profile supplychain/read",
         "iat": now,
         "exp": now + 300,
@@ -60,7 +69,9 @@ def token(key=KEY, **claims) -> str:
 
 
 def verifier(url: str, timeout: float = 5.0) -> JwksTokenVerifier:
-    return JwksTokenVerifier(ISSUER, url, frozenset({"analyst-client", "supervisor-client"}), timeout=timeout)
+    return JwksTokenVerifier(
+        ISSUER, url, frozenset({"analyst-client", "supervisor-client"}), JwksOptions(timeout=timeout)
+    )
 
 
 def test_valid_token_gives_principal(jwks_url):
@@ -70,7 +81,7 @@ def test_valid_token_gives_principal(jwks_url):
 
 
 def test_cognito_style_client_id_claim(jwks_url):
-    t = token(azp=None, client_id="analyst-client")
+    t = token(azp=None, typ=None, client_id="analyst-client", token_use="access")
     assert verifier(jwks_url).verify(t).client_id == "analyst-client"
 
 
@@ -126,3 +137,51 @@ def test_errors_do_not_contain_token(jwks_url):
         verifier(jwks_url).verify(t)
     assert t not in str(exc.value)
     assert t.split(".")[1] not in str(exc.value)
+
+
+def test_id_token_is_not_an_access_token(jwks_url):
+    with pytest.raises(InvalidTokenError):
+        verifier(jwks_url).verify(token(typ="ID"))
+    with pytest.raises(InvalidTokenError):
+        verifier(jwks_url).verify(token(typ=None))
+
+
+def test_header_without_kid_or_with_other_alg_is_rejected_before_any_fetch():
+    hang = socket.socket()
+    hang.bind(("127.0.0.1", 0))
+    hang.listen()  # a fetch would wait for the timeout: only a pre-check can be fast
+    url = f"http://127.0.0.1:{hang.getsockname()[1]}/certs"
+    no_kid = jwt.encode({"iss": ISSUER}, KEY, algorithm="RS256")
+    other_alg = jwt.encode({"iss": ISSUER}, KEY, algorithm="RS512", headers={"kid": KID})
+    for t in (no_kid, other_alg):
+        started = time.monotonic()
+        with pytest.raises(InvalidTokenError):
+            verifier(url).verify(t)
+        assert time.monotonic() - started < 0.2
+    hang.close()
+
+
+def test_jwks_that_never_answers_times_out():
+    hang = socket.socket()
+    hang.bind(("127.0.0.1", 0))
+    hang.listen()  # accepts connections, never replies
+    url = f"http://127.0.0.1:{hang.getsockname()[1]}/certs"
+    started = time.monotonic()
+    with pytest.raises(InvalidTokenError):
+        verifier(url, timeout=1).verify(token())
+    assert time.monotonic() - started < 4
+    hang.close()
+
+
+def test_removed_key_stops_being_trusted_after_the_jwks_cache_expires(jwks_url):
+    rotated = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    v = JwksTokenVerifier(ISSUER, jwks_url, frozenset({"analyst-client"}), JwksOptions(jwks_cache_seconds=1))
+    old = token()
+    assert v.verify(old).client_id == "analyst-client"
+    SERVED["body"] = jwks_body(("rotated", rotated))  # the admin removes the old key
+    try:
+        time.sleep(1.2)
+        with pytest.raises(InvalidTokenError):
+            v.verify(old)
+    finally:
+        SERVED["body"] = jwks_body((KID, KEY))

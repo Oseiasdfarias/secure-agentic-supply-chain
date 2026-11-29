@@ -69,3 +69,51 @@ def test_token_not_logged(caplog):
         )
     assert "analyst-token" not in caplog.text
     assert "forged" not in caplog.text
+
+
+def test_websocket_is_refused_by_policy():
+    from starlette.websockets import WebSocketDisconnect
+
+    with pytest.raises(WebSocketDisconnect) as exc, app_with(FakeChatAgent()).websocket_connect("/ws") as ws:
+        ws.receive_text()
+    assert exc.value.code == 1008  # policy violation from our middleware, not a missing handler
+
+
+@pytest.mark.anyio
+async def test_middleware_verifies_off_the_event_loop():
+    import time
+
+    import anyio
+    from orchestrator_fakes import PRINCIPALS
+
+    from supplychain.orchestrator.adapters.auth_middleware import BearerAuthMiddleware
+
+    class SlowVerifier:
+        def verify(self, token):
+            time.sleep(0.5)
+            return PRINCIPALS["analyst-token"]
+
+    async def app(scope, receive, send):
+        pass
+
+    middleware = BearerAuthMiddleware(app, SlowVerifier())
+    scope = {"type": "http", "path": "/invocations", "headers": [(b"authorization", b"Bearer analyst-token")]}
+    ticks = 0
+
+    async def ticker():
+        nonlocal ticks
+        for _ in range(10):
+            await anyio.sleep(0.05)
+            ticks += 1
+
+    async def noop_receive():
+        return {"type": "http.request", "body": b""}
+
+    async def noop_send(message):
+        pass
+
+    async with anyio.create_task_group() as tg:
+        tg.start_soon(ticker)
+        await middleware(scope, noop_receive, noop_send)
+        ticks_during_verification = ticks
+    assert ticks_during_verification >= 5

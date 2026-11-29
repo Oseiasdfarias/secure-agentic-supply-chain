@@ -10,3 +10,4 @@ for key in KEYCLOAK_ADMIN_PASSWORD ANALYST_CLIENT_SECRET SUPERVISOR_CLIENT_SECRE
     echo "generated ${key}"
   fi
 done
+chmod 600 .env  # secrets: readable by the owner only

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 
+import anyio
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from supplychain.security.auth.errors import InvalidTokenError
@@ -33,6 +34,10 @@ class BearerAuthMiddleware:
         self._protected = protected_paths
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "websocket":
+            # No WebSocket route is authenticated (yet): refuse them all instead of passing them through.
+            await send({"type": "websocket.close", "code": 1008})
+            return
         if scope["type"] != "http" or scope["path"] not in self._protected:
             await self._app(scope, receive, send)
             return
@@ -41,7 +46,8 @@ class BearerAuthMiddleware:
         try:
             if token is None:
                 raise InvalidTokenError
-            principal = self._verifier.verify(token)
+            # verify() may wait on the JWKS endpoint: keep the event loop free for other requests
+            principal = await anyio.to_thread.run_sync(self._verifier.verify, token)
         except InvalidTokenError:
             await _reply(send, 401, {"error": "unauthorized"}, www_authenticate=True)
             return

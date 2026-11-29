@@ -65,6 +65,23 @@ See [ADR 0005](../../adr/0005-oauth2-jwt-and-per-tool-scopes.md). In short:
   - analyst: "*the required scope 'supplychain/write' is missing to request a reorder*";
   - supervisor: "*The request for a reorder of 50 units of SKU-0013 has been successfully placed*".
 
+## Review fixes
+An independent security review probed the live stack. Tokens forged in every common way, malformed headers, a session id reused by another persona and 70 KB headers were all rejected, and nothing returned a 500. It found no Critical issues. These were fixed, each one under a test that **failed first for the right reason**. Three tests first passed by accident and were rewritten until they failed against the old code.
+- **The event loop blocked on a slow JWKS.** The verifier ran synchronously inside async code. A blackholed Keycloak froze every request, including `/ping`, for up to 5 seconds per token. It now runs in a worker thread (`anyio.to_thread`) at both hops. The tests count event-loop ticks *during* a slow verification.
+- **A revoked key stayed trusted until restart.** PyJWT's per-key cache never expires. Now only the JWKS document is cached (5 minutes). A rotation test removes a key from the served JWKS and expects rejection; with the old cache it failed, as it should.
+- **Junk could trigger JWKS fetches.** An offline pre-check rejects any header that is not `alg: RS256` with a `kid` (the test uses a JWKS endpoint that never answers).
+- **An ID token would have been accepted.** It is refused now: only `typ: Bearer` or `token_use: access` tokens pass.
+- **Secrets showed in `ps`.** `token.sh` and `ask.sh` pass secrets and tokens to curl on stdin (`-K -`). `.env` is parsed as data, never `source`d, and it is `chmod 600`.
+- **WebSockets passed through the auth middleware.** They are refused with close code 1008.
+- **Compose hardening:** the gateway has a healthcheck (an unauthenticated call must get 401), `cap_drop: ALL` and `no-new-privileges`. Keycloak is documented as dev-only.
+- **ADR 0005 documents the known risks:** token passthrough without `aud` (token exchange planned for M7), the 5-minute key revocation window, and `start-dev`.
+
+**Deferred minors:**
+- the two hops parse `Authorization` slightly differently (no bypass: the orchestrator forwards the token it verified);
+- a token can expire during a long agent run;
+- `make ask Q=...` is shell-interpolated by make;
+- the Dockerfile has no deps-only layer, and base images are not pinned by digest.
+
 ## For the docs site
 - A sequence diagram of the token's journey (persona → Keycloak → orchestrator → gateway → tool).
 - The "excessive agency" demo: the same question from both personas, with different outcomes.

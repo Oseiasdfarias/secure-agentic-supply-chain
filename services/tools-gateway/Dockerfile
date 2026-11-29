@@ -5,7 +5,8 @@ COPY --from=ghcr.io/astral-sh/uv:0.11.3 /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 WORKDIR /app
 
-# Workspace metadata first (better layer caching), then sources.
+# Workspace members are installed from source, so code changes re-run `uv sync` (a deps-only layer is a
+# future optimisation: `uv sync --no-install-workspace` before copying the sources).
 COPY pyproject.toml uv.lock ./
 COPY packages ./packages
 COPY services ./services

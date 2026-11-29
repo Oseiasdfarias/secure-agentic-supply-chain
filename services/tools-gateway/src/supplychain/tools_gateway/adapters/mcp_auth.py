@@ -6,6 +6,7 @@ import functools
 from collections.abc import Callable
 from typing import Any, ParamSpec
 
+import anyio
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.auth.provider import AccessToken
 
@@ -25,7 +26,8 @@ class McpTokenVerifier:
 
     async def verify_token(self, token: str) -> AccessToken | None:
         try:
-            principal = self._verifier.verify(token)
+            # verify() may wait on the JWKS endpoint: keep the event loop free for other requests
+            principal = await anyio.to_thread.run_sync(self._verifier.verify, token)
         except InvalidTokenError:
             return None
         return AccessToken(token=token, client_id=principal.client_id, scopes=sorted(principal.scopes))
