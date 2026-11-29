@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Knowledge-base specialist agent (A2A): retrieves supply-chain documents from OpenSearch k-NN."
 requires-python = ">=3.12"
 dependencies = [
-  "supplychain-security[presidio]",
+  "supplychain-security[presidio,asgi]",
   "strands-agents[a2a,ollama,openai]==1.68.*",
   "httpx>=0.28",
   "pydantic-settings>=2.6",

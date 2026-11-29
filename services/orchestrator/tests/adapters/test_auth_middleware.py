@@ -85,7 +85,7 @@ async def test_middleware_verifies_off_the_event_loop():
     import anyio
     from orchestrator_fakes import PRINCIPALS
 
-    from supplychain.orchestrator.adapters.auth_middleware import BearerAuthMiddleware
+    from supplychain.security.auth.middleware import BearerAuthMiddleware
 
     class SlowVerifier:
         def verify(self, token):
@@ -116,3 +116,33 @@ async def test_middleware_verifies_off_the_event_loop():
         await middleware(scope, noop_receive, noop_send)
         ticks_during_verification = ticks
     assert ticks_during_verification >= 5
+
+
+def test_protect_everything_except_public_paths():
+    from starlette.applications import Starlette
+    from starlette.responses import PlainTextResponse
+    from starlette.routing import Route
+    from starlette.testclient import TestClient
+
+    from supplychain.security.auth.middleware import BearerAuthMiddleware
+
+    ok = lambda request: PlainTextResponse("ok")  # noqa: E731
+    app = Starlette(
+        routes=[
+            Route("/", ok, methods=["POST"]),
+            Route("/.well-known/agent-card.json", ok),
+            Route("/ping", ok),
+        ]
+    )
+    app.add_middleware(
+        BearerAuthMiddleware,
+        verifier=FakeTokenVerifier(),
+        protected_paths=None,
+        public_paths=("/.well-known/agent-card.json", "/ping"),
+    )
+    c = TestClient(app)
+    assert c.get("/.well-known/agent-card.json").status_code == 200
+    assert c.get("/ping").status_code == 200
+    assert c.post("/").status_code == 401
+    assert c.post("/", headers={"Authorization": "Bearer no-scope-token"}).status_code == 403
+    assert c.post("/", headers={"Authorization": "Bearer analyst-token"}).status_code == 200

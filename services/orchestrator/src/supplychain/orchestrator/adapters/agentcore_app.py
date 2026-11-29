@@ -12,11 +12,11 @@ from typing import Any
 from bedrock_agentcore.runtime import BedrockAgentCoreApp
 from bedrock_agentcore.runtime.context import RequestContext
 
-from supplychain.orchestrator.adapters.auth_middleware import BearerAuthMiddleware
 from supplychain.orchestrator.application.errors import AgentUnavailableError, InvalidPromptError
 from supplychain.orchestrator.application.memory import InvalidSessionError
 from supplychain.orchestrator.application.use_cases import AnswerQuestion
 from supplychain.security.auth.errors import ForbiddenError
+from supplychain.security.auth.middleware import BearerAuthMiddleware
 from supplychain.security.auth.ports import TokenVerifier
 from supplychain.security.pii.errors import PiiBlockedError, SecurityLayerUnavailableError
 

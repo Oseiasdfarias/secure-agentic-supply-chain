@@ -27,18 +27,30 @@ def bearer_token(header: str) -> str | None:
 
 class BearerAuthMiddleware:
     def __init__(
-        self, app: ASGIApp, verifier: TokenVerifier, protected_paths: tuple[str, ...] = ("/invocations",)
+        self,
+        app: ASGIApp,
+        verifier: TokenVerifier,
+        protected_paths: tuple[str, ...] | None = ("/invocations",),
+        public_paths: tuple[str, ...] = (),
     ):
+        """``protected_paths=None`` protects every path except ``public_paths`` (an A2A server: the agent
+        card and the health check are public, every JSON-RPC call needs a token)."""
         self._app = app
         self._verifier = verifier
         self._protected = protected_paths
+        self._public = public_paths
+
+    def _is_protected(self, path: str) -> bool:
+        if self._protected is None:
+            return path not in self._public
+        return path in self._protected
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "websocket":
             # No WebSocket route is authenticated (yet): refuse them all instead of passing them through.
             await send({"type": "websocket.close", "code": 1008})
             return
-        if scope["type"] != "http" or scope["path"] not in self._protected:
+        if scope["type"] != "http" or not self._is_protected(scope["path"]):
             await self._app(scope, receive, send)
             return
         headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope["headers"]}

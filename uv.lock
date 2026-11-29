@@ -3057,7 +3057,7 @@ dependencies = [
     { name = "httpx" },
     { name = "pydantic-settings" },
     { name = "strands-agents", extra = ["a2a", "ollama", "openai"] },
-    { name = "supplychain-security", extra = ["presidio"] },
+    { name = "supplychain-security", extra = ["asgi", "presidio"] },
     { name = "uvicorn" },
 ]
 
@@ -3066,7 +3066,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.28" },
     { name = "pydantic-settings", specifier = ">=2.6" },
     { name = "strands-agents", extras = ["a2a", "ollama", "openai"], specifier = "==1.68.*" },
-    { name = "supplychain-security", extras = ["presidio"], editable = "packages/security" },
+    { name = "supplychain-security", extras = ["presidio", "asgi"], editable = "packages/security" },
     { name = "uvicorn", specifier = ">=0.34" },
 ]
 
@@ -3078,7 +3078,7 @@ dependencies = [
     { name = "bedrock-agentcore" },
     { name = "pydantic-settings" },
     { name = "strands-agents", extra = ["ollama", "openai"] },
-    { name = "supplychain-security", extra = ["presidio", "valkey"] },
+    { name = "supplychain-security", extra = ["asgi", "presidio", "valkey"] },
 ]
 
 [package.metadata]
@@ -3086,7 +3086,7 @@ requires-dist = [
     { name = "bedrock-agentcore", specifier = "==1.28.*" },
     { name = "pydantic-settings", specifier = ">=2.6" },
     { name = "strands-agents", extras = ["ollama", "openai"], specifier = "==1.68.*" },
-    { name = "supplychain-security", extras = ["presidio", "valkey"], editable = "packages/security" },
+    { name = "supplychain-security", extras = ["presidio", "valkey", "asgi"], editable = "packages/security" },
 ]
 
 [[package]]
@@ -3100,6 +3100,10 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+asgi = [
+    { name = "anyio" },
+    { name = "starlette" },
+]
 presidio = [
     { name = "presidio-analyzer" },
     { name = "pt-core-news-sm" },
@@ -3111,15 +3115,17 @@ valkey = [
 
 [package.metadata]
 requires-dist = [
+    { name = "anyio", marker = "extra == 'asgi'", specifier = ">=4" },
     { name = "cryptography", marker = "extra == 'valkey'", specifier = ">=42" },
     { name = "presidio-analyzer", marker = "extra == 'presidio'", specifier = ">=2.2,<2.3" },
     { name = "pt-core-news-sm", marker = "extra == 'presidio'", url = "https://github.com/explosion/spacy-models/releases/download/pt_core_news_sm-3.8.0/pt_core_news_sm-3.8.0-py3-none-any.whl" },
     { name = "pyjwt", extras = ["crypto"], specifier = ">=2.9" },
     { name = "pyyaml", specifier = ">=6" },
     { name = "redis", marker = "extra == 'valkey'", specifier = ">=5" },
+    { name = "starlette", marker = "extra == 'asgi'", specifier = ">=0.40" },
     { name = "supplychain-domain", editable = "packages/domain" },
 ]
-provides-extras = ["presidio", "valkey"]
+provides-extras = ["presidio", "valkey", "asgi"]
 
 [[package]]
 name = "supplychain-tools-gateway"
