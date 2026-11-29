@@ -27,9 +27,9 @@ run-tools:
 run-orchestrator:
 	uv run python -m supplychain.orchestrator
 
-# usage: make ask Q="How many units of SKU-0001 are in stock?"
+# usage: make ask PERSONA=analyst Q="How many units of SKU-0013 are in stock?"
 ask:
-	@curl -s localhost:8080/invocations -H 'Content-Type: application/json' -d '{"prompt": "$(Q)"}'; echo
+	@scripts/ask.sh $(or $(PERSONA),analyst) "$(Q)"
 
 integration:
 	RUN_INTEGRATION=1 uv run pytest -m integration
