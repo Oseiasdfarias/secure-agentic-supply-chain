@@ -22,7 +22,13 @@ supplychain-orchestrator = { workspace = true }
 
 [tool.pytest.ini_options]
 testpaths = ["packages", "services", "tools", "tests"]
-addopts = "--import-mode=importlib"
+addopts = "--import-mode=importlib -m 'not integration'"
+markers = ["integration: needs a running Ollama (run with RUN_INTEGRATION=1 uv run pytest -m integration)"]
+filterwarnings = [
+  # third-party deprecations inside bedrock-agentcore (not our code)
+  "ignore::DeprecationWarning:bedrock_agentcore.*",
+  "ignore::pydantic.warnings.PydanticDeprecatedSince20:bedrock_agentcore.*",
+]
 pythonpath = ["tests", "services/tools-gateway/tests", "services/orchestrator/tests"]
 
 [tool.ruff]
@@ -83,6 +89,15 @@ name = "tools-gateway application is framework-free"
 type = "forbidden"
 source_modules = ["supplychain.tools_gateway.application"]
 forbidden_modules = ["mcp", "starlette", "uvicorn", "pydantic", "pydantic_settings"]
+
+[[tool.importlinter.contracts]]
+name = "orchestrator layers: main > adapters > application"
+type = "layers"
+layers = [
+  "supplychain.orchestrator.main",
+  "supplychain.orchestrator.adapters",
+  "supplychain.orchestrator.application",
+]
 
 [[tool.importlinter.contracts]]
 name = "orchestrator application is framework-free"
