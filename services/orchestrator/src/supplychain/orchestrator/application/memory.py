@@ -10,11 +10,14 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Literal, Protocol
 
+from supplychain.security.guardrails.model import TraceEvent
 from supplychain.security.guardrails.normalize import fold
+from supplychain.security.guardrails.pipeline import GuardrailPipeline
+from supplychain.security.pii.service import Pseudonymizer
 
 Role = Literal["user", "assistant"]
 
@@ -75,3 +78,53 @@ def words(text: str) -> set[str]:
 
 def relevance(query: str, content: str) -> int:
     return len(words(query) & words(content))
+
+
+EXTRACTION_WINDOW = 20  # turns of the session read by one extraction
+
+
+class MemoryExtractor(Protocol):
+    def extract(self, turns: Sequence[Turn]) -> list[tuple[Strategy, str]]:
+        """Long-term items (strategy, text) worth keeping from a conversation."""
+        ...
+
+
+class ExtractMemories:
+    """Events → long-term records. A record is untrusted model output: it passes the output guardrail
+    (blocked or prompt-attack flagged → dropped) and the pseudonymizer before it is stored, because it
+    will be put back into future prompts (memory poisoning)."""
+
+    def __init__(
+        self,
+        store: MemoryStore,
+        extractor: MemoryExtractor,
+        pseudonymizer: Pseudonymizer,
+        guardrail: GuardrailPipeline,
+    ) -> None:
+        self._store = store
+        self._extractor = extractor
+        self._pseudonymizer = pseudonymizer
+        self._guardrail = guardrail
+
+    def __call__(self, actor_id: str, session_id: str) -> list[TraceEvent]:
+        turns = self._store.list_events(actor_id, session_id, EXTRACTION_WINDOW)
+        if not turns:
+            return []
+        try:
+            items = self._extractor.extract(turns)
+        except Exception as e:  # a broken extractor loses this extraction, never the conversation
+            return [TraceEvent("memory", "extraction_failed", type(e).__name__)]
+        trace: list[TraceEvent] = []
+        records: list[MemoryRecord] = []
+        now = datetime.now(UTC)
+        for strategy, text in items:
+            checked = self._guardrail.run(text)
+            if checked.blocked or any(e.action == "flagged" for e in checked.trace):
+                trace.append(TraceEvent("memory", "dropped", strategy.value))
+                continue
+            safe = self._pseudonymizer.pseudonymize(checked.text, actor_id).text
+            records.append(MemoryRecord(namespace(strategy, actor_id, session_id), strategy, safe, now))
+        self._store.save_records(records)
+        if records:
+            trace.append(TraceEvent("memory", "extracted", f"{len(records)} records"))
+        return trace

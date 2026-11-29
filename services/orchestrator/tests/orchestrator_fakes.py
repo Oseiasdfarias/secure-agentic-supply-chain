@@ -96,3 +96,39 @@ def answer_question(agent, vault=None, max_chars: int = 4000):
 
     inbound, outbound = guardrails()
     return AnswerQuestion(agent, pseudonymizer(vault), inbound, outbound, max_chars=max_chars)
+
+
+class FakeMemoryStore:
+    """MemoryStore fake: plain lists, same contract as the SQLite adapter (no expiry)."""
+
+    def __init__(self) -> None:
+        self.events: list[tuple[str, str, object]] = []
+        self.records: list = []
+
+    def create_event(self, actor_id, session_id, turns):
+        self.events += [(actor_id, session_id, t) for t in turns]
+
+    def list_events(self, actor_id, session_id, max_results):
+        mine = [t for a, s, t in self.events if (a, s) == (actor_id, session_id)]
+        return mine[-max_results:] if max_results else []
+
+    def save_records(self, records):
+        for r in records:
+            if all((k.namespace, k.content) != (r.namespace, r.content) for k in self.records):
+                self.records.append(r)
+
+    def retrieve_records(self, namespace, query, top_k):
+        return [r for r in reversed(self.records) if r.namespace == namespace][:top_k]
+
+
+class FakeExtractor:
+    def __init__(self, items=(), error: Exception | None = None) -> None:
+        self.items = list(items)
+        self.error = error
+        self.seen: list = []
+
+    def extract(self, turns):
+        self.seen.append(list(turns))
+        if self.error is not None:
+            raise self.error
+        return list(self.items)
