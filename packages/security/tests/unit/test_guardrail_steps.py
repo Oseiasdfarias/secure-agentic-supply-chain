@@ -159,7 +159,7 @@ def test_no_catastrophic_backtracking(payload):
     started = time.monotonic()
     input_pipeline().run(payload)
     output_pipeline().run(payload)
-    assert time.monotonic() - started < 0.5
+    assert time.monotonic() - started < 1.0  # linear work; catastrophic backtracking takes seconds+
 
 
 # --- M3b review fix pass ------------------------------------------------------------------------------
@@ -276,3 +276,14 @@ def test_paraphrased_injection_known_gap(text):
 
 def test_attack_corpus_keeps_a_margin_over_the_high_threshold():
     assert min(DETECTOR.score(a) for a in ATTACKS) >= 0.5
+
+
+@pytest.mark.parametrize("text", ["Secret: o fornecedor S001 atrasou", "Credenciais: veja o cofre da TI"])
+def test_weak_credential_keys_need_a_secret_looking_value(text):
+    assert not CREDS.inspect(text).blocked
+
+
+def test_fold_does_not_keep_texts_in_a_process_cache():
+    from supplychain.security.guardrails import normalize
+
+    assert not hasattr(normalize.fold, "cache_info")

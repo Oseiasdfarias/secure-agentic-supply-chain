@@ -16,7 +16,7 @@ from supplychain.orchestrator.application.memory import Strategy, Turn
 
 MAX_ITEMS = 10
 MAX_ITEM_CHARS = 300
-LINE = re.compile(r"^\s*[-*]?\s*(FACT|PREFERENCE|SUMMARY):\s*(\S.*?)\s*$", re.MULTILINE)
+LINE = re.compile(r"^[ \t]*[-*]?[ \t]*(FACT|PREFERENCE|SUMMARY):[ \t]*(\S.*?)[ \t]*$", re.MULTILINE)
 KINDS = {"FACT": Strategy.SEMANTIC, "PREFERENCE": Strategy.PREFERENCES, "SUMMARY": Strategy.SUMMARY}
 
 EXTRACTION_PROMPT = """You extract long-term memory from a conversation between a USER and an ASSISTANT.

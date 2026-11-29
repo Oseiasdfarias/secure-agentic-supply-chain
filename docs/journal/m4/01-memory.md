@@ -54,3 +54,15 @@ Two chat panes side by side (session A, session B) with the records table in bet
 
 ## Next
 M5: OpenSearch knowledge base, ingestion, the A2A kb-specialist and the poisoned documents.
+
+## Review fix pass
+An independent review found no Critical issues and four Important ones. Each fix began with a failing test.
+- **Nested tags:** a record could close the `<memory>` block (`</mem</memory>ory>`). A shared `neutralize_tag` now removes tags on the canonical view until nothing changes. It also protects the kb-specialist's `<document>` elements.
+- **Flagged replies were stored as history:** a reply the output guardrail flagged would have been replayed as the assistant's own words. Such replies are no longer stored.
+- **Unbounded extraction:** each session id started its own timer and LLM call, and the session id comes from the caller. There is now one worker thread with a bounded, deduplicated queue. Extra work is dropped and counted, and failures are logged by type.
+- **Log regressions from the M3b fix:** numbers and identifiers split across arguments got through, and `%d` with a `Decimal` broke a log line. The factory now masks the formatted line, and only `uvicorn.access` keeps its argument tuple.
+- Minors fixed along the way:
+  - the extractor parser read the next line as a value;
+  - `Secret:` and `Credenciais:` followed by ordinary words no longer block an answer;
+  - `fold` no longer caches raw prompts in process memory;
+  - an actor id can't reshape a namespace.

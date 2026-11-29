@@ -43,3 +43,7 @@ def test_extract_asks_once_with_the_transcript():
     extractor = LlmMemoryExtractor(model=None, ask=ask)
     assert extractor.extract([Turn("user", "prefiro tabelas")]) == [(Strategy.PREFERENCES, "tabelas")]
     assert asked == ["USER: prefiro tabelas"]
+
+
+def test_parse_never_reads_the_next_line_as_a_value():
+    assert parse_extraction("FACT:  \nSUMMARY: x") == [(Strategy.SUMMARY, "x")]

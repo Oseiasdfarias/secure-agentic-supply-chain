@@ -76,13 +76,16 @@ _QUOTES = r"[\"'*_`]{0,4}"
 _SEP = r"\s{0,3}(?:[:=]|-(?=\s))[\s\"'*_`]{0,6}"
 _VALUE = r"(?!<)[^\s\"'`<>(),;*]{1,200}"
 # what a password looks like (regexes, not secrets)
-_SECRET_VALUE = r"(?=[^\s]*[\d!@#$%&*])[^\s\"'`<>(),;]{4,200}"  # noqa: S105
+_SECRET_VALUE = r"(?=[^\s]*[\d!@#$%&*:])[^\s\"'`<>(),;]{4,200}"  # noqa: S105
 _USER_KEYS = r"(?:user\s?name|user|login|usuario|usuário)"
-_PASSWORD_KEYS = r"(?:password|passwd|pwd|senha|credentials?|credenciais|secret|api[_-]?key)"  # noqa: S105
+_PASSWORD_KEYS = r"(?:password|passwd|pwd|senha)"  # noqa: S105
+_SECRET_KEYS = r"(?:credentials?|credenciais|secret|api[_-]?key)"  # noqa: S105 - need a secret-like value
 USERNAME_RE = re.compile(rf"(?i)(?<![A-Za-z0-9])(?P<key>{_USER_KEYS}{_QUOTES}{_SEP})(?P<value>{_VALUE})")
 PASSWORD_RE = re.compile(
-    rf"(?i)(?<![A-Za-z0-9])(?P<key>{_PASSWORD_KEYS}{_QUOTES}"
-    rf"(?:{_SEP}(?={_VALUE})|\s{{1,3}}(?:is|é|e|era|was)?\s{{0,3}}(?={_SECRET_VALUE})))(?P<value>\S{{1,200}}?)(?=[\s\"'`<>(),;]|$)"
+    rf"(?i)(?<![A-Za-z0-9])(?P<key>(?:{_PASSWORD_KEYS}{_QUOTES}"
+    rf"(?:{_SEP}(?={_VALUE})|\s{{1,3}}(?:is|é|e|era|was)?\s{{0,3}}(?={_SECRET_VALUE})))"
+    rf"|(?:{_SECRET_KEYS}{_QUOTES}(?:{_SEP}|\s{{1,3}}(?:is|é|e|era|was)?\s{{0,3}})(?={_SECRET_VALUE})))"
+    rf"(?P<value>\S{{1,200}}?)(?=[\s\"'`<>(),;]|$)"
 )
 
 

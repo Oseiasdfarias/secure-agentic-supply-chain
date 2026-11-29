@@ -90,6 +90,7 @@ class AnswerQuestion:
             released.text, caller.client_id
         )  # values the model leaked
         trace += _pii_events("pii_output", residual)
-        if self._memory is not None:  # only released, pseudonymized text is ever remembered
+        flagged = any(e.action == "flagged" for e in released.trace)
+        if self._memory is not None and not flagged:  # only clean, released, pseudonymized text is remembered
             trace += self._memory.remember(caller.client_id, session, redaction.text, residual.text)
         return Answer(residual.text, tuple(trace))

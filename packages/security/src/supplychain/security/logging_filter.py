@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Mapping
 
 MASKS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,5}"), "[EMAIL]"),
@@ -31,16 +30,17 @@ def _mask_arg(value: object) -> object:
 
 def anonymize_record(record: logging.LogRecord) -> logging.LogRecord:
     """Mask message, arguments, traceback and stack text of a record, in place (idempotent)."""
-    try:
-        record.getMessage()
-    except Exception:  # bad format args must never raise into the code that logs
-        record.msg, record.args = f"{record.msg} [unformattable arguments]", ()
-    record.msg = anonymize(str(record.msg))
-    # keep the args' shape (uvicorn's access formatter unpacks them), with every non-number masked
-    if isinstance(record.args, Mapping):
-        record.args = {k: _mask_arg(v) for k, v in record.args.items()}
-    elif record.args:
+    if record.name == "uvicorn.access" and isinstance(record.args, tuple):
+        # uvicorn's access formatter unpacks the args: keep their shape, mask the text ones
         record.args = tuple(_mask_arg(a) for a in record.args)
+        record.msg = anonymize(str(record.msg))
+    else:
+        # mask the formatted line, so numbers and values split across arguments are caught too
+        try:
+            message = record.getMessage()
+        except Exception:  # bad format args must never raise into the code that logs
+            message = f"{record.msg} [unformattable arguments]"
+        record.msg, record.args = anonymize(message), ()
     if record.exc_info and not record.exc_text:
         record.exc_text = logging.Formatter().formatException(record.exc_info)
     if record.exc_text:

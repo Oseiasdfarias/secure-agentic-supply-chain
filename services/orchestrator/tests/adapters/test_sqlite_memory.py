@@ -94,3 +94,9 @@ def test_file_is_private(tmp_path):
     path = tmp_path / "sub" / "m.sqlite3"
     SqliteMemoryStore(path, "m", timedelta(days=30))
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
+
+
+@pytest.mark.parametrize("actor", ["a/b", "{sessionId}", "", "x y"])
+def test_namespace_rejects_actor_ids_that_could_reshape_it(actor):
+    with pytest.raises(ValueError, match="actor id"):
+        namespace(Strategy.SEMANTIC, actor, "s")

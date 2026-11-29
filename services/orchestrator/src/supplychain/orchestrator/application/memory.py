@@ -35,7 +35,12 @@ NAMESPACES = {
 }
 
 
+ACTOR_ID = re.compile(r"[A-Za-z0-9_.@-]{1,128}")  # OAuth client ids; never '/' or '{…}'
+
+
 def namespace(strategy: Strategy, actor_id: str, session_id: str) -> str:
+    if not ACTOR_ID.fullmatch(actor_id):
+        raise ValueError("invalid actor id for a memory namespace")
     return NAMESPACES[strategy].replace("{actorId}", actor_id).replace("{sessionId}", session_id)
 
 

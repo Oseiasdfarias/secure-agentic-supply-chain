@@ -74,3 +74,39 @@ def test_service_install_covers_loggers_and_handlers_created_later(capsys):
     assert CPF not in err
     assert "[CPF]" in err
     assert logging.raiseExceptions is False  # a failing handler must not print the live exception
+
+
+def test_numbers_and_split_identifiers_are_masked(capsys):
+    from decimal import Decimal
+
+    from supplychain.security.logging_filter import install_for_service
+
+    install_for_service()
+    late = logging.getLogger("numbers-after-install")
+    late.propagate = False
+    late.addHandler(logging.StreamHandler())
+    late.error("cpf %s", 52998224725)
+    late.error("cnpj %s/%s", "11.222.333", "0001-81")
+    late.error("n=%d total=%.2f", Decimal(3), Decimal("1.5"))
+    err = capsys.readouterr().err
+    assert "52998224725" not in err
+    assert "11.222.333/0001-81" not in err
+    assert "n=3 total=1.50" in err
+
+
+def test_uvicorn_access_args_keep_their_shape():
+    from supplychain.security.logging_filter import anonymize_record
+
+    r = logging.LogRecord(
+        "uvicorn.access",
+        logging.INFO,
+        __file__,
+        1,
+        '%s - "%s %s HTTP/%s" %d',
+        ("1.2.3.4:1", "GET", f"/x?cpf={CPF}", "1.1", 200),
+        None,
+    )
+    anonymize_record(r)
+    assert isinstance(r.args, tuple)
+    assert len(r.args) == 5
+    assert CPF not in r.getMessage()
