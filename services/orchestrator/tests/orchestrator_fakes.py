@@ -30,12 +30,14 @@ class FakeChatAgent:
     def __init__(self, answer: str = "ok", error: Exception | None = None) -> None:
         self.prompts: list[str] = []
         self.credentials: list[Credentials] = []
+        self.contexts: list = []
         self._answer = answer
         self._error = error
 
-    def answer(self, prompt: str, credentials: Credentials) -> str:
+    def answer(self, prompt: str, credentials: Credentials, context=None) -> str:
         self.prompts.append(prompt)
         self.credentials.append(credentials)
+        self.contexts.append(context)
         if self._error is not None:
             raise self._error
         return self._answer
@@ -95,7 +97,7 @@ def answer_question(agent, vault=None, max_chars: int = 4000):
     from supplychain.orchestrator.application.use_cases import AnswerQuestion
 
     inbound, outbound = guardrails()
-    return AnswerQuestion(agent, pseudonymizer(vault), inbound, outbound, max_chars=max_chars)
+    return AnswerQuestion(agent, pseudonymizer(vault), (inbound, outbound), max_chars=max_chars)
 
 
 class FakeMemoryStore:
@@ -132,3 +134,11 @@ class FakeExtractor:
         if self.error is not None:
             raise self.error
         return list(self.items)
+
+
+class FakeScheduler:
+    def __init__(self) -> None:
+        self.scheduled: list[tuple[str, str]] = []
+
+    def schedule(self, actor_id, session_id):
+        self.scheduled.append((actor_id, session_id))

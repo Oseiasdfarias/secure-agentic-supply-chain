@@ -14,6 +14,7 @@ from bedrock_agentcore.runtime.context import RequestContext
 
 from supplychain.orchestrator.adapters.auth_middleware import BearerAuthMiddleware
 from supplychain.orchestrator.application.errors import AgentUnavailableError, InvalidPromptError
+from supplychain.orchestrator.application.memory import InvalidSessionError
 from supplychain.orchestrator.application.use_cases import AnswerQuestion
 from supplychain.security.auth.errors import ForbiddenError
 from supplychain.security.auth.ports import TokenVerifier
@@ -29,7 +30,7 @@ SECURITY_DOWN = {"error": "security layer unavailable"}
 
 def _error_payload(error: Exception) -> dict[str, Any] | None:
     """The safe answer for a known failure (never internal details, the prompt or the token)."""
-    if isinstance(error, (InvalidPromptError, PiiBlockedError)):
+    if isinstance(error, (InvalidPromptError, PiiBlockedError, InvalidSessionError)):
         return {"error": str(error)}
     if isinstance(error, ForbiddenError):
         return FORBIDDEN
@@ -56,7 +57,8 @@ def build_app(answer: AnswerQuestion, verifier: TokenVerifier) -> BedrockAgentCo
         if not isinstance(payload, dict) or not isinstance(payload.get("prompt", ""), str):
             return BAD_REQUEST if not isinstance(payload, dict) else {"error": "empty prompt"}
         try:
-            reply = answer(payload.get("prompt", ""), caller, credentials)
+            # AgentCore Runtime passes the conversation id in a header; the SDK exposes it as session_id
+            reply = answer(payload.get("prompt", ""), caller, credentials, context.session_id)
         except Exception as e:
             known = _error_payload(e)
             if known is None:

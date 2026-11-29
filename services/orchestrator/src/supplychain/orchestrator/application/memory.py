@@ -128,3 +128,83 @@ class ExtractMemories:
         if records:
             trace.append(TraceEvent("memory", "extracted", f"{len(records)} records"))
         return trace
+
+
+SESSION_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
+HISTORY_TURNS = 10
+TOP_K = 5
+
+
+class InvalidSessionError(ValueError):
+    def __init__(self) -> None:
+        super().__init__("invalid session id")
+
+
+def validate_session_id(session_id: str | None) -> str | None:
+    if session_id is None:
+        return None
+    if not SESSION_ID.fullmatch(session_id):
+        raise InvalidSessionError
+    return session_id
+
+
+@dataclass(frozen=True, slots=True)
+class AgentContext:
+    """What the agent may remember: the session's turns and long-term notes, all pseudonymized."""
+
+    history: tuple[Turn, ...] = ()
+    notes: tuple[str, ...] = ()
+
+
+class ExtractionScheduler(Protocol):
+    def schedule(self, actor_id: str, session_id: str) -> None:
+        """Run long-term extraction for this session later (asynchronously, like AgentCore)."""
+        ...
+
+
+class ConversationMemory:
+    """Short-term history for the session plus long-term records for the actor. Memory is a convenience,
+    not a security layer: if the store fails, the answer goes on without memory (and the trace says so)."""
+
+    def __init__(
+        self,
+        store: MemoryStore,
+        scheduler: ExtractionScheduler,
+        history_turns: int = HISTORY_TURNS,
+        top_k: int = TOP_K,
+    ) -> None:
+        self._store = store
+        self._scheduler = scheduler
+        self._history_turns = history_turns
+        self._top_k = top_k
+
+    def recall(
+        self, actor_id: str, session_id: str | None, query: str
+    ) -> tuple[AgentContext, list[TraceEvent]]:
+        try:
+            history = self._store.list_events(actor_id, session_id, self._history_turns) if session_id else []
+            strategies = [Strategy.PREFERENCES, Strategy.SEMANTIC] + (
+                [Strategy.SUMMARY] if session_id else []
+            )
+            notes: list[str] = []
+            for strategy in strategies:
+                ns = namespace(strategy, actor_id, session_id or "")
+                notes += [r.content for r in self._store.retrieve_records(ns, query, self._top_k)]
+        except Exception as e:
+            return AgentContext(), [TraceEvent("memory", "unavailable", type(e).__name__)]
+        if not history and not notes:
+            return AgentContext(), []
+        detail = f"{len(history)} turns, {len(notes)} records"
+        return AgentContext(tuple(history), tuple(notes)), [TraceEvent("memory", "recalled", detail)]
+
+    def remember(self, actor_id: str, session_id: str | None, user_text: str, reply: str) -> list[TraceEvent]:
+        if session_id is None:  # events belong to a session (AgentCore requires one)
+            return []
+        try:
+            self._store.create_event(
+                actor_id, session_id, [Turn("user", user_text), Turn("assistant", reply)]
+            )
+            self._scheduler.schedule(actor_id, session_id)
+        except Exception as e:
+            return [TraceEvent("memory", "unavailable", type(e).__name__)]
+        return [TraceEvent("memory", "stored", "1 event")]

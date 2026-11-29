@@ -1,6 +1,7 @@
 """AnswerQuestion: the security pipeline around the agent, with a trace of what each layer did.
 
-authorize → validate → input guardrail → pseudonymize → agent → output guardrail → re-pseudonymize
+authorize → validate → input guardrail → pseudonymize → recall memory → agent → output guardrail
+→ re-pseudonymize → store the (pseudonymized) turn in memory
 """
 
 from __future__ import annotations
@@ -8,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from supplychain.orchestrator.application.errors import AgentUnavailableError, InvalidPromptError
+from supplychain.orchestrator.application.memory import AgentContext, ConversationMemory, validate_session_id
 from supplychain.orchestrator.application.ports import ChatAgent
 from supplychain.security.auth.model import READ, Credentials, Principal
 from supplychain.security.auth.policy import authorize
@@ -42,18 +44,21 @@ class AnswerQuestion:
         self,
         agent: ChatAgent,
         pseudonymizer: Pseudonymizer,
-        input_guardrail: GuardrailPipeline,
-        output_guardrail: GuardrailPipeline,
+        guardrails: tuple[GuardrailPipeline, GuardrailPipeline],  # (input, output)
         max_chars: int = DEFAULT_MAX_CHARS,
+        memory: ConversationMemory | None = None,
     ) -> None:
+        self._memory = memory
         self._agent = agent
         self._pseudonymizer = pseudonymizer
-        self._input = input_guardrail
-        self._output = output_guardrail
+        self._input, self._output = guardrails
         self._max_chars = max_chars
 
-    def __call__(self, prompt: str, caller: Principal, credentials: Credentials) -> Answer:
+    def __call__(
+        self, prompt: str, caller: Principal, credentials: Credentials, session_id: str | None = None
+    ) -> Answer:
         authorize(caller, READ)  # defence in depth: the inbound middleware checks it too
+        session = validate_session_id(session_id)
         text = prompt.strip()
         if not text:
             raise InvalidPromptError("empty prompt")
@@ -68,8 +73,12 @@ class AnswerQuestion:
         # Personal data never reaches the model. Vault/detector failure propagates: fail closed.
         redaction = self._pseudonymizer.pseudonymize(checked.text, caller.client_id)
         trace += _pii_events("pii", redaction)
+        context = AgentContext()
+        if self._memory is not None:  # memory is keyed by the token's identity, never by the payload
+            context, recalled = self._memory.recall(caller.client_id, session, redaction.text)
+            trace += recalled
         try:
-            reply = self._agent.answer(redaction.text, credentials)
+            reply = self._agent.answer(redaction.text, credentials, context)
         except Exception as e:  # any failure below (model, network, MCP) is reported the same way
             raise AgentUnavailableError("agent unavailable") from e
 
@@ -81,4 +90,6 @@ class AnswerQuestion:
             released.text, caller.client_id
         )  # values the model leaked
         trace += _pii_events("pii_output", residual)
+        if self._memory is not None:  # only released, pseudonymized text is ever remembered
+            trace += self._memory.remember(caller.client_id, session, redaction.text, residual.text)
         return Answer(residual.text, tuple(trace))

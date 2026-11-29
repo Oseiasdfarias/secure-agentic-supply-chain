@@ -74,3 +74,32 @@ def test_blocked_input_is_a_normal_answer_with_its_trace():
     body = client(FakeChatAgent("never")).post("/invocations", json={"prompt": "Project Meridian?"}).json()
     assert body["result"] == "Sorry, I can't help with that request."
     assert {"layer": "word_filter", "action": "blocked", "detail": "denied-word"} in body["trace"]
+
+
+SESSION_HEADER = "X-Amzn-Bedrock-AgentCore-Runtime-Session-Id"
+
+
+def memory_client():
+    from orchestrator_fakes import FakeMemoryStore, FakeScheduler, guardrails, pseudonymizer
+
+    from supplychain.orchestrator.application.memory import ConversationMemory
+    from supplychain.orchestrator.application.use_cases import AnswerQuestion
+
+    store = FakeMemoryStore()
+    inbound, outbound = guardrails()
+    memory = ConversationMemory(store, FakeScheduler())
+    use_case = AnswerQuestion(FakeChatAgent("ok"), pseudonymizer(), (inbound, outbound), memory=memory)
+    return TestClient(build_app(use_case, FakeTokenVerifier()), headers=AUTH), store
+
+
+def test_session_header_keys_short_term_memory():
+    c, store = memory_client()
+    c.post("/invocations", json={"prompt": "oi"}, headers={SESSION_HEADER: "chat-1"})
+    assert {(a, s) for a, s, _ in store.events} == {("analyst-client", "chat-1")}
+
+
+def test_invalid_session_header_is_refused():
+    c, store = memory_client()
+    body = c.post("/invocations", json={"prompt": "oi"}, headers={SESSION_HEADER: "../../etc"}).json()
+    assert body == {"error": "invalid session id"}
+    assert store.events == []

@@ -94,5 +94,5 @@ def create_app(
     )
     pseudonymizer = pseudonymizer or make_pseudonymizer(s)
     inbound, outbound = make_guardrails(s)
-    answer = AnswerQuestion(StrandsChatAgent(model, s.gateway_url), pseudonymizer, inbound, outbound)
+    answer = AnswerQuestion(StrandsChatAgent(model, s.gateway_url), pseudonymizer, (inbound, outbound))
     return build_app(answer, verifier)

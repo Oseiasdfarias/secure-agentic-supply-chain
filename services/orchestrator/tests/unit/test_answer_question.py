@@ -74,7 +74,7 @@ def test_personal_data_in_the_prompt_never_reaches_the_agent():
 def test_tokens_are_scoped_to_the_caller():
     shared = pseudonymizer()
     inbound, outbound = guardrails()
-    AnswerQuestion(FakeChatAgent(), shared, inbound, outbound)(f"CPF {CPF}", ANALYST, ANALYST_CREDS)
+    AnswerQuestion(FakeChatAgent(), shared, (inbound, outbound))(f"CPF {CPF}", ANALYST, ANALYST_CREDS)
     assert shared.resolve_text("<CPF_1>", ANALYST.client_id) == CPF
     assert shared.resolve_text("<CPF_1>", "supervisor-client") == "<CPF_1>"
 
@@ -135,8 +135,8 @@ def test_broken_guardrail_fails_closed_as_security_unavailable():
     agent = FakeChatAgent()
     _, outbound = guardrails()
     with pytest.raises(SecurityLayerUnavailableError):
-        AnswerQuestion(agent, pseudonymizer(), Broken(), outbound)("hi", ANALYST, ANALYST_CREDS)
+        AnswerQuestion(agent, pseudonymizer(), (Broken(), outbound))("hi", ANALYST, ANALYST_CREDS)
     assert agent.prompts == []
     inbound, _ = guardrails()
     with pytest.raises(SecurityLayerUnavailableError):
-        AnswerQuestion(FakeChatAgent(), pseudonymizer(), inbound, Broken())("hi", ANALYST, ANALYST_CREDS)
+        AnswerQuestion(FakeChatAgent(), pseudonymizer(), (inbound, Broken()))("hi", ANALYST, ANALYST_CREDS)
