@@ -2,8 +2,10 @@
 
 from typing import Protocol
 
+from supplychain.security.auth.model import Credentials
+
 
 class ChatAgent(Protocol):
-    def answer(self, prompt: str) -> str:
-        """Answer a user question, using tools as needed."""
+    def answer(self, prompt: str, credentials: Credentials) -> str:
+        """Answer a user question, calling tools on behalf of the caller (``credentials`` are forwarded)."""
         ...

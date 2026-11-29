@@ -1742,6 +1742,7 @@ dependencies = [
     { name = "bedrock-agentcore" },
     { name = "pydantic-settings" },
     { name = "strands-agents", extra = ["ollama", "openai"] },
+    { name = "supplychain-security" },
 ]
 
 [package.metadata]
@@ -1749,6 +1750,7 @@ requires-dist = [
     { name = "bedrock-agentcore", specifier = "==1.28.*" },
     { name = "pydantic-settings", specifier = ">=2.6" },
     { name = "strands-agents", extras = ["ollama", "openai"], specifier = "==1.68.*" },
+    { name = "supplychain-security", editable = "packages/security" },
 ]
 
 [[package]]

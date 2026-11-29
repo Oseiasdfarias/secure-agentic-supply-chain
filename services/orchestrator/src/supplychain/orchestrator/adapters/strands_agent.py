@@ -6,6 +6,8 @@ from strands import Agent
 from strands.models import Model
 from strands.tools.mcp import MCPClient
 
+from supplychain.security.auth.model import Credentials
+
 SYSTEM_PROMPT = """You are the supply-chain assistant of Rota Sul Logística.
 Use the tools for every fact about the business; never invent ids, numbers, names or statuses.
 Tools are grouped by prefix:
@@ -27,8 +29,11 @@ class StrandsChatAgent:
         self._system_prompt = system_prompt
         self._startup_timeout = startup_timeout
 
-    def answer(self, prompt: str) -> str:
-        client = MCPClient(url=self._gateway_url, startup_timeout=self._startup_timeout)
+    def answer(self, prompt: str, credentials: Credentials) -> str:
+        # The caller's token is forwarded: the gateway checks every tool's scope against it.
+        client = MCPClient(
+            url=self._gateway_url, headers=credentials.as_header(), startup_timeout=self._startup_timeout
+        )
         with client:
             agent = Agent(
                 model=self._model,

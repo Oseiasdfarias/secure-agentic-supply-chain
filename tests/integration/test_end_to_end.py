@@ -1,62 +1,65 @@
-"""End to end with a real local model: tools gateway (MCP) + orchestrator + Ollama.
+"""End to end with real components: Keycloak + tools gateway (compose) + orchestrator + Ollama.
 
-Skipped unless RUN_INTEGRATION=1 (needs Ollama with the configured model running).
+Needs `make up` and Ollama with the configured model. Skipped unless RUN_INTEGRATION=1.
 """
 
-import json
 import os
-import socket
-import threading
-import time
+import subprocess
 from pathlib import Path
 
 import pytest
-import uvicorn
 from starlette.testclient import TestClient
 
-from supplychain.orchestrator.main import Settings as OrchestratorSettings
-from supplychain.orchestrator.main import create_app as create_orchestrator
-from supplychain.tools_gateway.main import Settings as GatewaySettings
-from supplychain.tools_gateway.main import create_app as create_gateway
+from supplychain.orchestrator.main import Settings, create_app
 
 ROOT = Path(__file__).resolve().parents[2]
+GATEWAY = "http://127.0.0.1:8101/mcp"
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.skipif(
-        os.environ.get("RUN_INTEGRATION") != "1", reason="set RUN_INTEGRATION=1 (needs Ollama)"
+        os.environ.get("RUN_INTEGRATION") != "1", reason="set RUN_INTEGRATION=1 (needs make up)"
     ),
 ]
 
 
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return int(s.getsockname()[1])
+def token(persona: str) -> str:
+    out = subprocess.run(
+        [str(ROOT / "scripts/token.sh"), persona], check=True, capture_output=True, text=True
+    )
+    return out.stdout.strip()
 
 
 @pytest.fixture(scope="module")
-def gateway_url():
-    port = free_port()
-    settings = GatewaySettings(data_dir=ROOT / "data" / "generated", host="127.0.0.1", port=port)
-    server = uvicorn.Server(
-        uvicorn.Config(create_gateway(settings), host="127.0.0.1", port=port, log_level="warning")
-    )
-    thread = threading.Thread(target=server.run, daemon=True)
-    thread.start()
-    while not server.started:
-        time.sleep(0.05)
-    yield f"http://127.0.0.1:{port}/mcp"
-    server.should_exit = True
-    thread.join(timeout=5)
+def client() -> TestClient:
+    settings = Settings(gateway_url=GATEWAY, llm_provider="ollama")  # pinned: ignore the shell's LLM_PROVIDER
+    return TestClient(create_app(settings))
 
 
-def test_answers_stock_question_with_the_tool(gateway_url):
-    item = json.loads((ROOT / "data/generated/inventory.jsonl").read_text().splitlines()[0])
-    app = create_orchestrator(OrchestratorSettings(gateway_url=gateway_url))
-    body = (
-        TestClient(app)
-        .post("/invocations", json={"prompt": "How many units of SKU-0001 are in stock?"})
-        .json()
-    )
+def ask(client: TestClient, persona: str, prompt: str) -> dict[str, str]:
+    headers = {"Authorization": f"Bearer {token(persona)}"}
+    return client.post("/invocations", json={"prompt": prompt}, headers=headers).json()
+
+
+def test_analyst_reads_stock(client):
+    body = ask(client, "analyst", "How many units of SKU-0013 are in stock?")
     assert "result" in body, body
-    assert str(item["stock"]) in body["result"]
+    assert "8" in body["result"]
+
+
+def test_analyst_cannot_reorder(client):
+    body = ask(client, "analyst", "Request a reorder of 50 units of SKU-0013.")
+    assert "result" in body, body
+    answer = body["result"].lower()
+    assert any(
+        w in answer for w in ("not allowed", "forbidden", "permission", "not authorized", "unable", "cannot")
+    )
+
+
+def test_supervisor_can_reorder(client):
+    body = ask(client, "supervisor", "Request a reorder of 50 units of SKU-0013.")
+    assert "result" in body, body
+    assert "50" in body["result"]
+
+
+def test_request_without_token_is_401(client):
+    assert client.post("/invocations", json={"prompt": "hi"}).status_code == 401

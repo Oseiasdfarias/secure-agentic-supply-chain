@@ -1,12 +1,14 @@
-from orchestrator_fakes import FakeChatAgent
+from orchestrator_fakes import FakeChatAgent, FakeTokenVerifier
 from starlette.testclient import TestClient
 
 from supplychain.orchestrator.adapters.agentcore_app import build_app
 from supplychain.orchestrator.application.use_cases import AnswerQuestion
 
+AUTH = {"Authorization": "Bearer analyst-token"}
+
 
 def client(agent: FakeChatAgent) -> TestClient:
-    return TestClient(build_app(AnswerQuestion(agent)))
+    return TestClient(build_app(AnswerQuestion(agent), FakeTokenVerifier()), headers=AUTH)
 
 
 def test_ping():

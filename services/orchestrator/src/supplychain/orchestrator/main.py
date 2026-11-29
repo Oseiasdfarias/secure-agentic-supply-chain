@@ -13,6 +13,8 @@ from supplychain.orchestrator.adapters.agentcore_app import build_app
 from supplychain.orchestrator.adapters.models import ModelSettings, make_model
 from supplychain.orchestrator.adapters.strands_agent import StrandsChatAgent
 from supplychain.orchestrator.application.use_cases import AnswerQuestion
+from supplychain.security.auth.jwks import JwksTokenVerifier
+from supplychain.security.auth.ports import TokenVerifier
 
 
 class Settings(BaseSettings):
@@ -26,11 +28,18 @@ class Settings(BaseSettings):
     gateway_url: str = "http://127.0.0.1:8101/mcp"
     request_timeout: float = 120.0
     port: int = 8080
+    keycloak_issuer: str = "http://localhost:8180/realms/supplychain"
+    keycloak_jwks_url: str = "http://localhost:8180/realms/supplychain/protocol/openid-connect/certs"
+    allowed_clients: str = "analyst-client,supervisor-client"
 
 
-def create_app(settings: Settings | None = None) -> BedrockAgentCoreApp:
+def create_app(
+    settings: Settings | None = None, verifier: TokenVerifier | None = None
+) -> BedrockAgentCoreApp:
     s = settings or Settings()
+    clients = frozenset(c.strip() for c in s.allowed_clients.split(",") if c.strip())
+    verifier = verifier or JwksTokenVerifier(s.keycloak_issuer, s.keycloak_jwks_url, clients)
     model = make_model(
         ModelSettings(s.llm_provider, s.ollama_base_url, s.ollama_model, s.openai_api_key, s.openai_model)
     )
-    return build_app(AnswerQuestion(StrandsChatAgent(model, s.gateway_url)))
+    return build_app(AnswerQuestion(StrandsChatAgent(model, s.gateway_url)), verifier)
