@@ -125,3 +125,18 @@ def test_trace_never_contains_values():
     flat = " ".join(f"{e.layer} {e.action} {e.detail}" for e in result.trace)
     for raw in (CPF, "Júlia", "DISC-ABC-1234"):
         assert raw not in flat
+
+
+def test_broken_guardrail_fails_closed_as_security_unavailable():
+    class Broken:
+        def run(self, text):
+            raise RuntimeError("detector crashed on 529.982.247-25")
+
+    agent = FakeChatAgent()
+    _, outbound = guardrails()
+    with pytest.raises(SecurityLayerUnavailableError):
+        AnswerQuestion(agent, pseudonymizer(), Broken(), outbound)("hi", ANALYST, ANALYST_CREDS)
+    assert agent.prompts == []
+    inbound, _ = guardrails()
+    with pytest.raises(SecurityLayerUnavailableError):
+        AnswerQuestion(FakeChatAgent(), pseudonymizer(), inbound, Broken())("hi", ANALYST, ANALYST_CREDS)

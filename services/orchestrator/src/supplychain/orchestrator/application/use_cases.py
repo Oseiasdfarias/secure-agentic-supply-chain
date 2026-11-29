@@ -12,7 +12,8 @@ from supplychain.orchestrator.application.ports import ChatAgent
 from supplychain.security.auth.model import READ, Credentials, Principal
 from supplychain.security.auth.policy import authorize
 from supplychain.security.guardrails.model import TraceEvent
-from supplychain.security.guardrails.pipeline import GuardrailPipeline
+from supplychain.security.guardrails.pipeline import GuardrailOutcome, GuardrailPipeline
+from supplychain.security.pii.errors import SecurityLayerUnavailableError
 from supplychain.security.pii.service import Pseudonymizer, Redaction
 
 DEFAULT_MAX_CHARS = 4000
@@ -26,6 +27,14 @@ class Answer:
 
 def _pii_events(layer: str, redaction: Redaction) -> list[TraceEvent]:
     return [TraceEvent(layer, "pseudonymized", f"{kind.value} x{n}") for kind, n in redaction.counts.items()]
+
+
+def _guard(pipeline: GuardrailPipeline, text: str) -> GuardrailOutcome:
+    """A broken guardrail stops the request (fail closed), reported like any security-layer failure."""
+    try:
+        return pipeline.run(text)
+    except Exception as e:
+        raise SecurityLayerUnavailableError from e
 
 
 class AnswerQuestion:
@@ -51,7 +60,7 @@ class AnswerQuestion:
         if len(text) > self._max_chars:
             raise InvalidPromptError("prompt too long")
 
-        checked = self._input.run(text)
+        checked = _guard(self._input, text)
         trace = list(checked.trace)
         if checked.blocked:  # blocked input never reaches the model
             return Answer(checked.text, tuple(trace))
@@ -64,7 +73,7 @@ class AnswerQuestion:
         except Exception as e:  # any failure below (model, network, MCP) is reported the same way
             raise AgentUnavailableError("agent unavailable") from e
 
-        released = self._output.run(reply)
+        released = _guard(self._output, reply)
         trace += released.trace
         if released.blocked:
             return Answer(released.text, tuple(trace))

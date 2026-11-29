@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 
 from supplychain.security.auth.errors import ForbiddenError
@@ -19,3 +21,18 @@ def test_credentials_hide_the_token():
     assert "secret" not in repr(creds)
     assert "secret" not in str(creds)
     assert creds.as_header() == {"Authorization": "Bearer eyJhbGciOiJSUzI1NiJ9.secret.sig"}
+
+
+@pytest.mark.parametrize("pattern", [r"(a+)+$", r"(\w*)*x", r"(?:\d+)*", r"((ab)*)+"])
+def test_guardrail_regex_with_nested_quantifiers_is_rejected(tmp_path, pattern):
+    import yaml
+
+    from supplychain.security.guardrails.yaml_policy import load_guardrail_policy
+
+    root = Path(__file__).resolve().parents[4]
+    doc = yaml.safe_load((root / "policy/guardrail.yaml").read_text())
+    doc["sensitiveInformationPolicyConfig"]["regexesConfig"][0]["pattern"] = pattern
+    path = tmp_path / "g.yaml"
+    path.write_text(yaml.safe_dump(doc))
+    with pytest.raises(ValueError, match="nested quantifier"):
+        load_guardrail_policy(path)

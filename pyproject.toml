@@ -142,7 +142,8 @@ name = "security guardrails core is framework-free (yaml only in the adapter)"
 type = "forbidden"
 source_modules = [
   "supplychain.security.guardrails.model", "supplychain.security.guardrails.pipeline",
-  "supplychain.security.guardrails.normalize",
+  "supplychain.security.guardrails.normalize", "supplychain.security.guardrails.steps",
+  "supplychain.security.guardrails.injection", "supplychain.security.guardrails.content",
 ]
 forbidden_modules = ["yaml", "presidio_analyzer", "spacy", "redis"]
 

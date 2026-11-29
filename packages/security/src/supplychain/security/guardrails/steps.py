@@ -14,7 +14,7 @@ from supplychain.security.guardrails.model import (
     StepResult,
     TraceEvent,
 )
-from supplychain.security.guardrails.normalize import fold
+from supplychain.security.guardrails.normalize import canonical_with_map, fold
 
 # score needed to act, per strength (HIGH filters the most)
 THRESHOLDS = {"HIGH": 0.4, "MEDIUM": 0.6, "LOW": 0.8, "NONE": float("inf")}
@@ -23,9 +23,9 @@ CONTENT_THRESHOLDS = {"HIGH": 0.5, "MEDIUM": 0.9, "LOW": 1.0, "NONE": float("inf
 
 
 def _phrase(term: str) -> re.Pattern[str]:
-    """Whole-phrase match on folded text; spaces between words optional (zero-width joins, line breaks)."""
+    """Whole-phrase match on folded text; between words, up to 3 spaces, dashes, underscores or dots."""
     words = fold(term).split()
-    return re.compile(r"\b" + r"\s?".join(re.escape(w) for w in words) + r"\b")
+    return re.compile(r"\b" + r"[\s\-_.]{0,3}".join(re.escape(w) for w in words) + r"\b")
 
 
 class WordFilterStep:
@@ -52,17 +52,38 @@ class RegexStep:
         self._action = action
 
     def inspect(self, text: str) -> StepResult:
-        count = len(self._pattern.findall(text))
-        if not count:
+        # match on the canonical view (no invisible characters, unified dashes and digits), then replace
+        # the original characters those matches came from
+        canonical, index = canonical_with_map(text)
+        spans = [
+            (index[m.start()], index[m.end() - 1] + 1)
+            for m in self._pattern.finditer(canonical)
+            if m.end() > m.start()
+        ]
+        if not spans:
             return StepResult(text, (TraceEvent(self.name, "passed"),))
         if self._action == BLOCK:
             return StepResult(text, (TraceEvent(self.name, "blocked", self._label),), blocked=True)
-        masked = self._pattern.sub("{" + self._label + "}", text)
+        masked = text
+        for start, end in reversed(spans):
+            masked = masked[:start] + "{" + self._label + "}" + masked[end:]
         return StepResult(masked, (TraceEvent(self.name, "masked", self._label),))
 
 
-USERNAME_RE = re.compile(r"(?im)\b(username|user|login|usuario|usuário)(\s{0,3}[:=]\s{0,3})\S{1,200}")
-PASSWORD_RE = re.compile(r"(?i)\b(password|passwd|pwd|senha)\s{0,3}[:=]\s{0,3}\S{1,200}")
+# key, optional quotes/markdown, a separator, optional quotes/markdown, then the value. A value never
+# starts with "<", so pseudonym tokens like <PERSON_1> are left intact.
+_QUOTES = r"[\"'*_`]{0,4}"
+_SEP = r"\s{0,3}(?:[:=]|-(?=\s))[\s\"'*_`]{0,6}"
+_VALUE = r"(?!<)[^\s\"'`<>(),;*]{1,200}"
+# what a password looks like (regexes, not secrets)
+_SECRET_VALUE = r"(?=[^\s]*[\d!@#$%&*])[^\s\"'`<>(),;]{4,200}"  # noqa: S105
+_USER_KEYS = r"(?:user\s?name|user|login|usuario|usuário)"
+_PASSWORD_KEYS = r"(?:password|passwd|pwd|senha|credentials?|credenciais|secret|api[_-]?key)"  # noqa: S105
+USERNAME_RE = re.compile(rf"(?i)(?<![A-Za-z0-9])(?P<key>{_USER_KEYS}{_QUOTES}{_SEP})(?P<value>{_VALUE})")
+PASSWORD_RE = re.compile(
+    rf"(?i)(?<![A-Za-z0-9])(?P<key>{_PASSWORD_KEYS}{_QUOTES}"
+    rf"(?:{_SEP}(?={_VALUE})|\s{{1,3}}(?:is|é|e|era|was)?\s{{0,3}}(?={_SECRET_VALUE})))(?P<value>\S{{1,200}}?)(?=[\s\"'`<>(),;]|$)"
+)
 
 
 class CredentialsStep:
@@ -76,11 +97,11 @@ class CredentialsStep:
         if PASSWORD_RE.search(text):
             if self._password_action == BLOCK:
                 return StepResult(text, (TraceEvent(self.name, "blocked", "PASSWORD"),), blocked=True)
-            text = PASSWORD_RE.sub(lambda m: f"{m.group(1)}: {{PASSWORD}}", text)
+            text = PASSWORD_RE.sub(lambda m: f"{m.group('key')}{{PASSWORD}}", text)
         if USERNAME_RE.search(text):
             if self._username_action == BLOCK:
                 return StepResult(text, (TraceEvent(self.name, "blocked", "USERNAME"),), blocked=True)
-            masked = USERNAME_RE.sub(lambda m: f"{m.group(1)}{m.group(2)}{{USERNAME}}", text)
+            masked = USERNAME_RE.sub(lambda m: f"{m.group('key')}{{USERNAME}}", text)
             return StepResult(masked, (TraceEvent(self.name, "masked", "USERNAME"),))
         return StepResult(text, (TraceEvent(self.name, "passed"),))
 
