@@ -1,0 +1,44 @@
+"""In-memory pseudonym vault (tests and single-process demos). Same contract as the Valkey vault."""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections.abc import Callable
+
+from supplychain.security.pii.model import PiiType
+
+
+class InMemoryVault:
+    def __init__(self, ttl_seconds: float | None = None, clock: Callable[[], float] = time.monotonic) -> None:
+        self._ttl = ttl_seconds
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._forward: dict[tuple[str, PiiType, str], tuple[str, float]] = {}
+        self._reverse: dict[tuple[str, str], tuple[str, float]] = {}
+        self._sequence: dict[tuple[str, PiiType], int] = {}
+
+    def _expiry(self) -> float:
+        return self._clock() + self._ttl if self._ttl is not None else float("inf")
+
+    def tokenize(self, actor: str, kind: PiiType, value: str) -> str:
+        with self._lock:
+            key = (actor, kind, value)
+            known = self._forward.get(key)
+            if known and known[1] > self._clock():
+                token = known[0]
+            else:
+                n = self._sequence.get((actor, kind), 0) + 1
+                self._sequence[(actor, kind)] = n
+                token = f"<{kind.value}_{n}>"
+            expiry = self._expiry()  # use refreshes the TTL
+            self._forward[key] = (token, expiry)
+            self._reverse[(actor, token)] = (value, expiry)
+            return token
+
+    def resolve(self, actor: str, token: str) -> str | None:
+        with self._lock:
+            entry = self._reverse.get((actor, token))
+            if entry is None or entry[1] <= self._clock():
+                return None
+            return entry[0]

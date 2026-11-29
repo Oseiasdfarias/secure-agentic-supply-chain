@@ -1759,12 +1759,14 @@ version = "0.1.0"
 source = { editable = "packages/security" }
 dependencies = [
     { name = "pyjwt", extra = ["crypto"] },
+    { name = "pyyaml" },
     { name = "supplychain-domain" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "pyjwt", extras = ["crypto"], specifier = ">=2.9" },
+    { name = "pyyaml", specifier = ">=6" },
     { name = "supplychain-domain", editable = "packages/domain" },
 ]
 

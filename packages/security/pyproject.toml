@@ -3,7 +3,7 @@ name = "supplychain-security"
 version = "0.1.0"
 description = "Security core: authentication/authorization now; PII detection, pseudonymization and guardrails in M3."
 requires-python = ">=3.12"
-dependencies = ["supplychain-domain", "pyjwt[crypto]>=2.9"]
+dependencies = ["supplychain-domain", "pyjwt[crypto]>=2.9", "pyyaml>=6"]
 
 [build-system]
 requires = ["hatchling"]

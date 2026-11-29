@@ -1,0 +1,23 @@
+"""Ports of the PII layer. Detectors: Presidio (real), fakes (tests). Vaults: Valkey (real), in-memory."""
+
+from __future__ import annotations
+
+from typing import Protocol
+
+from supplychain.security.pii.model import Finding, PiiType
+
+
+class PiiDetector(Protocol):
+    def detect(self, text: str) -> list[Finding]:
+        """Spans of personal data in ``text`` (may overlap; the service resolves overlaps)."""
+        ...
+
+
+class PseudonymVault(Protocol):
+    def tokenize(self, actor: str, kind: PiiType, value: str) -> str:
+        """The actor's token for ``value`` (the same value always gets the same token)."""
+        ...
+
+    def resolve(self, actor: str, token: str) -> str | None:
+        """The real value behind the actor's ``token``, or None if unknown, expired or foreign."""
+        ...

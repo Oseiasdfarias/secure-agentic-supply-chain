@@ -1,0 +1,12 @@
+# Data classification policy (LGPD). The code reads this file; no rule is hard-coded.
+# Actions: pseudonymize (reversible token, actor-scoped, in the vault) | mask (<TYPE>, irreversible)
+#          | block (refuse the whole text) | allow (keep as is)
+entities:
+  CPF: pseudonymize      # personal identifier (LGPD: personal data)
+  CNPJ: pseudonymize     # company id; an EI's CNPJ identifies a person
+  CNH: pseudonymize      # driver's licence number
+  PLATE: pseudonymize    # vehicle plate (links to a person)
+  PHONE: pseudonymize
+  EMAIL: pseudonymize
+  PERSON: pseudonymize   # names, including EI company names that carry the owner's name
+  ADDRESS: pseudonymize  # street and number (a city alone is not personal data)

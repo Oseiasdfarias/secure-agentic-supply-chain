@@ -59,7 +59,7 @@ explicit_package_bases = true
 mypy_path = ["packages/domain/src", "packages/security/src", "services/orchestrator/src", "services/tools-gateway/src", "tools/datagen/src"]
 
 [[tool.mypy.overrides]]
-module = ["faker", "faker.*"]
+module = ["faker", "faker.*", "yaml"]
 ignore_missing_imports = true
 
 [tool.importlinter]
@@ -125,6 +125,15 @@ source_modules = [
   "supplychain.security.auth.ports", "supplychain.security.auth.errors",
 ]
 forbidden_modules = ["jwt", "httpx", "starlette", "mcp", "pydantic"]
+
+[[tool.importlinter.contracts]]
+name = "security pii core is framework-free (presidio, spacy, redis, crypto and yaml only in adapters)"
+type = "forbidden"
+source_modules = [
+  "supplychain.security.pii.model", "supplychain.security.pii.policy", "supplychain.security.pii.ports",
+  "supplychain.security.pii.service", "supplychain.security.pii.errors",
+]
+forbidden_modules = ["presidio_analyzer", "spacy", "redis", "cryptography", "yaml"]
 
 [[tool.importlinter.contracts]]
 name = "security does not depend on services or tools"
