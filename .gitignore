@@ -14,3 +14,6 @@ web/dist/
 
 # Agent execution scratch
 .superpowers/
+
+# rendered Valkey ACL (password hashes)
+infra/valkey/users.acl

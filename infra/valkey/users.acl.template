@@ -1,0 +1,6 @@
+# Rendered into users.acl (git-ignored) by scripts/init-env.sh with SHA-256 password hashes.
+user default off
+# orchestrator: tokenizes (reads/writes fwd and seq) and stores encrypted values, but can NEVER read them back
+user orchestrator on #${ORCHESTRATOR_HASH} resetchannels -@all +get +set +incrby +expire +ping +client|setinfo %RW~pii:*:fwd:* %RW~pii:*:seq:* %W~pii:*:rev:*
+# gateway: resolves pseudonyms in tool arguments and tokenizes tool results
+user gateway on #${GATEWAY_HASH} resetchannels -@all +get +set +incrby +expire +ping +client|setinfo ~pii:*

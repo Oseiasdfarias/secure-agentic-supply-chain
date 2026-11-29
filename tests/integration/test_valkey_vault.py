@@ -1,0 +1,55 @@
+"""Valkey-only guarantees: encryption at rest, tamper detection, per-service ACL. Needs `make up`."""
+
+import os
+
+import pytest
+
+from supplychain.security.pii.model import PiiType
+
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.skipif(
+        os.environ.get("RUN_INTEGRATION") != "1", reason="set RUN_INTEGRATION=1 (needs make up)"
+    ),
+]
+
+
+@pytest.fixture
+def vaults():
+    from contract.test_vault_contract import unique_actor, valkey_vault
+
+    return valkey_vault(3600, "gateway"), valkey_vault(3600, "orchestrator"), unique_actor()
+
+
+def test_values_are_encrypted_at_rest(vaults):
+    gateway, _, actor = vaults
+    token = gateway.tokenize(actor, PiiType.CPF, "529.982.247-25")
+    raw = gateway.client.get(f"pii:{actor}:rev:{token}")
+    assert raw is not None
+    assert b"529" not in raw
+    assert b"982.247" not in raw
+
+
+def test_ciphertext_is_bound_to_actor_and_token(vaults):
+    gateway, _, actor = vaults
+    token = gateway.tokenize(actor, PiiType.CPF, "529.982.247-25")
+    stolen = gateway.client.get(f"pii:{actor}:rev:{token}")
+    gateway.client.set(f"pii:{actor}-x:rev:{token}", stolen)  # copy it under another actor
+    assert gateway.resolve(f"{actor}-x", token) is None  # AES-GCM aad mismatch → refused
+
+
+def test_orchestrator_can_tokenize_but_never_read_real_values(vaults):
+    import redis
+
+    gateway, orchestrator, actor = vaults
+    token = orchestrator.tokenize(actor, PiiType.CPF, "529.982.247-25")
+    assert gateway.resolve(actor, token) == "529.982.247-25"
+    with pytest.raises(redis.exceptions.NoPermissionError):
+        orchestrator.client.get(f"pii:{actor}:rev:{token}")
+
+
+def test_default_user_is_disabled():
+    import redis
+
+    with pytest.raises(redis.exceptions.AuthenticationError):
+        redis.Redis(host="127.0.0.1", port=6379).ping()

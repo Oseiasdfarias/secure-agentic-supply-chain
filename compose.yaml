@@ -27,6 +27,29 @@ services:
       timeout: 3s
       retries: 40
 
+  valkey:
+    image: valkey/valkey:8-alpine
+    # No persistence locally: pseudonyms die with the container (no AOF/RDB copies outliving the TTL).
+    command: ["valkey-server", "--aclfile", "/etc/valkey/users.acl", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - ./infra/valkey/users.acl:/etc/valkey/users.acl:ro
+    read_only: true
+    cap_drop:
+      - ALL
+    cap_add:
+      - SETUID
+      - SETGID
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      # the default user is disabled, so an anonymous PING answers NOAUTH: that proves the server is up
+      test: ["CMD-SHELL", "valkey-cli ping 2>&1 | grep -q -e PONG -e NOAUTH"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   tools-gateway:
     build:
       context: .
