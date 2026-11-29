@@ -49,3 +49,14 @@ def masker():
 
     p = Pseudonymizer(SimpleDetector(), InMemoryVault(), DataPolicy(dict.fromkeys(PiiType, Action.MASK)))
     return lambda text: p.pseudonymize(text, "kb-ingest").text
+
+
+def ingested_store():
+    """The real KB documents, chunked and masked, in the in-memory store."""
+    from pathlib import Path
+
+    from supplychain.kb_specialist.application.ingest import IngestDocuments
+
+    store = InMemoryVectorStore()
+    IngestDocuments(FakeEmbedder(), store, masker())(Path(__file__).resolve().parents[3] / "data" / "kb")
+    return store
