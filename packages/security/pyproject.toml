@@ -5,6 +5,10 @@ description = "Security core: authentication/authorization now; PII detection, p
 requires-python = ">=3.12"
 dependencies = ["supplychain-domain", "pyjwt[crypto]>=2.9", "pyyaml>=6"]
 
+[project.optional-dependencies]
+presidio = ["presidio-analyzer>=2.2,<2.3", "pt_core_news_sm"]
+valkey = ["redis>=5", "cryptography>=42"]
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
@@ -14,3 +18,4 @@ packages = ["src/supplychain"]
 
 [tool.uv.sources]
 supplychain-domain = { workspace = true }
+pt_core_news_sm = { url = "https://github.com/explosion/spacy-models/releases/download/pt_core_news_sm-3.8.0/pt_core_news_sm-3.8.0-py3-none-any.whl" }

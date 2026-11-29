@@ -3,7 +3,7 @@ name = "secure-agentic-supply-chain"
 version = "0.1.0"
 description = "Local-first, AgentCore-ready multi-agent system with security and LGPD privacy by design."
 requires-python = ">=3.12"
-dependencies = ["supplychain-domain", "supplychain-datagen", "supplychain-tools-gateway", "supplychain-orchestrator", "supplychain-security"]
+dependencies = ["supplychain-domain", "supplychain-datagen", "supplychain-tools-gateway", "supplychain-orchestrator", "supplychain-security[presidio,valkey]"]
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.8", "mypy>=1.13", "import-linter>=2.1", "pre-commit>=4"]
