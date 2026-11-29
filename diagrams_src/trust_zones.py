@@ -43,14 +43,14 @@ def render(out_dir: Path) -> Path:
             vault = brand("valkey", "vault")
             data = Storage("business data")
 
-        user_input >> Edge(label="raw text → guardrails") >> orchestrator
-        docs >> Edge(label="untrusted content", style="dashed") >> kb
-        orchestrator >> Edge(label="pseudonym <CPF_1>", color="firebrick") >> llm
-        orchestrator >> Edge(label="pseudonym <CPF_1>") >> memory
-        orchestrator >> Edge(label="anonymized") >> logs
-        orchestrator >> Edge(label="pseudonym <CPF_1>") >> tools
-        tools >> Edge(label="real value") >> data
-        tools >> Edge(label="real value (AES-GCM)") >> vault
-        bff >> Edge(label="real value\n(supervisor only)", style="dashed") >> vault
-        orchestrator >> Edge(label="A2A") >> kb
+        user_input >> Edge(xlabel="raw text → guardrails") >> orchestrator
+        docs >> Edge(xlabel="untrusted content", style="dashed") >> kb
+        orchestrator >> Edge(xlabel="pseudonym <CPF_1>", color="firebrick") >> llm
+        orchestrator >> Edge(xlabel="pseudonym <CPF_1>") >> memory
+        orchestrator >> Edge(xlabel="anonymized") >> logs
+        orchestrator >> Edge(xlabel="pseudonym <CPF_1>") >> tools
+        tools >> Edge(xlabel="real value") >> data
+        tools >> Edge(xlabel="real value (AES-GCM)") >> vault
+        bff >> Edge(xlabel="real value\n(supervisor only)", style="dashed") >> vault
+        orchestrator >> Edge(xlabel="A2A") >> kb
     return out_dir / f"{NAME}.png"

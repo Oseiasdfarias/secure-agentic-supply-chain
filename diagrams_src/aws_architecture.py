@@ -61,14 +61,14 @@ def render(out_dir: Path) -> Path:
 
         users >> cdn >> site
         cdn >> api >> bff
-        bff >> Edge(label="client credentials") >> cognito
-        bff >> Edge(label="JWT") >> orchestrator
+        bff >> Edge(labeldistance="3.5", labelangle="25", taillabel="client credentials") >> cognito
+        bff >> Edge(labeldistance="3.5", labelangle="25", taillabel="JWT") >> orchestrator
         orchestrator >> endpoints
         kb >> endpoints
         endpoints >> model
         endpoints >> gateway >> tools
         endpoints >> memory
-        orchestrator >> Edge(label="A2A") >> kb
+        orchestrator >> Edge(labeldistance="3.5", labelangle="25", taillabel="A2A") >> kb
         kb >> kbase >> aoss
         tools >> vault
         vault >> kms

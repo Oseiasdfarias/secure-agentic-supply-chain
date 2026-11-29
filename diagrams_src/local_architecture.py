@@ -50,16 +50,16 @@ def render(out_dir: Path) -> Path:
             egress = Envoy("egress-proxy\nallowlist")
 
         users >> web >> bff
-        bff >> Edge(label="client credentials") >> keycloak
-        bff >> Edge(label="JWT") >> orchestrator
-        bff >> Edge(label="reveal (supervisor)", style="dashed") >> vault
-        orchestrator >> Edge(label="MCP + JWT scope") >> tools
-        orchestrator >> Edge(label="A2A") >> kb
-        orchestrator >> Edge(label="pseudonymized events") >> memory
-        tools >> Edge(label="resolve pseudonyms") >> vault
+        bff >> Edge(labeldistance="3.5", labelangle="25", taillabel="client credentials") >> keycloak
+        bff >> Edge(labeldistance="3.5", labelangle="25", taillabel="JWT") >> orchestrator
+        bff >> Edge(labeldistance="3.5", labelangle="25", taillabel="reveal (supervisor)", style="dashed") >> vault
+        orchestrator >> Edge(labeldistance="3.5", labelangle="25", taillabel="MCP + JWT scope") >> tools
+        orchestrator >> Edge(labeldistance="3.5", labelangle="25", taillabel="A2A") >> kb
+        orchestrator >> Edge(labeldistance="3.5", labelangle="25", taillabel="pseudonymized events") >> memory
+        tools >> Edge(labeldistance="3.5", labelangle="25", taillabel="resolve pseudonyms") >> vault
         kb >> search
         ingest >> search
-        orchestrator >> Edge(label="LLM (local)") >> ollama
-        orchestrator >> Edge(label="pseudonymized text only", color="firebrick") >> egress
-        egress >> Edge(label="api.openai.com only", color="firebrick") >> openai
+        orchestrator >> Edge(labeldistance="3.5", labelangle="25", taillabel="LLM (local)") >> ollama
+        orchestrator >> Edge(labeldistance="3.5", labelangle="25", taillabel="pseudonymized text only", color="firebrick") >> egress
+        egress >> Edge(labeldistance="3.5", labelangle="25", taillabel="api.openai.com only", color="firebrick") >> openai
     return out_dir / f"{NAME}.png"

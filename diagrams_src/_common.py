@@ -17,9 +17,10 @@ BRANDS = {"agentcore", "keycloak", "opensearch", "valkey", "ollama", "openai", "
 GRAPH_ATTR: dict[str, str] = {
     "fontsize": "14",
     "pad": "0.4",
-    "splines": "spline",  # ortho edges cannot carry labels
-    "nodesep": "0.6",
-    "ranksep": "0.9",
+    "splines": "ortho",  # right-angle edges; labels use xlabel
+    "forcelabels": "true",
+    "nodesep": "1.0",
+    "ranksep": "1.3",
 }
 
 
@@ -39,3 +40,23 @@ def check_graphviz() -> None:
     """Fail with a clear message when Graphviz is not installed."""
     if shutil.which("dot") is None:
         raise SystemExit("Graphviz 'dot' not found on PATH. Install it: sudo apt install graphviz")
+
+
+STEP_FILL = "#E8F4FD"
+CONTROL_FILL = "#FDECEA"
+
+
+def step(label: str, fill: str = STEP_FILL) -> Node:
+    """Rounded box with the label inside (edges end on the box, not on empty label space)."""
+    return Node(
+        label,
+        shape="box",
+        style="rounded,filled",
+        fillcolor=fill,
+        color="#5B6B7A",
+        labelloc="c",
+        fixedsize="false",
+        width="2.4",
+        height="0.9",
+        margin="0.2,0.1",
+    )

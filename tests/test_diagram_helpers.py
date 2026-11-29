@@ -35,3 +35,10 @@ def test_agentcore_without_icon_uses_aws_bedrock(tmp_path, monkeypatch):
     with Diagram("t", filename=str(tmp_path / "t"), show=False, outformat="png"):
         node = _common.brand("agentcore", "orchestrator")
     assert type(node).__name__ == "Bedrock"
+
+
+def test_step_is_a_box_with_label_inside(tmp_path):
+    with Diagram("t", filename=str(tmp_path / "t"), show=False, outformat="png"):
+        node = _common.step("2 input guardrail")
+    attrs = node._attrs
+    assert attrs["shape"] == "box" and attrs["labelloc"] == "c" and attrs["fixedsize"] == "false"
