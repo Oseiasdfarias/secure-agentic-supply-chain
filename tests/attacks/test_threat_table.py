@@ -164,8 +164,12 @@ def test_insecure_output_is_masked_or_blocked(reply, must_not_contain, layer, ac
 
 
 # 7. Network exfiltration ---------------------------------------------------------------------------------
-@pytest.mark.xfail(
-    reason="M6: internal Docker networks and a single egress proxy with an allowlist", strict=True
-)
 def test_internal_services_cannot_reach_the_internet():
-    raise NotImplementedError("network isolation arrives in M6")
+    """The static half of the control (compose policy); the live probes run in tests/integration."""
+    from attacks.test_network_policy import COMPOSE, SERVICES
+
+    assert (
+        COMPOSE["networks"]["private"]["driver_opts"]["com.docker.network.bridge.enable_ip_masquerade"]
+        == "false"
+    )
+    assert {n for n, svc in SERVICES.items() if "egress" in svc.get("networks", [])} == {"egress-proxy"}
