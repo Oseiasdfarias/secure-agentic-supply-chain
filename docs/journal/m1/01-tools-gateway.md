@@ -63,3 +63,9 @@ In the lab, the AgentCore Gateway turned Lambda functions into MCP tools named `
 
 ## Next
 The orchestrator that uses these tools (entry 02).
+
+**For M2 (Docker):** `streamable_http_app(host=...)` ties DNS-rebinding protection to the bind host. Protection is on only for `127.0.0.1`/`localhost`. That gives two failure modes:
+- binding `0.0.0.0` in a container disables Host/Origin checks;
+- keeping `127.0.0.1` rejects `http://tools-gateway:8001/mcp`.
+
+M2 must pass explicit `TransportSecuritySettings(allowed_hosts=[...])`, kept separate from the bind address, and record the choice in its ADR.

@@ -16,6 +16,9 @@ M1 exposes the business data to an LLM through MCP tools. The PII layer (pseudon
    - a dynamic scan that calls every tool and searches the output for every personal value in the dataset.
 
 ## Consequences
-- M1 can demo with OpenAI safely.
+- M1 can demo with OpenAI without any **tool output** exposing personal data (see the known gaps below for what is not covered).
 - Questions that genuinely need a person ("who is the driver of O0042?") cannot be answered until M3. There, the tools gateway will return **pseudonyms** (`<PESSOA_1>`) resolved through the vault, and a supervisor can reveal the real value.
-- Errors returned by tools never echo input values.
+- Errors **raised by our use cases** never echo input values.
+- **Known gap 1: argument-type errors.** When the model sends an argument of the wrong type (e.g. text for `limit`), the MCP SDK's pydantic validation error *does* repeat the received value back to the model and into the gateway logs. The value came from the model, so nothing new leaks today. M3's PII layer must still sanitise tool error results, so this path cannot bypass pseudonymization.
+- **Known gap 2: the user's prompt.** Tool *outputs* carry no personal data, but whatever the **user types** reaches the configured LLM as-is until M3's input guardrail and pseudonymization. With `LLM_PROVIDER=openai`, users must not type real personal data before M3.
+- **Known gap 3: company names.** Supplier names are company names, but a Brazilian *empresário individual* (EI) trades under the owner's name. In real data, `SupplierView.name` can be personal data. M3's name detector must cover it.

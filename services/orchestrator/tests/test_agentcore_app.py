@@ -31,3 +31,22 @@ def test_gateway_unreachable_returns_error_payload():
     body = c.post("/invocations", json={"prompt": "hi"}).json()
     assert body == {"error": "tools or model unavailable"}
     assert "10.0.0.5" not in str(body)
+
+
+def test_non_object_body_returns_safe_error():
+    c = client(FakeChatAgent())
+    for body in ([1, 2], "hello", 5):  # an empty body is rejected by the SDK itself with a safe 400
+        response = c.post("/invocations", json=body)
+        assert response.status_code == 200, body
+        assert response.json() == {"error": "expected a JSON object with a prompt"}
+
+
+def test_agent_failure_is_logged_without_the_prompt(caplog):
+    c = client(FakeChatAgent(error=TimeoutError("model timed out")))
+    with caplog.at_level("ERROR"):
+        c.post("/invocations", json={"prompt": "secret question about CPF 529.982.247-25"})
+    records = [r for r in caplog.records if "agent unavailable" in r.getMessage()]
+    assert records, "a failure must leave a log record"
+    logged = records[0].getMessage() + str(records[0].exc_info)
+    assert "TimeoutError" in logged
+    assert "529.982.247-25" not in logged

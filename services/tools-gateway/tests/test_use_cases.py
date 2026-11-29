@@ -127,3 +127,9 @@ def test_views_serialise_to_json_safe_dicts():
 
     json.dumps(GetOrderStatus(orders)("O0001").to_dict())
     json.dumps(SupplierQualitySummary(suppliers, inspections)("S002").to_dict())
+
+
+def test_gateway_settings_read_dotenv():
+    from supplychain.tools_gateway.main import Settings
+
+    assert Settings.model_config.get("env_file") == ".env"

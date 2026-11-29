@@ -23,7 +23,7 @@ from supplychain.tools_gateway.application.use_cases import (
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="", extra="ignore")
+    model_config = SettingsConfigDict(env_prefix="", extra="ignore", env_file=".env")
 
     data_dir: Path = Path("data/generated")
     host: str = "127.0.0.1"

@@ -32,13 +32,32 @@ Failures (gateway down, model down) come back as `{"error": "tools or model unav
 |---|---|---|
 | A fresh Strands agent per question | One long-lived agent | Stateless until memory (M4), and no cross-user state leaks. |
 | The model picked by `LLM_PROVIDER` | Hard-coded model | The same code runs locally (Ollama), in demos (OpenAI) and on AWS (Bedrock). |
-| `AnswerQuestion` catches every exception from the agent | Let errors bubble | The caller gets one safe message; logs and tests keep the cause. |
+| `AnswerQuestion` catches every exception from the agent | Let errors bubble | The caller gets one safe message. The adapter logs the cause's type and traceback (never the prompt), and tests check it. |
 | The e2e test in root `tests/integration` | Inside a service's tests | It wires both services. Each service's tests stay independent. |
-| A layers contract per service, plus **independence** between services | Convention only | Breaking a boundary fails CI. 8 contracts are kept. |
+| A layers contract per service, plus **independence** between services | Convention only | Breaking a boundary fails CI. 7 contracts are kept. |
 
 ## Problems and fixes
 - **`bedrock-agentcore` emits deprecation warnings from its own code** (pydantic class config, `utcnow`). They are filtered by module in the pytest config, so our own warnings still show.
 - **The unreachable-gateway test** needed `startup_timeout` to be injectable, so it runs in 2 seconds instead of 30.
+
+## Review fixes
+The final independent review found no Critical issues. These were fixed, each one under a test that failed first:
+- **A non-object JSON body** (`[1,2]`, `"hello"`) crashed with a 500 and Python internals. It now returns `{"error": "expected a JSON object with a prompt"}` (`test_non_object_body_returns_safe_error`).
+- **Model failures left no trace.** The adapter now logs `agent unavailable: <ErrorType>` with the traceback, and never the prompt (`test_agent_failure_is_logged_without_the_prompt`).
+- **The OpenAI key showed in `repr(Settings)`.** It is now a `SecretStr` and only unwrapped inside the model factory (`test_settings_repr_hides_the_openai_key`).
+- **`.env` was never read**, though `.env.example` said to copy it. Both services now load `.env` (`test_settings_read_a_dotenv_file`).
+- **No timeout:** a stuck model could hold a request forever. `REQUEST_TIMEOUT` (default 120 s) now reaches the Ollama and OpenAI clients (`test_request_timeout_reaches_the_clients`).
+- **ADR 0004 corrected.** The SDK's argument-validation errors repeat the received value, the user's own prompt is unfiltered until M3, and EI company names can be personal data.
+
+**Deferred minors:**
+- tool errors come back with `isError=false`;
+- `""` means "no filter" in `GetInspections`;
+- `ListSuppliers` has no limit;
+- `make ask` breaks on quotes;
+- the e2e test inherits the shell's `LLM_PROVIDER`;
+- some import-linter lists could grow (`openai`, `ollama`, `httpx` in the orchestrator's application);
+- the contract test checks counts and lookups only;
+- a new MCP client per question (fine until performance matters).
 
 ## Verification
 - Unit tests:

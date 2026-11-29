@@ -6,6 +6,7 @@ Env var names follow the AWS lab (GATEWAY_URL) so the same code runs on AgentCor
 from __future__ import annotations
 
 from bedrock_agentcore.runtime import BedrockAgentCoreApp
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from supplychain.orchestrator.adapters.agentcore_app import build_app
@@ -15,14 +16,15 @@ from supplychain.orchestrator.application.use_cases import AnswerQuestion
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="", extra="ignore")
+    model_config = SettingsConfigDict(env_prefix="", extra="ignore", env_file=".env")
 
     llm_provider: str = "ollama"
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "qwen2.5:3b"
-    openai_api_key: str = ""
+    openai_api_key: SecretStr = SecretStr("")
     openai_model: str = "gpt-4o-mini"
     gateway_url: str = "http://127.0.0.1:8001/mcp"
+    request_timeout: float = 120.0
     port: int = 8080
 
 
