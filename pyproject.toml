@@ -1,0 +1,16 @@
+[project]
+name = "secure-agentic-supply-chain"
+version = "0.0.1"
+description = "Local-first, AgentCore-ready multi-agent system with security and LGPD privacy by design."
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest>=8"]
+diagrams = ["diagrams>=0.25,<0.26"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

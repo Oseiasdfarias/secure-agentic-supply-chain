@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+.venv/
+.pytest_cache/
+*.egg-info/
+
+# Secrets (never commit)
+.env
+*.pem
+
+# Node (frontend, later)
+node_modules/
+web/dist/
+
+# Diagram scratch output (generated PNGs live in docs/img/)
+diagrams_src/*.png
+diagrams_src/*.gv
+
+# Agent execution scratch
+.superpowers/
