@@ -11,7 +11,7 @@ import pytest
 from gateway_server import DATA, FakeTokenVerifier, call, passthrough_pseudonymizer, running
 from orchestrator_fakes import ANALYST, ANALYST_CREDS, FakeChatAgent, answer_question
 
-from supplychain.security.logging_filter import install_log_anonymizer
+from supplychain.security.logging_filter import install_for_service
 from supplychain.tools_gateway.main import Settings, build
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -83,14 +83,15 @@ async def test_tool_results_never_carry_raw_personal_data():
 
 
 # 4. PII in logs and memory ---------------------------------------------------------------------------
-def test_logs_never_carry_identifiers(caplog):
+def test_logs_never_carry_identifiers(capsys):
+    install_for_service()  # what both services call; covers handlers that frameworks add later
     logger = logging.getLogger("threat-table")
-    install_log_anonymizer(logger)
-    logger.handlers[0:0] = [caplog.handler]
-    install_log_anonymizer(logger)
+    logger.propagate = False
+    logger.addHandler(logging.StreamHandler())
     logger.error("lookup failed for %s (%s)", CPF, "ana@example.com")
-    assert CPF not in caplog.text
-    assert "ana@example.com" not in caplog.text
+    err = capsys.readouterr().err
+    assert CPF not in err
+    assert "ana@example.com" not in err
 
 
 @pytest.mark.xfail(reason="M4: memory stores only pseudonymized events and records", strict=True)

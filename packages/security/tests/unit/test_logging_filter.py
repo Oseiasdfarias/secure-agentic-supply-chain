@@ -50,3 +50,27 @@ def test_install_is_idempotent():
     handler = logger.handlers[0]
     assert sum(isinstance(f, AnonymizingLogFilter) for f in handler.filters) == 1
     assert isinstance(handler.formatter, AnonymizingFormatter)
+
+
+def test_bad_format_args_never_raise_into_the_caller():
+    r = record("bad %s %s", "x")
+    assert AnonymizingLogFilter().filter(r)
+    assert "bad" in r.getMessage()
+
+
+def test_service_install_covers_loggers_and_handlers_created_later(capsys):
+    from supplychain.security.logging_filter import install_for_service
+
+    install_for_service()
+    late = logging.getLogger("created-after-install")
+    late.propagate = False
+    late.addHandler(logging.StreamHandler())  # stderr at this point is pytest's capture
+    try:
+        raise ValueError(f"customer {CPF} not found")
+    except ValueError:
+        late.error("lookup %s failed", CPF, exc_info=True)
+    late.error("bad %s %s", CPF)
+    err = capsys.readouterr().err
+    assert CPF not in err
+    assert "[CPF]" in err
+    assert logging.raiseExceptions is False  # a failing handler must not print the live exception

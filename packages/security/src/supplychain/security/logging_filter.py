@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Mapping
 
 MASKS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,5}"), "[EMAIL]"),
@@ -24,10 +25,35 @@ def anonymize(text: str) -> str:
     return text
 
 
+def _mask_arg(value: object) -> object:
+    return value if isinstance(value, int | float | bool | None) else anonymize(str(value))
+
+
+def anonymize_record(record: logging.LogRecord) -> logging.LogRecord:
+    """Mask message, arguments, traceback and stack text of a record, in place (idempotent)."""
+    try:
+        record.getMessage()
+    except Exception:  # bad format args must never raise into the code that logs
+        record.msg, record.args = f"{record.msg} [unformattable arguments]", ()
+    record.msg = anonymize(str(record.msg))
+    # keep the args' shape (uvicorn's access formatter unpacks them), with every non-number masked
+    if isinstance(record.args, Mapping):
+        record.args = {k: _mask_arg(v) for k, v in record.args.items()}
+    elif record.args:
+        record.args = tuple(_mask_arg(a) for a in record.args)
+    if record.exc_info and not record.exc_text:
+        record.exc_text = logging.Formatter().formatException(record.exc_info)
+    if record.exc_text:
+        record.exc_text = anonymize(record.exc_text)
+    record.exc_info = None  # formatters that read the live exception (AgentCore's JSON one) can't leak it
+    if record.stack_info:
+        record.stack_info = anonymize(record.stack_info)
+    return record
+
+
 class AnonymizingLogFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
-        record.msg = anonymize(record.getMessage())
-        record.args = ()
+        anonymize_record(record)
         return True
 
 
@@ -51,11 +77,31 @@ def install_log_anonymizer(logger: logging.Logger | None = None) -> None:
             handler.setFormatter(AnonymizingFormatter(fmt))
 
 
-SERVICE_LOGGERS = ("", "uvicorn", "uvicorn.error", "uvicorn.access")
+_factory_installed = False
+
+
+def install_record_factory() -> None:
+    """Anonymize every record when it is created: covers loggers and handlers added later by frameworks
+    (AgentCore's JSON handler, uvicorn's dictConfig), which a per-handler filter would miss."""
+    global _factory_installed  # noqa: PLW0603 - process-wide logging state, installed once
+    if _factory_installed:
+        return
+    base = logging.getLogRecordFactory()
+
+    def factory(*args: object, **kwargs: object) -> logging.LogRecord:
+        return anonymize_record(base(*args, **kwargs))
+
+    logging.setLogRecordFactory(factory)
+    _factory_installed = True
+
+
+SERVICE_LOGGERS = ("", "uvicorn", "uvicorn.error", "uvicorn.access", "bedrock_agentcore")
 
 
 def install_for_service() -> None:
-    """Root logger plus uvicorn's own handlers (they don't propagate to the root)."""
+    """Record factory (every record, any handler) plus formatters on the handlers that exist now."""
+    install_record_factory()
+    logging.raiseExceptions = False  # "--- Logging error ---" would print the live exception, unmasked
     for name in SERVICE_LOGGERS:
         logger = logging.getLogger(name)
         if name and not logger.handlers:
