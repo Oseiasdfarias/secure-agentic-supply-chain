@@ -27,8 +27,11 @@ def _mod11(chars: str, weights: list[int]) -> int:
 
 
 @dataclass(frozen=True, slots=True, repr=False)
-class _Identifier:
-    """Common parse / is_valid / validation-on-construction behaviour."""
+class Identifier:
+    """Base value object for codes: parse / is_valid / validation on construction (template method).
+
+    Subclasses provide ``KIND``, ``_normalise`` (accepted textual forms) and ``_valid_normalised``.
+    """
 
     value: str
     KIND: ClassVar[str] = "identifier"
@@ -71,7 +74,7 @@ class _Identifier:
 
 
 @dataclass(frozen=True, slots=True, repr=False)
-class Cpf(_Identifier):
+class Cpf(Identifier):
     """Cadastro de Pessoas Físicas: ``000.000.000-00`` or 11 digits."""
 
     KIND: ClassVar[str] = "CPF"
@@ -99,7 +102,7 @@ class Cpf(_Identifier):
 
 
 @dataclass(frozen=True, slots=True, repr=False)
-class Cnpj(_Identifier):
+class Cnpj(Identifier):
     """Cadastro Nacional da Pessoa Jurídica, numeric or alphanumeric (from July 2026).
 
     ``XX.XXX.XXX/XXXX-00`` or 14 characters; the first 12 are ``[0-9A-Z]``, the last 2 are digits.
@@ -147,7 +150,7 @@ def cnh_check_digits(base: str) -> tuple[int, int] | None:
 
 
 @dataclass(frozen=True, slots=True, repr=False)
-class Cnh(_Identifier):
+class Cnh(Identifier):
     """Carteira Nacional de Habilitação: exactly 11 digits, no punctuation."""
 
     KIND: ClassVar[str] = "CNH"
@@ -165,7 +168,7 @@ class Cnh(_Identifier):
 
 
 @dataclass(frozen=True, slots=True, repr=False)
-class Plate(_Identifier):
+class Plate(Identifier):
     """Vehicle plate: old ``ABC-1234`` / ``ABC1234`` or Mercosul ``ABC1D23`` (case-insensitive)."""
 
     KIND: ClassVar[str] = "plate"
