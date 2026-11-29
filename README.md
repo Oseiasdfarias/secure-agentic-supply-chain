@@ -1,6 +1,50 @@
-# Secure Agentic Supply Chain
+<p align="center">
+<img src="https://img.shields.io/badge/python-3776AB.svg?style=for-the-badge&logo=python&logoColor=white">
+<img src="https://img.shields.io/badge/AWS-232F3E.svg?style=for-the-badge">
+<img src="https://img.shields.io/badge/Amazon_Bedrock_AgentCore-FF9900.svg?style=for-the-badge">
+<img src="https://img.shields.io/badge/MCP-000000.svg?style=for-the-badge&logo=modelcontextprotocol&logoColor=white">
+<img src="https://img.shields.io/badge/A2A-5A6B7C.svg?style=for-the-badge">
+<img src="https://img.shields.io/badge/OpenSearch-005EB8.svg?style=for-the-badge&logo=opensearch&logoColor=white">
+<img src="https://img.shields.io/badge/Keycloak-4D4D4D.svg?style=for-the-badge&logo=keycloak&logoColor=white">
+<img src="https://img.shields.io/badge/Valkey-6983FF.svg?style=for-the-badge">
+<img src="https://img.shields.io/badge/Ollama-000000.svg?style=for-the-badge&logo=ollama&logoColor=white">
+<img src="https://img.shields.io/badge/OpenAI_API-412991.svg?style=for-the-badge">
+<img src="https://img.shields.io/badge/FastAPI-009688.svg?style=for-the-badge&logo=fastapi&logoColor=white">
+<img src="https://img.shields.io/badge/React-20232A.svg?style=for-the-badge&logo=react&logoColor=white">
+<img src="https://img.shields.io/badge/TypeScript-3178C6.svg?style=for-the-badge&logo=typescript&logoColor=white">
+<img src="https://img.shields.io/badge/Docker-2496ED.svg?style=for-the-badge&logo=docker&logoColor=white">
+<img src="https://img.shields.io/badge/Terraform-7B42BC.svg?style=for-the-badge&logo=terraform&logoColor=white">
+<img src="https://img.shields.io/badge/pytest-0A9EDC.svg?style=for-the-badge&logo=pytest&logoColor=white">
+<img src="https://img.shields.io/badge/uv-DE5FE9.svg?style=for-the-badge&logo=uv&logoColor=white">
+</p>
 
-A local-first, AgentCore-ready multi-agent system that treats security and LGPD privacy as architecture, not an afterthought.
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-dark.svg">
+    <img alt="Secure Agentic Supply Chain" src="docs/brand/logo-light.svg" width="560">
+  </picture>
+</h1>
+
+<p align="center">
+  <b>A local-first, AgentCore-ready multi-agent system that treats security and LGPD privacy as architecture, not an afterthought.</b>
+</p>
+
+<p align="center">
+<img src="https://img.shields.io/badge/license-MIT-2BB0C0.svg?style=flat-square">
+<img src="https://img.shields.io/badge/status-M0_done_·_M1_next-F0B44C.svg?style=flat-square">
+<img src="https://img.shields.io/badge/data-100%25_synthetic-56D364.svg?style=flat-square">
+<img src="https://img.shields.io/badge/privacy-LGPD_by_design-3B6FE0.svg?style=flat-square">
+<img src="https://img.shields.io/badge/threat_model-OWASP_LLM_Top_10_(2025)-E0566B.svg?style=flat-square">
+</p>
+
+<p align="center">
+  <a href="#why">Why</a>
+  • <a href="#architecture">Architecture</a>
+  • <a href="#security-by-design">Security by design</a>
+  • <a href="#tech-stack">Tech stack</a>
+  • <a href="#roadmap">Roadmap</a>
+  • <a href="#getting-started">Getting started</a>
+</p>
 
 > **Status:** M0 done (design, diagrams, synthetic data). The sections below describe the **target design**; it is implemented step by step across milestones M1–M7 (see the [Roadmap](#roadmap)).
 

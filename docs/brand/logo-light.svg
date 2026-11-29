@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="150" viewBox="0 0 720 150" role="img" aria-label="Secure Agentic Supply Chain">
+  <defs>
+    <linearGradient id="g-shield" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2BB0C0"/><stop offset="1" stop-color="#3B6FE0"/>
+    </linearGradient>
+    <linearGradient id="g-inner" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0F1B2A"/><stop offset="1" stop-color="#14263A"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(8,8) scale(1.05)">
+    <path d="M64 6 L114 24 V62 C114 94 92 116 64 126 C36 116 14 94 14 62 V24 Z" fill="url(#g-shield)"/>
+    <path d="M64 16 L105 31 V62 C105 88 87 106 64 115 C41 106 23 88 23 62 V31 Z" fill="url(#g-inner)"/>
+    <g stroke="#7FDBE6" stroke-width="3.2" stroke-linecap="round">
+      <line x1="64" y1="66" x2="40" y2="44"/><line x1="64" y1="66" x2="88" y2="44"/><line x1="64" y1="66" x2="64" y2="98"/>
+    </g>
+    <g fill="#E6EDF3">
+      <circle cx="40" cy="44" r="7.5"/><circle cx="88" cy="44" r="7.5"/><circle cx="64" cy="98" r="7.5"/>
+    </g>
+    <circle cx="40" cy="44" r="3" fill="#2BB0C0"/><circle cx="88" cy="44" r="3" fill="#3B6FE0"/><circle cx="64" cy="98" r="3" fill="#F0B44C"/>
+    <rect x="51" y="60" width="26" height="20" rx="5" fill="#F0B44C"/>
+    <path d="M56 61 V54 a8 8 0 0 1 16 0 V61" fill="none" stroke="#F0B44C" stroke-width="4"/>
+    <circle cx="64" cy="68" r="3" fill="#0F1B2A"/><rect x="62.6" y="69" width="2.8" height="6" rx="1.2" fill="#0F1B2A"/>
+  </g>
+  <text x="160" y="70" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="40" font-weight="750" fill="#0F1B2A" letter-spacing="-0.5">Secure Agentic</text>
+  <text x="160" y="112" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="40" font-weight="750" fill="#1F7F8C" letter-spacing="-0.5">Supply Chain</text>
+  <text x="430" y="112" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="500" fill="#57606A">security &amp; LGPD privacy by design</text>
+</svg>
