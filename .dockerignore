@@ -1,0 +1,13 @@
+.git
+.venv
+**/__pycache__
+.*_cache
+.superpowers
+.env
+docs
+data
+web
+infra
+scripts
+tests
+**/tests

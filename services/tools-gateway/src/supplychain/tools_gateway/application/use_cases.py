@@ -3,18 +3,22 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from statistics import fmean
 
 from supplychain.domain.catalog import Sku
-from supplychain.domain.errors import InvalidIdentifierError
+from supplychain.domain.errors import InvalidEntityError, InvalidIdentifierError
 from supplychain.domain.orders import OrderStatus
+from supplychain.domain.procurement import MAX_REORDER_QTY, MIN_REORDER_QTY, ReorderRequest
 from supplychain.domain.quality import InspectionResult
 from supplychain.tools_gateway.application.dto import (
     InspectionView,
     ItemView,
     OrderView,
     QualitySummary,
+    ReorderView,
     SupplierView,
 )
 from supplychain.tools_gateway.application.errors import InvalidInputError, NotFoundError
@@ -22,6 +26,7 @@ from supplychain.tools_gateway.application.ports import (
     InspectionRepository,
     InventoryRepository,
     OrderRepository,
+    ReorderLog,
     SupplierRepository,
 )
 
@@ -159,6 +164,30 @@ class SupplierQualitySummary:
         )
 
 
+class RequestReorder:
+    """Record a restock request. ``requested_by`` comes from the caller's token, never from the model."""
+
+    def __init__(
+        self, inventory: InventoryRepository, log: ReorderLog, clock: Callable[[], datetime]
+    ) -> None:
+        self._inventory = inventory
+        self._log = log
+        self._clock = clock
+
+    def __call__(self, sku: str, qty: int, requested_by: str) -> ReorderView:
+        code = _sku(sku)
+        if not MIN_REORDER_QTY <= qty <= MAX_REORDER_QTY:
+            raise InvalidInputError(f"quantity must be between {MIN_REORDER_QTY} and {MAX_REORDER_QTY}")
+        if self._inventory.get(code) is None:
+            raise NotFoundError("SKU")
+        try:
+            request = ReorderRequest(code, qty, requested_by, self._clock())
+        except InvalidEntityError as e:
+            raise InvalidInputError(str(e)) from e
+        self._log.add(request)
+        return ReorderView.of(request)
+
+
 @dataclass(frozen=True, slots=True)
 class UseCases:
     """Every tool's use case, wired by the composition root."""
@@ -171,3 +200,4 @@ class UseCases:
     list_orders_by_status: ListOrdersByStatus
     get_inspections: GetInspections
     supplier_quality_summary: SupplierQualitySummary
+    request_reorder: RequestReorder

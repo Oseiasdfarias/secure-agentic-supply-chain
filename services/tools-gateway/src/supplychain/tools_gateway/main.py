@@ -1,14 +1,25 @@
-"""Composition root: configuration → repositories → use cases → MCP server → ASGI app."""
+"""Composition root: configuration → repositories → use cases → MCP server (auth on) → ASGI app."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
+from mcp.server.auth.settings import AuthSettings
+from mcp.server.transport_security import TransportSecuritySettings
+from pydantic import AnyHttpUrl
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from starlette.applications import Starlette
 
+from supplychain.security.auth.jwks import JwksTokenVerifier
+from supplychain.security.auth.model import READ
+from supplychain.security.auth.ports import TokenVerifier
 from supplychain.tools_gateway.adapters.jsonl import Repositories, load_repositories
+from supplychain.tools_gateway.adapters.mcp_auth import McpTokenVerifier
 from supplychain.tools_gateway.adapters.mcp_server import build_server
+from supplychain.tools_gateway.adapters.memory import InMemoryReorderLog
+from supplychain.tools_gateway.application.ports import ReorderLog
 from supplychain.tools_gateway.application.use_cases import (
     GetInspections,
     GetItem,
@@ -17,6 +28,7 @@ from supplychain.tools_gateway.application.use_cases import (
     ListLowStock,
     ListOrdersByStatus,
     ListSuppliers,
+    RequestReorder,
     SupplierQualitySummary,
     UseCases,
 )
@@ -27,10 +39,20 @@ class Settings(BaseSettings):
 
     data_dir: Path = Path("data/generated")
     host: str = "127.0.0.1"
-    port: int = 8001
+    port: int = 8101
+    public_url: str = "http://localhost:8101"
+    keycloak_issuer: str = "http://localhost:8180/realms/supplychain"
+    keycloak_jwks_url: str = "http://localhost:8180/realms/supplychain/protocol/openid-connect/certs"
+    allowed_clients: str = "analyst-client,supervisor-client"
+    # DNS-rebinding protection, independent of the bind address (HOST may be 0.0.0.0 in a container)
+    allowed_hosts: str = "localhost:*,127.0.0.1:*"
 
 
-def build_use_cases(repos: Repositories) -> UseCases:
+def _csv(value: str) -> list[str]:
+    return [v.strip() for v in value.split(",") if v.strip()]
+
+
+def build_use_cases(repos: Repositories, reorder_log: ReorderLog) -> UseCases:
     return UseCases(
         get_item=GetItem(repos.inventory),
         list_low_stock=ListLowStock(repos.inventory),
@@ -40,10 +62,40 @@ def build_use_cases(repos: Repositories) -> UseCases:
         list_orders_by_status=ListOrdersByStatus(repos.orders),
         get_inspections=GetInspections(repos.inspections),
         supplier_quality_summary=SupplierQualitySummary(repos.suppliers, repos.inspections),
+        request_reorder=RequestReorder(repos.inventory, reorder_log, clock=lambda: datetime.now(UTC)),
     )
 
 
+@dataclass(frozen=True, slots=True)
+class Gateway:
+    app: Starlette
+    reorder_log: ReorderLog
+
+
+def build(settings: Settings | None = None, verifier: TokenVerifier | None = None) -> Gateway:
+    s = settings or Settings()
+    verifier = verifier or JwksTokenVerifier(
+        s.keycloak_issuer, s.keycloak_jwks_url, frozenset(_csv(s.allowed_clients))
+    )
+    reorder_log = InMemoryReorderLog()
+    server = build_server(
+        build_use_cases(load_repositories(s.data_dir), reorder_log),
+        token_verifier=McpTokenVerifier(verifier),
+        auth=AuthSettings(
+            issuer_url=AnyHttpUrl(s.keycloak_issuer),
+            resource_server_url=AnyHttpUrl(s.public_url),
+            required_scopes=[READ],
+            # client-credentials tokens carry no aud; JwksTokenVerifier checks the client allow-list
+            validate_token_resource=False,
+        ),
+    )
+    security = TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=_csv(s.allowed_hosts),
+        allowed_origins=[f"http://{h}" for h in _csv(s.allowed_hosts)],
+    )
+    return Gateway(server.streamable_http_app(host=s.host, transport_security=security), reorder_log)
+
+
 def create_app(settings: Settings | None = None) -> Starlette:
-    settings = settings or Settings()
-    server = build_server(build_use_cases(load_repositories(settings.data_dir)))
-    return server.streamable_http_app(host=settings.host)
+    return build(settings).app

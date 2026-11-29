@@ -2,9 +2,14 @@ import json
 from pathlib import Path
 
 import pytest
+from mcp.server.auth.middleware.auth_context import auth_context_var
+from mcp.server.auth.middleware.bearer_auth import AuthenticatedUser
+from mcp.server.auth.provider import AccessToken
 
+from supplychain.security.auth.model import READ, WRITE
 from supplychain.tools_gateway.adapters.jsonl import load_repositories
 from supplychain.tools_gateway.adapters.mcp_server import TOOL_NAMES, build_server
+from supplychain.tools_gateway.adapters.memory import InMemoryReorderLog
 from supplychain.tools_gateway.main import build_use_cases
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -19,6 +24,7 @@ EXPECTED = {
     "orders___list_orders_by_status",
     "quality___get_inspections",
     "quality___supplier_quality_summary",
+    "inventory___request_reorder",
 }
 
 VALID_CALLS = {
@@ -30,12 +36,22 @@ VALID_CALLS = {
     "orders___list_orders_by_status": {"status": "shipped", "limit": 50},
     "quality___get_inspections": {"limit": 50},
     "quality___supplier_quality_summary": {"supplier_id": "S001"},
+    "inventory___request_reorder": {"sku": "SKU-0013", "qty": 10},
 }
 
 
 @pytest.fixture(scope="module")
 def server():
-    return build_server(build_use_cases(load_repositories(DATA)))
+    return build_server(build_use_cases(load_repositories(DATA), InMemoryReorderLog()))
+
+
+@pytest.fixture(autouse=True)
+def as_supervisor():
+    """Direct server.call_tool has no HTTP layer: put an authenticated supervisor in the auth context."""
+    token = AccessToken(token="t", client_id="supervisor-client", scopes=[READ, WRITE])
+    reset = auth_context_var.set(AuthenticatedUser(token))
+    yield
+    auth_context_var.reset(reset)
 
 
 def text_of(result) -> str:

@@ -23,3 +23,26 @@ services:
       interval: 5s
       timeout: 3s
       retries: 40
+
+  tools-gateway:
+    build:
+      context: .
+      dockerfile: services/tools-gateway/Dockerfile
+    environment:
+      # Tokens are issued for the public issuer URL; keys are fetched over the internal network.
+      KEYCLOAK_ISSUER: http://localhost:8180/realms/supplychain
+      KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/supplychain/protocol/openid-connect/certs
+      ALLOWED_CLIENTS: analyst-client,supervisor-client
+      PUBLIC_URL: http://localhost:8101
+      # DNS-rebinding protection, independent of the 0.0.0.0 bind inside the container
+      ALLOWED_HOSTS: localhost:*,127.0.0.1:*,tools-gateway:*
+    ports:
+      - "127.0.0.1:8101:8101"
+    volumes:
+      - ./data/generated:/data:ro
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp

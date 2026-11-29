@@ -149,7 +149,7 @@ make data       # regenerate the synthetic dataset in data/generated/
 Needs [Ollama](https://ollama.com/) with `qwen2.5:3b` (`ollama pull qwen2.5:3b`), or an OpenAI key.
 
 ```bash
-make run-tools          # MCP tools gateway on :8001/mcp
+make run-tools          # MCP tools gateway on :8101/mcp
 make run-orchestrator   # AgentCore-compatible agent on :8080 (POST /invocations)
 make ask Q="Which products need to be reordered most urgently?"
 

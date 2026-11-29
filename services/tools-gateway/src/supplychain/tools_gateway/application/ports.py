@@ -7,6 +7,7 @@ from typing import Protocol
 
 from supplychain.domain.catalog import InventoryItem, Sku, Supplier
 from supplychain.domain.orders import Order
+from supplychain.domain.procurement import ReorderRequest
 from supplychain.domain.quality import Inspection
 
 
@@ -27,3 +28,10 @@ class OrderRepository(Protocol):
 
 class InspectionRepository(Protocol):
     def all(self) -> Sequence[Inspection]: ...
+
+
+class ReorderLog(Protocol):
+    """Where reorder requests are recorded. Implementations: in-memory (local), DynamoDB (AWS, planned)."""
+
+    def add(self, request: ReorderRequest) -> None: ...
+    def all(self) -> Sequence[ReorderRequest]: ...

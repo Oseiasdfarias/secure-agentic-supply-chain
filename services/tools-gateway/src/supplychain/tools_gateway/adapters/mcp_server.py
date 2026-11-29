@@ -9,8 +9,11 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
+from mcp.server.auth.settings import AuthSettings
 from mcp.server.mcpserver import MCPServer
 
+from supplychain.security.auth.model import READ, WRITE
+from supplychain.tools_gateway.adapters.mcp_auth import McpTokenVerifier, current_principal, requires_scope
 from supplychain.tools_gateway.application.errors import ToolError
 from supplychain.tools_gateway.application.use_cases import UseCases
 
@@ -23,6 +26,7 @@ TOOL_NAMES = (
     "orders___list_orders_by_status",
     "quality___get_inspections",
     "quality___supplier_quality_summary",
+    "inventory___request_reorder",
 )
 
 Json = dict[str, Any]
@@ -39,10 +43,15 @@ def _safe(call: Callable[[], Any]) -> Json:
     return dict(result.to_dict())
 
 
-def build_server(uc: UseCases) -> MCPServer:
+def build_server(
+    uc: UseCases, token_verifier: McpTokenVerifier | None = None, auth: AuthSettings | None = None
+) -> MCPServer:
+    """Every tool requires a scope. With ``token_verifier`` + ``auth`` the SDK also demands a bearer token."""
     server: MCPServer = MCPServer(
         "supply-chain-tools-gateway",
         instructions="Supply-chain tools for Rota Sul Logística: inventory, suppliers, orders and quality.",
+        token_verifier=token_verifier,
+        auth=auth,
     )
 
     @server.tool(
@@ -50,6 +59,7 @@ def build_server(uc: UseCases) -> MCPServer:
         description="Stock level of one product. Input: sku like 'SKU-0001'. Returns name, category, "
         "supplier_id, stock, reorder_point and needs_reorder.",
     )
+    @requires_scope(READ)
     def get_item(sku: str) -> Json:
         return _safe(lambda: uc.get_item(sku))
 
@@ -58,6 +68,7 @@ def build_server(uc: UseCases) -> MCPServer:
         description="Products at or below their reorder point, most urgent first. Use for 'what should we "
         "reorder?' questions. Optional limit (1-50, default 10).",
     )
+    @requires_scope(READ)
     def list_low_stock(limit: int = 10) -> Json:
         return _safe(lambda: uc.list_low_stock(limit))
 
@@ -66,6 +77,7 @@ def build_server(uc: UseCases) -> MCPServer:
         description="One supplier company by id like 'S001'. Returns company name, city, state (uf) and "
         "rating from 1 to 5.",
     )
+    @requires_scope(READ)
     def get_supplier(supplier_id: str) -> Json:
         return _safe(lambda: uc.get_supplier(supplier_id))
 
@@ -74,6 +86,7 @@ def build_server(uc: UseCases) -> MCPServer:
         description="All supplier companies with rating >= min_rating (1-5, default 1), best rated first. "
         "Use to list or compare suppliers.",
     )
+    @requires_scope(READ)
     def list_suppliers(min_rating: int = 1) -> Json:
         return _safe(lambda: uc.list_suppliers(min_rating))
 
@@ -82,6 +95,7 @@ def build_server(uc: UseCases) -> MCPServer:
         description="Status of one order by id like 'O0001': placed, picked, shipped, delivered or returned, "
         "plus items, total units and creation date.",
     )
+    @requires_scope(READ)
     def get_order_status(order_id: str) -> Json:
         return _safe(lambda: uc.get_order_status(order_id))
 
@@ -90,6 +104,7 @@ def build_server(uc: UseCases) -> MCPServer:
         description="Orders with a given status (placed, picked, shipped, delivered, returned). Optional "
         "limit (1-50, default 20).",
     )
+    @requires_scope(READ)
     def list_orders_by_status(status: str, limit: int = 20) -> Json:
         return _safe(lambda: uc.list_orders_by_status(status, limit))
 
@@ -98,6 +113,7 @@ def build_server(uc: UseCases) -> MCPServer:
         description="Quality inspections of received lots, optionally filtered by supplier_id ('S001') "
         "and/or sku ('SKU-0001'). Returns result (pass, fail, conditional), defect_rate and date.",
     )
+    @requires_scope(READ)
     def get_inspections(supplier_id: str | None = None, sku: str | None = None, limit: int = 20) -> Json:
         return _safe(lambda: uc.get_inspections(supplier_id, sku, limit))
 
@@ -106,7 +122,20 @@ def build_server(uc: UseCases) -> MCPServer:
         description="Quality summary of one supplier ('S001'): number of inspections, pass rate, average "
         "defect rate and the SKUs that failed. Use to judge a supplier's quality.",
     )
+    @requires_scope(READ)
     def supplier_quality_summary(supplier_id: str) -> Json:
         return _safe(lambda: uc.supplier_quality_summary(supplier_id))
+
+    @server.tool(
+        name="inventory___request_reorder",
+        description="Request a restock of a product (WRITE: needs the supplychain/write scope). "
+        "Inputs: sku like 'SKU-0013' and qty (1-10000). Returns the recorded request. "
+        "Only use when the user explicitly asks to reorder.",
+    )
+    @requires_scope(WRITE)
+    def request_reorder(sku: str, qty: int) -> Json:
+        principal = current_principal()
+        caller = principal.client_id if principal else "unknown"
+        return _safe(lambda: uc.request_reorder(sku, qty, requested_by=caller))
 
     return server

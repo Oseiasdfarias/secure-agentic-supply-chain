@@ -10,6 +10,7 @@ from dataclasses import asdict, dataclass
 
 from supplychain.domain.catalog import InventoryItem, Supplier
 from supplychain.domain.orders import Order
+from supplychain.domain.procurement import ReorderRequest
 from supplychain.domain.quality import Inspection
 
 
@@ -94,3 +95,15 @@ class QualitySummary(_View):
     pass_rate: float
     avg_defect_rate: float
     failed_skus: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ReorderView(_View):
+    sku: str
+    qty: int
+    requested_by: str  # an OAuth client id, not a person
+    created_at: str
+
+    @classmethod
+    def of(cls, r: ReorderRequest) -> ReorderView:
+        return cls(r.sku.value, r.qty, r.requested_by, r.created_at.isoformat())

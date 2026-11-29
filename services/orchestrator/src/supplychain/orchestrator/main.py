@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     ollama_model: str = "qwen2.5:3b"
     openai_api_key: SecretStr = SecretStr("")
     openai_model: str = "gpt-4o-mini"
-    gateway_url: str = "http://127.0.0.1:8001/mcp"
+    gateway_url: str = "http://127.0.0.1:8101/mcp"
     request_timeout: float = 120.0
     port: int = 8080
 
