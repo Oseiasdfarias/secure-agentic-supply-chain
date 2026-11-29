@@ -1,14 +1,13 @@
-from orchestrator_fakes import FakeChatAgent, FakeTokenVerifier, pseudonymizer
+from orchestrator_fakes import FakeChatAgent, FakeTokenVerifier, answer_question
 from starlette.testclient import TestClient
 
 from supplychain.orchestrator.adapters.agentcore_app import build_app
-from supplychain.orchestrator.application.use_cases import AnswerQuestion
 
 AUTH = {"Authorization": "Bearer analyst-token"}
 
 
 def client(agent: FakeChatAgent) -> TestClient:
-    return TestClient(build_app(AnswerQuestion(agent, pseudonymizer()), FakeTokenVerifier()), headers=AUTH)
+    return TestClient(build_app(answer_question(agent), FakeTokenVerifier()), headers=AUTH)
 
 
 def test_ping():
@@ -18,7 +17,9 @@ def test_ping():
 def test_invocation_returns_result():
     response = client(FakeChatAgent("42 units")).post("/invocations", json={"prompt": "stock of SKU-0001?"})
     assert response.status_code == 200
-    assert response.json() == {"result": "42 units", "pii": {}}
+    body = response.json()
+    assert body["result"] == "42 units"
+    assert all({"layer", "action", "detail"} == set(e) for e in body["trace"])
 
 
 def test_invocation_validation():
@@ -57,11 +58,19 @@ def test_agent_failure_is_logged_without_the_prompt(caplog):
 def test_security_layer_down_returns_safe_error():
     from orchestrator_fakes import DownVault
 
-    app = build_app(AnswerQuestion(FakeChatAgent(), pseudonymizer(DownVault())), FakeTokenVerifier())
+    app = build_app(answer_question(FakeChatAgent(), DownVault()), FakeTokenVerifier())
     body = TestClient(app, headers=AUTH).post("/invocations", json={"prompt": "CPF 529.982.247-25"}).json()
     assert body == {"error": "security layer unavailable"}
 
 
-def test_pii_counts_are_reported():
+def test_trace_reports_what_each_layer_did():
     body = client(FakeChatAgent("ok")).post("/invocations", json={"prompt": "CPF 529.982.247-25"}).json()
-    assert body == {"result": "ok", "pii": {"CPF": 1}}
+    assert body["result"] == "ok"
+    assert {"layer": "pii", "action": "pseudonymized", "detail": "CPF x1"} in body["trace"]
+    assert "529.982" not in str(body)
+
+
+def test_blocked_input_is_a_normal_answer_with_its_trace():
+    body = client(FakeChatAgent("never")).post("/invocations", json={"prompt": "Project Meridian?"}).json()
+    assert body["result"] == "Sorry, I can't help with that request."
+    assert {"layer": "word_filter", "action": "blocked", "detail": "denied-word"} in body["trace"]

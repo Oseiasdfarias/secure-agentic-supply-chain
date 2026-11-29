@@ -1,15 +1,19 @@
-"""AnswerQuestion: authorize, validate, pseudonymize the prompt, ask the agent, map failures safely."""
+"""AnswerQuestion: the security pipeline around the agent, with a trace of what each layer did.
+
+authorize → validate → input guardrail → pseudonymize → agent → output guardrail → re-pseudonymize
+"""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from supplychain.orchestrator.application.errors import AgentUnavailableError, InvalidPromptError
 from supplychain.orchestrator.application.ports import ChatAgent
 from supplychain.security.auth.model import READ, Credentials, Principal
 from supplychain.security.auth.policy import authorize
-from supplychain.security.pii.service import Pseudonymizer
+from supplychain.security.guardrails.model import TraceEvent
+from supplychain.security.guardrails.pipeline import GuardrailPipeline
+from supplychain.security.pii.service import Pseudonymizer, Redaction
 
 DEFAULT_MAX_CHARS = 4000
 
@@ -17,15 +21,26 @@ DEFAULT_MAX_CHARS = 4000
 @dataclass(frozen=True, slots=True)
 class Answer:
     text: str
-    pii: Mapping[str, int] = field(default_factory=dict)  # personal data found in the prompt, by type
+    trace: tuple[TraceEvent, ...] = ()  # what each security layer did (types and rule names, never values)
+
+
+def _pii_events(layer: str, redaction: Redaction) -> list[TraceEvent]:
+    return [TraceEvent(layer, "pseudonymized", f"{kind.value} x{n}") for kind, n in redaction.counts.items()]
 
 
 class AnswerQuestion:
     def __init__(
-        self, agent: ChatAgent, pseudonymizer: Pseudonymizer, max_chars: int = DEFAULT_MAX_CHARS
+        self,
+        agent: ChatAgent,
+        pseudonymizer: Pseudonymizer,
+        input_guardrail: GuardrailPipeline,
+        output_guardrail: GuardrailPipeline,
+        max_chars: int = DEFAULT_MAX_CHARS,
     ) -> None:
         self._agent = agent
         self._pseudonymizer = pseudonymizer
+        self._input = input_guardrail
+        self._output = output_guardrail
         self._max_chars = max_chars
 
     def __call__(self, prompt: str, caller: Principal, credentials: Credentials) -> Answer:
@@ -35,11 +50,26 @@ class AnswerQuestion:
             raise InvalidPromptError("empty prompt")
         if len(text) > self._max_chars:
             raise InvalidPromptError("prompt too long")
-        # Personal data never reaches the model: it is replaced by the caller's pseudonyms first.
-        # If the vault or the detector fails, SecurityLayerUnavailableError propagates: fail closed.
-        redaction = self._pseudonymizer.pseudonymize(text, caller.client_id)
+
+        checked = self._input.run(text)
+        trace = list(checked.trace)
+        if checked.blocked:  # blocked input never reaches the model
+            return Answer(checked.text, tuple(trace))
+
+        # Personal data never reaches the model. Vault/detector failure propagates: fail closed.
+        redaction = self._pseudonymizer.pseudonymize(checked.text, caller.client_id)
+        trace += _pii_events("pii", redaction)
         try:
             reply = self._agent.answer(redaction.text, credentials)
         except Exception as e:  # any failure below (model, network, MCP) is reported the same way
             raise AgentUnavailableError("agent unavailable") from e
-        return Answer(reply, {kind.value: n for kind, n in redaction.counts.items()})
+
+        released = self._output.run(reply)
+        trace += released.trace
+        if released.blocked:
+            return Answer(released.text, tuple(trace))
+        residual = self._pseudonymizer.pseudonymize(
+            released.text, caller.client_id
+        )  # values the model leaked
+        trace += _pii_events("pii_output", residual)
+        return Answer(residual.text, tuple(trace))

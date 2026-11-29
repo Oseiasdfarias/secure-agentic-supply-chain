@@ -17,6 +17,12 @@ from supplychain.orchestrator.adapters.strands_agent import StrandsChatAgent
 from supplychain.orchestrator.application.use_cases import AnswerQuestion
 from supplychain.security.auth.jwks import JwksTokenVerifier
 from supplychain.security.auth.ports import TokenVerifier
+from supplychain.security.guardrails.content import LexiconContentClassifier
+from supplychain.security.guardrails.injection import HeuristicInjectionDetector
+from supplychain.security.guardrails.model import Direction
+from supplychain.security.guardrails.pipeline import GuardrailPipeline
+from supplychain.security.guardrails.steps import build_steps
+from supplychain.security.guardrails.yaml_policy import load_guardrail_policy
 from supplychain.security.logging_filter import install_for_service
 from supplychain.security.pii.presidio_detector import PresidioDetector
 from supplychain.security.pii.service import Pseudonymizer
@@ -46,6 +52,7 @@ class Settings(BaseSettings):
     vault_aes_key: SecretStr = SecretStr("")
     pseudonym_ttl_seconds: int = 2_592_000
     policy_path: Path = Path("policy/data-classification.yaml")
+    guardrail_policy_path: Path = Path("policy/guardrail.yaml")
 
 
 def make_pseudonymizer(s: Settings) -> Pseudonymizer:
@@ -62,6 +69,17 @@ def make_pseudonymizer(s: Settings) -> Pseudonymizer:
     return Pseudonymizer(PresidioDetector(), vault, load_policy(s.policy_path))
 
 
+def make_guardrails(s: Settings) -> tuple[GuardrailPipeline, GuardrailPipeline]:
+    policy = load_guardrail_policy(s.guardrail_policy_path)
+    detector, classifier = HeuristicInjectionDetector(), LexiconContentClassifier()
+    inbound = build_steps(policy, Direction.INPUT, detector, classifier)
+    outbound = build_steps(policy, Direction.OUTPUT, detector, classifier)
+    return (
+        GuardrailPipeline(inbound, policy.blocked_input_messaging),
+        GuardrailPipeline(outbound, policy.blocked_outputs_messaging),
+    )
+
+
 def create_app(
     settings: Settings | None = None,
     verifier: TokenVerifier | None = None,
@@ -75,4 +93,6 @@ def create_app(
         ModelSettings(s.llm_provider, s.ollama_base_url, s.ollama_model, s.openai_api_key, s.openai_model)
     )
     pseudonymizer = pseudonymizer or make_pseudonymizer(s)
-    return build_app(AnswerQuestion(StrandsChatAgent(model, s.gateway_url), pseudonymizer), verifier)
+    inbound, outbound = make_guardrails(s)
+    answer = AnswerQuestion(StrandsChatAgent(model, s.gateway_url), pseudonymizer, inbound, outbound)
+    return build_app(answer, verifier)

@@ -62,6 +62,6 @@ def build_app(answer: AnswerQuestion, verifier: TokenVerifier) -> BedrockAgentCo
             if known is None:
                 raise
             return known
-        return {"result": reply.text, "pii": dict(reply.pii)}
+        return {"result": reply.text, "trace": [event.to_dict() for event in reply.trace]}
 
     return app

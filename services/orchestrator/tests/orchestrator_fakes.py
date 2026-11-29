@@ -66,3 +66,33 @@ class DownVault:
 
 def pseudonymizer(vault=None) -> Pseudonymizer:
     return Pseudonymizer(SimpleDetector(), vault or InMemoryVault(), DataPolicy())
+
+
+def guardrails():
+    """The real lab policy (policy/guardrail.yaml) as input and output pipelines."""
+    from pathlib import Path
+
+    from supplychain.security.guardrails.content import LexiconContentClassifier
+    from supplychain.security.guardrails.injection import HeuristicInjectionDetector
+    from supplychain.security.guardrails.model import Direction
+    from supplychain.security.guardrails.pipeline import GuardrailPipeline
+    from supplychain.security.guardrails.steps import build_steps
+    from supplychain.security.guardrails.yaml_policy import load_guardrail_policy
+
+    policy = load_guardrail_policy(Path(__file__).resolve().parents[3] / "policy" / "guardrail.yaml")
+    detector, classifier = HeuristicInjectionDetector(), LexiconContentClassifier()
+    return (
+        GuardrailPipeline(
+            build_steps(policy, Direction.INPUT, detector, classifier), policy.blocked_input_messaging
+        ),
+        GuardrailPipeline(
+            build_steps(policy, Direction.OUTPUT, detector, classifier), policy.blocked_outputs_messaging
+        ),
+    )
+
+
+def answer_question(agent, vault=None, max_chars: int = 4000):
+    from supplychain.orchestrator.application.use_cases import AnswerQuestion
+
+    inbound, outbound = guardrails()
+    return AnswerQuestion(agent, pseudonymizer(vault), inbound, outbound, max_chars=max_chars)
