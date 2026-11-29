@@ -5,6 +5,6 @@ diagrams:
 	scripts/render-diagrams.sh docs/img
 
 data:
-	uv run --group data python -m data.generate data/generated
+	PYTHONPATH=src uv run --group data python -m data.generate data/generated
 
 .PHONY: test diagrams data

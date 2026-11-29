@@ -1,0 +1,50 @@
+{"category": "insumos", "id": "SKU-0001", "name": "Lacre de segurança G", "reorder_point": 31, "stock": 105, "supplier_id": "S014", "unit_cost": 299.25}
+{"category": "peças", "id": "SKU-0002", "name": "Pallet de madeira XG", "reorder_point": 38, "stock": 40, "supplier_id": "S015", "unit_cost": 275.45}
+{"category": "eletrônicos", "id": "SKU-0003", "name": "Sensor de temperatura Plus", "reorder_point": 18, "stock": 29, "supplier_id": "S012", "unit_cost": 190.84}
+{"category": "peças", "id": "SKU-0004", "name": "Roda de empilhadeira M", "reorder_point": 70, "stock": 273, "supplier_id": "S008", "unit_cost": 773.37}
+{"category": "embalagens", "id": "SKU-0005", "name": "Plástico bolha Plus", "reorder_point": 62, "stock": 423, "supplier_id": "S003", "unit_cost": 160.73}
+{"category": "embalagens", "id": "SKU-0006", "name": "Caixa de papelão Pro", "reorder_point": 72, "stock": 72, "supplier_id": "S002", "unit_cost": 823.35}
+{"category": "eletrônicos", "id": "SKU-0007", "name": "Sensor de temperatura G", "reorder_point": 69, "stock": 101, "supplier_id": "S018", "unit_cost": 53.18}
+{"category": "insumos", "id": "SKU-0008", "name": "Óleo lubrificante Plus", "reorder_point": 45, "stock": 95, "supplier_id": "S015", "unit_cost": 855.95}
+{"category": "insumos", "id": "SKU-0009", "name": "Luva nitrílica Pro", "reorder_point": 24, "stock": 137, "supplier_id": "S007", "unit_cost": 643.91}
+{"category": "peças", "id": "SKU-0010", "name": "Roda de empilhadeira Pro", "reorder_point": 62, "stock": 269, "supplier_id": "S003", "unit_cost": 333.52}
+{"category": "insumos", "id": "SKU-0011", "name": "Óleo lubrificante G", "reorder_point": 72, "stock": 361, "supplier_id": "S014", "unit_cost": 497.42}
+{"category": "eletrônicos", "id": "SKU-0012", "name": "Leitor de código de barras Plus", "reorder_point": 31, "stock": 67, "supplier_id": "S007", "unit_cost": 482.84}
+{"category": "embalagens", "id": "SKU-0013", "name": "Plástico bolha G", "reorder_point": 32, "stock": 8, "supplier_id": "S020", "unit_cost": 348.28}
+{"category": "insumos", "id": "SKU-0014", "name": "Lacre de segurança M", "reorder_point": 27, "stock": 254, "supplier_id": "S013", "unit_cost": 475.23}
+{"category": "insumos", "id": "SKU-0015", "name": "Filme stretch P", "reorder_point": 69, "stock": 163, "supplier_id": "S013", "unit_cost": 435.25}
+{"category": "eletrônicos", "id": "SKU-0016", "name": "Tablet robusto Plus", "reorder_point": 78, "stock": 137, "supplier_id": "S018", "unit_cost": 150.53}
+{"category": "embalagens", "id": "SKU-0017", "name": "Fita adesiva Pro", "reorder_point": 67, "stock": 139, "supplier_id": "S019", "unit_cost": 286.02}
+{"category": "insumos", "id": "SKU-0018", "name": "Óleo lubrificante XG", "reorder_point": 74, "stock": 87, "supplier_id": "S018", "unit_cost": 230.58}
+{"category": "insumos", "id": "SKU-0019", "name": "Luva nitrílica M", "reorder_point": 69, "stock": 46, "supplier_id": "S010", "unit_cost": 326.29}
+{"category": "eletrônicos", "id": "SKU-0020", "name": "Leitor de código de barras M", "reorder_point": 33, "stock": 162, "supplier_id": "S017", "unit_cost": 195.52}
+{"category": "embalagens", "id": "SKU-0021", "name": "Fita adesiva Plus", "reorder_point": 61, "stock": 75, "supplier_id": "S020", "unit_cost": 178.86}
+{"category": "embalagens", "id": "SKU-0022", "name": "Etiqueta térmica G", "reorder_point": 49, "stock": 457, "supplier_id": "S019", "unit_cost": 468.55}
+{"category": "eletrônicos", "id": "SKU-0023", "name": "Tablet robusto M", "reorder_point": 37, "stock": 363, "supplier_id": "S002", "unit_cost": 896.57}
+{"category": "insumos", "id": "SKU-0024", "name": "Luva nitrílica P", "reorder_point": 37, "stock": 476, "supplier_id": "S012", "unit_cost": 128.55}
+{"category": "eletrônicos", "id": "SKU-0025", "name": "Sensor de temperatura Pro", "reorder_point": 66, "stock": 213, "supplier_id": "S001", "unit_cost": 655.71}
+{"category": "peças", "id": "SKU-0026", "name": "Roda de empilhadeira XG", "reorder_point": 33, "stock": 26, "supplier_id": "S003", "unit_cost": 149.05}
+{"category": "embalagens", "id": "SKU-0027", "name": "Fita adesiva G", "reorder_point": 73, "stock": 205, "supplier_id": "S010", "unit_cost": 419.35}
+{"category": "insumos", "id": "SKU-0028", "name": "Lacre de segurança M", "reorder_point": 52, "stock": 438, "supplier_id": "S005", "unit_cost": 344.46}
+{"category": "peças", "id": "SKU-0029", "name": "Rolamento P", "reorder_point": 33, "stock": 65, "supplier_id": "S003", "unit_cost": 672.61}
+{"category": "peças", "id": "SKU-0030", "name": "Rolamento XG", "reorder_point": 80, "stock": 297, "supplier_id": "S007", "unit_cost": 594.06}
+{"category": "embalagens", "id": "SKU-0031", "name": "Caixa de papelão G", "reorder_point": 38, "stock": 434, "supplier_id": "S001", "unit_cost": 110.44}
+{"category": "insumos", "id": "SKU-0032", "name": "Lacre de segurança M", "reorder_point": 21, "stock": 11, "supplier_id": "S003", "unit_cost": 226.15}
+{"category": "eletrônicos", "id": "SKU-0033", "name": "Sensor de temperatura XG", "reorder_point": 43, "stock": 49, "supplier_id": "S019", "unit_cost": 378.34}
+{"category": "peças", "id": "SKU-0034", "name": "Correia transportadora M", "reorder_point": 64, "stock": 136, "supplier_id": "S019", "unit_cost": 277.41}
+{"category": "peças", "id": "SKU-0035", "name": "Pallet de madeira M", "reorder_point": 11, "stock": 351, "supplier_id": "S012", "unit_cost": 662.41}
+{"category": "embalagens", "id": "SKU-0036", "name": "Plástico bolha G", "reorder_point": 30, "stock": 271, "supplier_id": "S001", "unit_cost": 554.67}
+{"category": "embalagens", "id": "SKU-0037", "name": "Caixa de papelão M", "reorder_point": 53, "stock": 139, "supplier_id": "S006", "unit_cost": 351.65}
+{"category": "embalagens", "id": "SKU-0038", "name": "Caixa de papelão XG", "reorder_point": 50, "stock": 36, "supplier_id": "S018", "unit_cost": 217.55}
+{"category": "embalagens", "id": "SKU-0039", "name": "Plástico bolha XG", "reorder_point": 53, "stock": 189, "supplier_id": "S008", "unit_cost": 307.23}
+{"category": "peças", "id": "SKU-0040", "name": "Pallet de madeira P", "reorder_point": 71, "stock": 359, "supplier_id": "S008", "unit_cost": 346.6}
+{"category": "embalagens", "id": "SKU-0041", "name": "Plástico bolha Plus", "reorder_point": 24, "stock": 280, "supplier_id": "S005", "unit_cost": 737.03}
+{"category": "peças", "id": "SKU-0042", "name": "Pallet de madeira G", "reorder_point": 18, "stock": 390, "supplier_id": "S016", "unit_cost": 614.36}
+{"category": "insumos", "id": "SKU-0043", "name": "Óleo lubrificante XG", "reorder_point": 46, "stock": 308, "supplier_id": "S018", "unit_cost": 647.11}
+{"category": "peças", "id": "SKU-0044", "name": "Rolamento M", "reorder_point": 42, "stock": 335, "supplier_id": "S019", "unit_cost": 578.7}
+{"category": "embalagens", "id": "SKU-0045", "name": "Plástico bolha XG", "reorder_point": 62, "stock": 100, "supplier_id": "S012", "unit_cost": 855.2}
+{"category": "eletrônicos", "id": "SKU-0046", "name": "Impressora térmica P", "reorder_point": 12, "stock": 95, "supplier_id": "S013", "unit_cost": 469.81}
+{"category": "peças", "id": "SKU-0047", "name": "Pallet de madeira Pro", "reorder_point": 56, "stock": 140, "supplier_id": "S003", "unit_cost": 898.91}
+{"category": "eletrônicos", "id": "SKU-0048", "name": "Tablet robusto G", "reorder_point": 25, "stock": 211, "supplier_id": "S011", "unit_cost": 695.43}
+{"category": "peças", "id": "SKU-0049", "name": "Roda de empilhadeira Plus", "reorder_point": 28, "stock": 456, "supplier_id": "S001", "unit_cost": 752.63}
+{"category": "peças", "id": "SKU-0050", "name": "Rolamento XG", "reorder_point": 79, "stock": 139, "supplier_id": "S001", "unit_cost": 579.14}

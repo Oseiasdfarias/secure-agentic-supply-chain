@@ -1,0 +1,80 @@
+{"date": "2026-08-18", "defect_rate": 0.0196, "id": "Q001", "inspector": "Maria Eduarda Novaes", "result": "pass", "sku": "SKU-0044", "supplier_id": "S019"}
+{"date": "2026-10-08", "defect_rate": 0.1423, "id": "Q002", "inspector": "Srta. Agatha Camargo", "result": "fail", "sku": "SKU-0002", "supplier_id": "S015"}
+{"date": "2026-08-24", "defect_rate": 0.1015, "id": "Q003", "inspector": "Antonella Peixoto", "result": "fail", "sku": "SKU-0026", "supplier_id": "S003"}
+{"date": "2026-11-09", "defect_rate": 0.0079, "id": "Q004", "inspector": "Sr. Murilo Pereira", "result": "pass", "sku": "SKU-0010", "supplier_id": "S003"}
+{"date": "2026-07-21", "defect_rate": 0.0599, "id": "Q005", "inspector": "Mateus Santos", "result": "conditional", "sku": "SKU-0002", "supplier_id": "S015"}
+{"date": "2026-05-25", "defect_rate": 0.1072, "id": "Q006", "inspector": "Rodrigo Oliveira", "result": "fail", "sku": "SKU-0034", "supplier_id": "S019"}
+{"date": "2026-01-31", "defect_rate": 0.0133, "id": "Q007", "inspector": "Laura Almeida", "result": "pass", "sku": "SKU-0010", "supplier_id": "S003"}
+{"date": "2026-02-22", "defect_rate": 0.0056, "id": "Q008", "inspector": "Alexia Silveira", "result": "pass", "sku": "SKU-0025", "supplier_id": "S001"}
+{"date": "2026-04-25", "defect_rate": 0.0501, "id": "Q009", "inspector": "Luiz Gustavo Ramos", "result": "fail", "sku": "SKU-0029", "supplier_id": "S003"}
+{"date": "2026-11-03", "defect_rate": 0.0143, "id": "Q010", "inspector": "Dr. Calebe Cunha", "result": "pass", "sku": "SKU-0024", "supplier_id": "S012"}
+{"date": "2026-02-26", "defect_rate": 0.1197, "id": "Q011", "inspector": "Francisco Rocha", "result": "conditional", "sku": "SKU-0033", "supplier_id": "S019"}
+{"date": "2026-07-14", "defect_rate": 0.076, "id": "Q012", "inspector": "Zoe da Rosa", "result": "fail", "sku": "SKU-0027", "supplier_id": "S010"}
+{"date": "2026-08-29", "defect_rate": 0.0022, "id": "Q013", "inspector": "Josué Leão", "result": "pass", "sku": "SKU-0031", "supplier_id": "S001"}
+{"date": "2026-05-15", "defect_rate": 0.0168, "id": "Q014", "inspector": "Arthur Gabriel Dias", "result": "pass", "sku": "SKU-0012", "supplier_id": "S007"}
+{"date": "2026-06-18", "defect_rate": 0.1142, "id": "Q015", "inspector": "José Miguel Nogueira", "result": "conditional", "sku": "SKU-0037", "supplier_id": "S006"}
+{"date": "2026-05-01", "defect_rate": 0.0036, "id": "Q016", "inspector": "Mariah Oliveira", "result": "pass", "sku": "SKU-0046", "supplier_id": "S013"}
+{"date": "2026-07-23", "defect_rate": 0.0499, "id": "Q017", "inspector": "Benjamim Rodrigues", "result": "fail", "sku": "SKU-0045", "supplier_id": "S012"}
+{"date": "2026-03-13", "defect_rate": 0.0496, "id": "Q018", "inspector": "Alice Campos", "result": "fail", "sku": "SKU-0050", "supplier_id": "S001"}
+{"date": "2026-07-17", "defect_rate": 0.0082, "id": "Q019", "inspector": "Levi Porto", "result": "pass", "sku": "SKU-0011", "supplier_id": "S014"}
+{"date": "2026-03-12", "defect_rate": 0.0083, "id": "Q020", "inspector": "Hadassa Nascimento", "result": "pass", "sku": "SKU-0008", "supplier_id": "S015"}
+{"date": "2026-09-02", "defect_rate": 0.0031, "id": "Q021", "inspector": "Dr. Nicolas da Paz", "result": "pass", "sku": "SKU-0032", "supplier_id": "S003"}
+{"date": "2026-08-03", "defect_rate": 0.0088, "id": "Q022", "inspector": "Bernardo Teixeira", "result": "pass", "sku": "SKU-0042", "supplier_id": "S016"}
+{"date": "2026-01-30", "defect_rate": 0.0177, "id": "Q023", "inspector": "Maria Julia Pacheco", "result": "pass", "sku": "SKU-0007", "supplier_id": "S018"}
+{"date": "2026-10-30", "defect_rate": 0.0183, "id": "Q024", "inspector": "Ayla Macedo", "result": "pass", "sku": "SKU-0021", "supplier_id": "S020"}
+{"date": "2026-05-05", "defect_rate": 0.0124, "id": "Q025", "inspector": "Elisa Barbosa", "result": "pass", "sku": "SKU-0026", "supplier_id": "S003"}
+{"date": "2026-06-28", "defect_rate": 0.0057, "id": "Q026", "inspector": "Vinícius Monteiro", "result": "pass", "sku": "SKU-0011", "supplier_id": "S014"}
+{"date": "2026-03-16", "defect_rate": 0.001, "id": "Q027", "inspector": "Dom Aragão", "result": "pass", "sku": "SKU-0020", "supplier_id": "S017"}
+{"date": "2026-11-15", "defect_rate": 0.0055, "id": "Q028", "inspector": "Sophie Silveira", "result": "pass", "sku": "SKU-0007", "supplier_id": "S018"}
+{"date": "2026-05-27", "defect_rate": 0.0024, "id": "Q029", "inspector": "Leonardo da Mota", "result": "pass", "sku": "SKU-0027", "supplier_id": "S010"}
+{"date": "2026-07-21", "defect_rate": 0.0085, "id": "Q030", "inspector": "Maria Eduarda Novais", "result": "pass", "sku": "SKU-0040", "supplier_id": "S008"}
+{"date": "2026-03-27", "defect_rate": 0.097, "id": "Q031", "inspector": "Maitê da Costa", "result": "fail", "sku": "SKU-0041", "supplier_id": "S005"}
+{"date": "2026-04-17", "defect_rate": 0.0121, "id": "Q032", "inspector": "Dra. Maria Fernanda Cardoso", "result": "pass", "sku": "SKU-0016", "supplier_id": "S018"}
+{"date": "2026-10-31", "defect_rate": 0.0023, "id": "Q033", "inspector": "Ana Julia Lima", "result": "pass", "sku": "SKU-0030", "supplier_id": "S007"}
+{"date": "2026-11-18", "defect_rate": 0.0031, "id": "Q034", "inspector": "Melina Sampaio", "result": "pass", "sku": "SKU-0027", "supplier_id": "S010"}
+{"date": "2026-01-02", "defect_rate": 0.0097, "id": "Q035", "inspector": "Melina Castro", "result": "pass", "sku": "SKU-0047", "supplier_id": "S003"}
+{"date": "2026-01-24", "defect_rate": 0.0195, "id": "Q036", "inspector": "Yuri da Mota", "result": "pass", "sku": "SKU-0036", "supplier_id": "S001"}
+{"date": "2026-01-31", "defect_rate": 0.127, "id": "Q037", "inspector": "Mirella Abreu", "result": "fail", "sku": "SKU-0017", "supplier_id": "S019"}
+{"date": "2026-10-07", "defect_rate": 0.0072, "id": "Q038", "inspector": "Srta. Ana Liz da Mota", "result": "pass", "sku": "SKU-0001", "supplier_id": "S014"}
+{"date": "2026-03-18", "defect_rate": 0.0645, "id": "Q039", "inspector": "Alana Mendonça", "result": "fail", "sku": "SKU-0009", "supplier_id": "S007"}
+{"date": "2026-10-27", "defect_rate": 0.0035, "id": "Q040", "inspector": "Giovanna da Luz", "result": "pass", "sku": "SKU-0006", "supplier_id": "S002"}
+{"date": "2026-08-11", "defect_rate": 0.0122, "id": "Q041", "inspector": "Hadassa Jesus", "result": "pass", "sku": "SKU-0042", "supplier_id": "S016"}
+{"date": "2026-01-26", "defect_rate": 0.0213, "id": "Q042", "inspector": "Maria Luiza Melo", "result": "conditional", "sku": "SKU-0015", "supplier_id": "S013"}
+{"date": "2026-07-09", "defect_rate": 0.0066, "id": "Q043", "inspector": "Isaac Cavalcanti", "result": "pass", "sku": "SKU-0042", "supplier_id": "S016"}
+{"date": "2026-11-19", "defect_rate": 0.0099, "id": "Q044", "inspector": "Lorena Barbosa", "result": "pass", "sku": "SKU-0026", "supplier_id": "S003"}
+{"date": "2026-11-01", "defect_rate": 0.0655, "id": "Q045", "inspector": "Agatha Rocha", "result": "fail", "sku": "SKU-0013", "supplier_id": "S020"}
+{"date": "2026-02-27", "defect_rate": 0.0021, "id": "Q046", "inspector": "Leandro Farias", "result": "pass", "sku": "SKU-0027", "supplier_id": "S010"}
+{"date": "2026-08-24", "defect_rate": 0.011, "id": "Q047", "inspector": "Sabrina Aparecida", "result": "pass", "sku": "SKU-0019", "supplier_id": "S010"}
+{"date": "2026-08-18", "defect_rate": 0.1166, "id": "Q048", "inspector": "Allana Cirino", "result": "fail", "sku": "SKU-0048", "supplier_id": "S011"}
+{"date": "2026-07-30", "defect_rate": 0.1031, "id": "Q049", "inspector": "Maria Luísa Siqueira", "result": "fail", "sku": "SKU-0010", "supplier_id": "S003"}
+{"date": "2026-07-26", "defect_rate": 0.0088, "id": "Q050", "inspector": "Sr. Francisco Lopes", "result": "pass", "sku": "SKU-0028", "supplier_id": "S005"}
+{"date": "2026-04-24", "defect_rate": 0.0196, "id": "Q051", "inspector": "Mariana Porto", "result": "pass", "sku": "SKU-0011", "supplier_id": "S014"}
+{"date": "2026-10-08", "defect_rate": 0.0014, "id": "Q052", "inspector": "Dra. Zoe Garcia", "result": "pass", "sku": "SKU-0007", "supplier_id": "S018"}
+{"date": "2026-01-10", "defect_rate": 0.0102, "id": "Q053", "inspector": "Sr. Marcos Vinicius Marques", "result": "pass", "sku": "SKU-0028", "supplier_id": "S005"}
+{"date": "2026-02-27", "defect_rate": 0.0036, "id": "Q054", "inspector": "Pedro Lucas Lopes", "result": "pass", "sku": "SKU-0025", "supplier_id": "S001"}
+{"date": "2026-05-03", "defect_rate": 0.0119, "id": "Q055", "inspector": "Cecilia Almeida", "result": "pass", "sku": "SKU-0012", "supplier_id": "S007"}
+{"date": "2026-07-30", "defect_rate": 0.0793, "id": "Q056", "inspector": "Aylla Montenegro", "result": "fail", "sku": "SKU-0025", "supplier_id": "S001"}
+{"date": "2026-06-11", "defect_rate": 0.0874, "id": "Q057", "inspector": "Dr. Joaquim da Paz", "result": "fail", "sku": "SKU-0029", "supplier_id": "S003"}
+{"date": "2026-03-22", "defect_rate": 0.0943, "id": "Q058", "inspector": "Sr. Fernando Pimenta", "result": "conditional", "sku": "SKU-0018", "supplier_id": "S018"}
+{"date": "2026-09-15", "defect_rate": 0.0067, "id": "Q059", "inspector": "Brenda Freitas", "result": "pass", "sku": "SKU-0039", "supplier_id": "S008"}
+{"date": "2026-02-02", "defect_rate": 0.1207, "id": "Q060", "inspector": "Dra. Milena Moreira", "result": "conditional", "sku": "SKU-0031", "supplier_id": "S001"}
+{"date": "2026-10-25", "defect_rate": 0.0187, "id": "Q061", "inspector": "Cecilia Costa", "result": "pass", "sku": "SKU-0028", "supplier_id": "S005"}
+{"date": "2026-09-26", "defect_rate": 0.0, "id": "Q062", "inspector": "Nathan Almeida", "result": "pass", "sku": "SKU-0019", "supplier_id": "S010"}
+{"date": "2026-11-05", "defect_rate": 0.0924, "id": "Q063", "inspector": "Srta. Stephany Ribeiro", "result": "conditional", "sku": "SKU-0042", "supplier_id": "S016"}
+{"date": "2026-03-14", "defect_rate": 0.1399, "id": "Q064", "inspector": "Henrique Casa Grande", "result": "conditional", "sku": "SKU-0038", "supplier_id": "S018"}
+{"date": "2026-11-20", "defect_rate": 0.0025, "id": "Q065", "inspector": "Maria Alice Borges", "result": "pass", "sku": "SKU-0014", "supplier_id": "S013"}
+{"date": "2026-09-01", "defect_rate": 0.0037, "id": "Q066", "inspector": "Sra. Sophie Souza", "result": "pass", "sku": "SKU-0017", "supplier_id": "S019"}
+{"date": "2026-10-01", "defect_rate": 0.0047, "id": "Q067", "inspector": "Dr. João Gabriel Aparecida", "result": "pass", "sku": "SKU-0039", "supplier_id": "S008"}
+{"date": "2026-01-26", "defect_rate": 0.011, "id": "Q068", "inspector": "Ana Clara Porto", "result": "pass", "sku": "SKU-0040", "supplier_id": "S008"}
+{"date": "2026-09-05", "defect_rate": 0.0173, "id": "Q069", "inspector": "Maria Cecília Abreu", "result": "pass", "sku": "SKU-0034", "supplier_id": "S019"}
+{"date": "2026-06-14", "defect_rate": 0.0079, "id": "Q070", "inspector": "Gabrielly Cavalcanti", "result": "pass", "sku": "SKU-0026", "supplier_id": "S003"}
+{"date": "2026-07-14", "defect_rate": 0.0113, "id": "Q071", "inspector": "José Miguel Alves", "result": "pass", "sku": "SKU-0048", "supplier_id": "S011"}
+{"date": "2026-03-25", "defect_rate": 0.0131, "id": "Q072", "inspector": "Ester Vasconcelos", "result": "pass", "sku": "SKU-0004", "supplier_id": "S008"}
+{"date": "2026-11-18", "defect_rate": 0.0164, "id": "Q073", "inspector": "Calebe da Cunha", "result": "pass", "sku": "SKU-0036", "supplier_id": "S001"}
+{"date": "2026-03-16", "defect_rate": 0.1326, "id": "Q074", "inspector": "Diego Costa", "result": "conditional", "sku": "SKU-0027", "supplier_id": "S010"}
+{"date": "2026-01-13", "defect_rate": 0.0172, "id": "Q075", "inspector": "André da Rosa", "result": "pass", "sku": "SKU-0006", "supplier_id": "S002"}
+{"date": "2026-09-05", "defect_rate": 0.0194, "id": "Q076", "inspector": "Dr. Gael Henrique Pastor", "result": "pass", "sku": "SKU-0024", "supplier_id": "S012"}
+{"date": "2026-08-30", "defect_rate": 0.026, "id": "Q077", "inspector": "Oliver Nascimento", "result": "fail", "sku": "SKU-0050", "supplier_id": "S001"}
+{"date": "2026-05-12", "defect_rate": 0.1127, "id": "Q078", "inspector": "Carlos Eduardo Sá", "result": "conditional", "sku": "SKU-0050", "supplier_id": "S001"}
+{"date": "2026-11-11", "defect_rate": 0.0249, "id": "Q079", "inspector": "Diogo Ferreira", "result": "conditional", "sku": "SKU-0047", "supplier_id": "S003"}
+{"date": "2026-01-23", "defect_rate": 0.0125, "id": "Q080", "inspector": "Pedro Henrique Sousa", "result": "pass", "sku": "SKU-0014", "supplier_id": "S013"}
