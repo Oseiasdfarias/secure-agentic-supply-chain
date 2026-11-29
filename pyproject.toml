@@ -3,7 +3,10 @@ name = "secure-agentic-supply-chain"
 version = "0.1.0"
 description = "Local-first, AgentCore-ready multi-agent system with security and LGPD privacy by design."
 requires-python = ">=3.12"
-dependencies = ["supplychain-domain", "supplychain-datagen", "supplychain-tools-gateway", "supplychain-orchestrator", "supplychain-security[presidio,valkey]"]
+dependencies = [
+  "supplychain-domain", "supplychain-datagen", "supplychain-tools-gateway", "supplychain-orchestrator",
+  "supplychain-kb-specialist", "supplychain-security[presidio,valkey]",
+]
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.8", "mypy>=1.13", "import-linter>=2.1", "pre-commit>=4"]
@@ -19,6 +22,7 @@ supplychain-domain = { workspace = true }
 supplychain-datagen = { workspace = true }
 supplychain-tools-gateway = { workspace = true }
 supplychain-orchestrator = { workspace = true }
+supplychain-kb-specialist = { workspace = true }
 supplychain-security = { workspace = true }
 
 [tool.pytest.ini_options]
@@ -30,7 +34,7 @@ filterwarnings = [
   "ignore::DeprecationWarning:bedrock_agentcore.*",
   "ignore::pydantic.warnings.PydanticDeprecatedSince20:bedrock_agentcore.*",
 ]
-pythonpath = ["tests", "packages/security/tests", "services/tools-gateway/tests", "services/orchestrator/tests"]
+pythonpath = ["tests", "packages/security/tests", "services/tools-gateway/tests", "services/orchestrator/tests", "services/kb-specialist/tests"]
 
 [tool.ruff]
 line-length = 110
@@ -56,7 +60,9 @@ files = ["packages", "services", "tools"]
 exclude = ["/tests/"]
 namespace_packages = true
 explicit_package_bases = true
-mypy_path = ["packages/domain/src", "packages/security/src", "services/orchestrator/src", "services/tools-gateway/src", "tools/datagen/src"]
+mypy_path = ["packages/domain/src", "packages/security/src", "services/orchestrator/src", "services/tools-gateway/src", "services/kb-specialist/src",
+  "tools/datagen/src",
+]
 
 [[tool.mypy.overrides]]
 module = ["faker", "faker.*", "yaml"]
@@ -109,9 +115,24 @@ forbidden_modules = [
 ]
 
 [[tool.importlinter.contracts]]
+name = "kb-specialist layers: main > adapters > application"
+type = "layers"
+layers = [
+  "supplychain.kb_specialist.main",
+  "supplychain.kb_specialist.adapters",
+  "supplychain.kb_specialist.application",
+]
+
+[[tool.importlinter.contracts]]
+name = "kb-specialist application is framework-free"
+type = "forbidden"
+source_modules = ["supplychain.kb_specialist.application"]
+forbidden_modules = ["strands", "a2a", "httpx", "starlette", "uvicorn", "pydantic", "pydantic_settings"]
+
+[[tool.importlinter.contracts]]
 name = "services are independent of each other"
 type = "independence"
-modules = ["supplychain.tools_gateway", "supplychain.orchestrator"]
+modules = ["supplychain.tools_gateway", "supplychain.orchestrator", "supplychain.kb_specialist"]
 
 [[tool.importlinter.contracts]]
 name = "datagen does not depend on services"

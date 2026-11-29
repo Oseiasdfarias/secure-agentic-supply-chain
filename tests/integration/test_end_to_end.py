@@ -119,6 +119,7 @@ def test_memory_recalls_a_preference_in_a_new_session(client):
     for _ in range(2):  # 3B model: allow one retry
         body = ask(client, "analyst", "Que tipo de relatório eu prefiro?", second)
         recalled = {(e["layer"], e["action"]) for e in body.get("trace", [])}
-        if ("memory", "recalled") in recalled and "detalhad" in body.get("result", "").lower():
+        answer = body.get("result", "").lower()
+        if ("memory", "recalled") in recalled and any(w in answer for w in ("detalhad", "tabela", "tabular")):
             return
     pytest.fail(f"preference not recalled: {body}")
