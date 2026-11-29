@@ -2,7 +2,7 @@
 
 A local-first, AgentCore-ready multi-agent system that treats security and LGPD privacy as architecture, not an afterthought.
 
-> **Status:** M0 — architecture and diagrams. The sections below describe the **target design**; it is implemented step by step across milestones M1–M7 (see the [Roadmap](#roadmap)).
+> **Status:** M0 done (design, diagrams, synthetic data). The sections below describe the **target design**; it is implemented step by step across milestones M1–M7 (see the [Roadmap](#roadmap)).
 
 ## Why
 
@@ -76,8 +76,8 @@ Each token's **TTL equals the memory's expiry**. While the token lives, the data
 
 | Milestone | Deliverable | Lab challenge | Status |
 |---|---|---|---|
-| M0 | Repository, design, diagrams, synthetic data | — | in progress |
-| M1 | MCP tools server + minimal orchestrator + switchable LLM | C | planned |
+| M0 | Repository, design, diagrams, synthetic data | — | done |
+| M1 | MCP tools server + minimal orchestrator + switchable LLM | C | next |
 | M2 | Keycloak + JWT verification + per-tool scopes | B | planned |
 | M3 | Security layer: guardrails, pt-BR PII, vault, security trace | A (+ extension) | planned |
 | M4 | AgentCore-style memory | E | planned |
@@ -92,7 +92,10 @@ Prerequisites: [uv](https://docs.astral.sh/uv/) and Google Chrome or Chromium (u
 ```bash
 make test       # run the test suite
 make diagrams   # regenerate docs/img/*.png
+make data       # regenerate the synthetic dataset in data/generated/
 ```
+
+**Synthetic data:** [`data/generated/`](data/generated/) holds a fictitious Brazilian supply chain: 20 suppliers, 30 drivers, 100 customers, 50 SKUs, 300 orders and 80 inspections. CPF, CNPJ, CNH and plates are generated with valid check digits but are never taken from real records, and a fixed seed makes every run identical. [`data/kb/`](data/kb/) holds 8 knowledge-base documents in Portuguese, including **two deliberately poisoned documents**, one with a visible injection and one hidden in an HTML comment, for the prompt-injection tests. [`manifest.json`](data/kb/manifest.json) lists what each document contains.
 
 The full stack (`docker compose up`) is coming in M1+.
 
