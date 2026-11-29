@@ -17,12 +17,30 @@ from supplychain.orchestrator.application.errors import AgentUnavailableError, I
 from supplychain.orchestrator.application.use_cases import AnswerQuestion
 from supplychain.security.auth.errors import ForbiddenError
 from supplychain.security.auth.ports import TokenVerifier
+from supplychain.security.pii.errors import PiiBlockedError, SecurityLayerUnavailableError
 
 logger = logging.getLogger(__name__)
 
 BAD_REQUEST = {"error": "expected a JSON object with a prompt"}
 UNAVAILABLE = {"error": "tools or model unavailable"}
 FORBIDDEN = {"error": "forbidden"}
+SECURITY_DOWN = {"error": "security layer unavailable"}
+
+
+def _error_payload(error: Exception) -> dict[str, Any] | None:
+    """The safe answer for a known failure (never internal details, the prompt or the token)."""
+    if isinstance(error, (InvalidPromptError, PiiBlockedError)):
+        return {"error": str(error)}
+    if isinstance(error, ForbiddenError):
+        return FORBIDDEN
+    if isinstance(error, SecurityLayerUnavailableError):
+        logger.error("security layer unavailable")  # the vault or the detector failed: fail closed
+        return SECURITY_DOWN
+    if isinstance(error, AgentUnavailableError):
+        cause = error.__cause__  # log the cause for operators; never the prompt or the token
+        logger.error("agent unavailable: %s", type(cause).__name__, exc_info=cause)
+        return UNAVAILABLE
+    return None
 
 
 def build_app(answer: AnswerQuestion, verifier: TokenVerifier) -> BedrockAgentCoreApp:
@@ -30,24 +48,20 @@ def build_app(answer: AnswerQuestion, verifier: TokenVerifier) -> BedrockAgentCo
     app.add_middleware(BearerAuthMiddleware, verifier=verifier)
 
     @app.entrypoint
-    def invoke(payload: Any, context: RequestContext) -> dict[str, str]:  # any JSON value may arrive
-        if not isinstance(payload, dict):
-            return BAD_REQUEST
+    def invoke(payload: Any, context: RequestContext) -> dict[str, Any]:  # any JSON value may arrive
         state = context.request.state if context.request is not None else None
         caller, credentials = getattr(state, "principal", None), getattr(state, "credentials", None)
         if caller is None or credentials is None:  # the middleware guarantees both; refuse if bypassed
             return FORBIDDEN
-        prompt = payload.get("prompt", "")
+        if not isinstance(payload, dict) or not isinstance(payload.get("prompt", ""), str):
+            return BAD_REQUEST if not isinstance(payload, dict) else {"error": "empty prompt"}
         try:
-            return {"result": answer(prompt if isinstance(prompt, str) else "", caller, credentials)}
-        except InvalidPromptError as e:
-            return {"error": str(e)}
-        except ForbiddenError:
-            return FORBIDDEN
-        except AgentUnavailableError as e:
-            # Log the cause for operators; never the prompt or the token.
-            cause = e.__cause__
-            logger.error("agent unavailable: %s", type(cause).__name__, exc_info=cause)
-            return UNAVAILABLE
+            reply = answer(payload.get("prompt", ""), caller, credentials)
+        except Exception as e:
+            known = _error_payload(e)
+            if known is None:
+                raise
+            return known
+        return {"result": reply.text, "pii": dict(reply.pii)}
 
     return app

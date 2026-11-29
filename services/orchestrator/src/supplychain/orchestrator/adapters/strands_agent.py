@@ -15,6 +15,8 @@ Tools are grouped by prefix:
 - suppliers___ : supplier companies and their ratings (ids like S001)
 - orders___    : order status and orders by status (ids like O0001)
 - quality___   : quality inspections and a supplier's quality summary
+Personal data appears as tokens like <CPF_1>, <PERSON_2> or <PHONE_1>: they stand for real values that
+you must not see. Pass them to tools exactly as written, repeat them as they are, and never guess them.
 If a tool returns an error, say so plainly. Answer briefly, in the user's language."""
 
 

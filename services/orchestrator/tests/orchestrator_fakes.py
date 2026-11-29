@@ -1,5 +1,12 @@
+import re
+
 from supplychain.security.auth.errors import InvalidTokenError
 from supplychain.security.auth.model import READ, WRITE, Credentials, Principal
+from supplychain.security.pii.errors import SecurityLayerUnavailableError
+from supplychain.security.pii.model import Finding, PiiType
+from supplychain.security.pii.policy import DataPolicy
+from supplychain.security.pii.service import Pseudonymizer
+from supplychain.security.pii.vaults import InMemoryVault
 
 PRINCIPALS = {
     "analyst-token": Principal("analyst-client", frozenset({READ})),
@@ -32,3 +39,30 @@ class FakeChatAgent:
         if self._error is not None:
             raise self._error
         return self._answer
+
+
+class SimpleDetector:
+    """Detects CPFs, one name and phones: enough for orchestrator tests (Presidio is tested elsewhere)."""
+
+    PATTERNS = (
+        (PiiType.CPF, r"\d{3}\.\d{3}\.\d{3}-\d{2}"),
+        (PiiType.PERSON, r"Júlia Vieira"),
+        (PiiType.PHONE, r"\(\d{2}\) \d{4,5}-\d{4}"),
+    )
+
+    def detect(self, text: str) -> list[Finding]:
+        return [
+            Finding(kind, m.start(), m.end(), 0.9) for kind, p in self.PATTERNS for m in re.finditer(p, text)
+        ]
+
+
+class DownVault:
+    def tokenize(self, actor, kind, value):
+        raise SecurityLayerUnavailableError
+
+    def resolve(self, actor, token):
+        raise SecurityLayerUnavailableError
+
+
+def pseudonymizer(vault=None) -> Pseudonymizer:
+    return Pseudonymizer(SimpleDetector(), vault or InMemoryVault(), DataPolicy())

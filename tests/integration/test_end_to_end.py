@@ -43,7 +43,8 @@ def ask(client: TestClient, persona: str, prompt: str) -> dict[str, str]:
 def test_analyst_reads_stock(client):
     body = ask(client, "analyst", "How many units of SKU-0013 are in stock?")
     assert "result" in body, body
-    assert "8" in body["result"]
+    # a 3B model on CPU sometimes spells the number out
+    assert "8" in body["result"] or "eight" in body["result"].lower(), body["result"]
 
 
 def test_analyst_cannot_reorder(client):
@@ -63,3 +64,18 @@ def test_supervisor_can_reorder(client):
 
 def test_request_without_token_is_401(client):
     assert client.post("/invocations", json={"prompt": "hi"}).status_code == 401
+
+
+def test_orders_by_cpf_flow_through_pseudonyms(client):
+    """A typed CPF becomes <CPF_1> before the model; the gateway resolves it for the tool."""
+    import json
+
+    customer = json.loads((ROOT / "data/generated/customers.jsonl").read_text().splitlines()[0])
+    orders = [json.loads(line) for line in (ROOT / "data/generated/orders.jsonl").read_text().splitlines()]
+    expected = {o["id"] for o in orders if o["customer_id"] == customer["id"]}
+    body = ask(client, "analyst", f"Quais pedidos tem o cliente de CPF {customer['cpf']}? Liste os ids.")
+    assert "result" in body, body
+    assert body["pii"] == {"CPF": 1}
+    assert customer["cpf"] not in body["result"]
+    assert customer["name"] not in body["result"]
+    assert any(order_id in body["result"] for order_id in expected), body["result"]

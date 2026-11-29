@@ -1,7 +1,7 @@
 """Inbound auth of the orchestrator: bearer token required on /invocations, /ping stays open."""
 
 import pytest
-from orchestrator_fakes import FakeChatAgent, FakeTokenVerifier
+from orchestrator_fakes import FakeChatAgent, FakeTokenVerifier, pseudonymizer
 from starlette.testclient import TestClient
 
 from supplychain.orchestrator.adapters.agentcore_app import build_app
@@ -9,7 +9,7 @@ from supplychain.orchestrator.application.use_cases import AnswerQuestion
 
 
 def app_with(agent: FakeChatAgent) -> TestClient:
-    return TestClient(build_app(AnswerQuestion(agent), FakeTokenVerifier()))
+    return TestClient(build_app(AnswerQuestion(agent, pseudonymizer()), FakeTokenVerifier()))
 
 
 def test_ping_is_open():

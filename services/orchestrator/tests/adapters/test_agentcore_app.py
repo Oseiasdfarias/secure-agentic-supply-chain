@@ -1,4 +1,4 @@
-from orchestrator_fakes import FakeChatAgent, FakeTokenVerifier
+from orchestrator_fakes import FakeChatAgent, FakeTokenVerifier, pseudonymizer
 from starlette.testclient import TestClient
 
 from supplychain.orchestrator.adapters.agentcore_app import build_app
@@ -8,7 +8,7 @@ AUTH = {"Authorization": "Bearer analyst-token"}
 
 
 def client(agent: FakeChatAgent) -> TestClient:
-    return TestClient(build_app(AnswerQuestion(agent), FakeTokenVerifier()), headers=AUTH)
+    return TestClient(build_app(AnswerQuestion(agent, pseudonymizer()), FakeTokenVerifier()), headers=AUTH)
 
 
 def test_ping():
@@ -18,7 +18,7 @@ def test_ping():
 def test_invocation_returns_result():
     response = client(FakeChatAgent("42 units")).post("/invocations", json={"prompt": "stock of SKU-0001?"})
     assert response.status_code == 200
-    assert response.json() == {"result": "42 units"}
+    assert response.json() == {"result": "42 units", "pii": {}}
 
 
 def test_invocation_validation():
@@ -52,3 +52,16 @@ def test_agent_failure_is_logged_without_the_prompt(caplog):
     logged = records[0].getMessage() + str(records[0].exc_info)
     assert "TimeoutError" in logged
     assert "529.982.247-25" not in logged
+
+
+def test_security_layer_down_returns_safe_error():
+    from orchestrator_fakes import DownVault
+
+    app = build_app(AnswerQuestion(FakeChatAgent(), pseudonymizer(DownVault())), FakeTokenVerifier())
+    body = TestClient(app, headers=AUTH).post("/invocations", json={"prompt": "CPF 529.982.247-25"}).json()
+    assert body == {"error": "security layer unavailable"}
+
+
+def test_pii_counts_are_reported():
+    body = client(FakeChatAgent("ok")).post("/invocations", json={"prompt": "CPF 529.982.247-25"}).json()
+    assert body == {"result": "ok", "pii": {"CPF": 1}}

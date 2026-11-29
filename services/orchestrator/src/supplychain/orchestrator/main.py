@@ -5,6 +5,8 @@ Env var names follow the AWS lab (GATEWAY_URL) so the same code runs on AgentCor
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from bedrock_agentcore.runtime import BedrockAgentCoreApp
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -15,6 +17,10 @@ from supplychain.orchestrator.adapters.strands_agent import StrandsChatAgent
 from supplychain.orchestrator.application.use_cases import AnswerQuestion
 from supplychain.security.auth.jwks import JwksTokenVerifier
 from supplychain.security.auth.ports import TokenVerifier
+from supplychain.security.pii.presidio_detector import PresidioDetector
+from supplychain.security.pii.service import Pseudonymizer
+from supplychain.security.pii.valkey_vault import ValkeyVault, ValkeyVaultSettings
+from supplychain.security.pii.yaml_policy import load_policy
 
 
 class Settings(BaseSettings):
@@ -31,10 +37,34 @@ class Settings(BaseSettings):
     keycloak_issuer: str = "http://localhost:8180/realms/supplychain"
     keycloak_jwks_url: str = "http://localhost:8180/realms/supplychain/protocol/openid-connect/certs"
     allowed_clients: str = "analyst-client,supervisor-client"
+    # PII vault (Valkey, orchestrator user: may tokenize, can never read real values back)
+    valkey_url: str = "redis://127.0.0.1:6379/0"
+    valkey_username: str = "orchestrator"
+    valkey_orchestrator_password: SecretStr = SecretStr("")
+    vault_hmac_key: SecretStr = SecretStr("")
+    vault_aes_key: SecretStr = SecretStr("")
+    pseudonym_ttl_seconds: int = 2_592_000
+    policy_path: Path = Path("policy/data-classification.yaml")
+
+
+def make_pseudonymizer(s: Settings) -> Pseudonymizer:
+    vault = ValkeyVault.connect(
+        ValkeyVaultSettings(
+            url=s.valkey_url,
+            username=s.valkey_username,
+            password=s.valkey_orchestrator_password.get_secret_value(),
+            hmac_key_b64=s.vault_hmac_key.get_secret_value(),
+            aes_key_b64=s.vault_aes_key.get_secret_value(),
+            ttl_seconds=s.pseudonym_ttl_seconds,
+        )
+    )
+    return Pseudonymizer(PresidioDetector(), vault, load_policy(s.policy_path))
 
 
 def create_app(
-    settings: Settings | None = None, verifier: TokenVerifier | None = None
+    settings: Settings | None = None,
+    verifier: TokenVerifier | None = None,
+    pseudonymizer: Pseudonymizer | None = None,
 ) -> BedrockAgentCoreApp:
     s = settings or Settings()
     clients = frozenset(c.strip() for c in s.allowed_clients.split(",") if c.strip())
@@ -42,4 +72,5 @@ def create_app(
     model = make_model(
         ModelSettings(s.llm_provider, s.ollama_base_url, s.ollama_model, s.openai_api_key, s.openai_model)
     )
-    return build_app(AnswerQuestion(StrandsChatAgent(model, s.gateway_url)), verifier)
+    pseudonymizer = pseudonymizer or make_pseudonymizer(s)
+    return build_app(AnswerQuestion(StrandsChatAgent(model, s.gateway_url), pseudonymizer), verifier)
