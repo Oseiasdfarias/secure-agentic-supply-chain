@@ -23,3 +23,6 @@ A running record of **how** this project was built, written while each step is i
 | M1 | 02 | [Orchestrator: an AgentCore-compatible agent with a switchable LLM](m1/02-orchestrator.md) | 2026-11-29 |
 | M2 | 01 | [Keycloak, client credentials and JWT verification](m2/01-keycloak-and-jwt.md) | 2026-11-29 |
 | M2 | 02 | [Per-tool scopes, token forwarding and the first write tool](m2/02-per-tool-scopes.md) | 2026-11-29 |
+| M3 | 01 | [Detecting Brazilian personal data](m3/01-pii-detection.md) | 2026-11-29 |
+| M3 | 02 | [The pseudonym vault: Valkey, AES-GCM, HMAC, TTL and ACL](m3/02-vault.md) | 2026-11-29 |
+| M3 | 03 | [Pseudonymization at both hops](m3/03-pseudonymization-boundaries.md) | 2026-11-29 |
