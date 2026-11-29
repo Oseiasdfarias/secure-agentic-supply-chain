@@ -222,7 +222,7 @@ secure-agentic-supply-chain/
 - **Vault em Valkey** com TTL, cifragem na aplicação e ACL; pseudônimos com **escopo por ator** e TTL igual à expiração da memória.
 - Infraestrutura **1** (fiel à AWS: OpenSearch + Keycloak).
 - Local primeiro; AWS quando a conta com créditos estiver acessível.
-- **Disco:** mover o data-root do Docker e os modelos do Ollama para `/mnt/vms` (script `scripts/host/move-docker-ollama.sh`, rodado pelo usuário com sudo); depois limpar caches.
+- **Disco:** mover o data-root do Docker e os modelos do Ollama para `/mnt/vms` (scripts em `aws_workspace/_host-setup/`, fora do repositório, rodados pelo usuário com sudo); depois limpar caches.
 - **API paga das demonstrações: OpenAI.** O egress-proxy libera só `api.openai.com`. A chave fica em `.env` (fora do git). O adaptador `LLMProvider` tem as implementações `ollama`, `openai` e (stub) `bedrock`.
 - Objetivo: aprender as práticas atuais de arquitetura e segurança de IA e publicar no portfólio.
 

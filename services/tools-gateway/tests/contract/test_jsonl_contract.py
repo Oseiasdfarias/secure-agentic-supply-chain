@@ -14,7 +14,7 @@ from supplychain.datagen.tables import COUNTS
 from supplychain.domain.catalog import Sku
 from supplychain.tools_gateway.adapters.jsonl import Repositories, load_repositories
 
-DATA = Path(__file__).resolve().parents[3] / "data" / "generated"
+DATA = Path(__file__).resolve().parents[4] / "data" / "generated"
 
 
 def jsonl() -> Repositories:

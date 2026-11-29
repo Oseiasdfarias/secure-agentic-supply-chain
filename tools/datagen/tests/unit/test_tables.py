@@ -7,7 +7,7 @@ from supplychain.datagen import tables as g
 from supplychain.datagen import writer
 from supplychain.domain.identifiers import Cnh, Cnpj, Cpf, Plate
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[4]
 
 
 @pytest.fixture(scope="module")

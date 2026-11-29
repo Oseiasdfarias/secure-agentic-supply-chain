@@ -77,5 +77,16 @@ The final independent review found no Critical issues. These were fixed, each on
 - A sequence diagram: user → `/invocations` → AnswerQuestion → Strands → MCP → use case → view.
 - Show the same request working with `LLM_PROVIDER=ollama` and `openai`.
 
+## Housekeeping (after review)
+- **Tests are grouped by type inside each package**, which makes the test pyramid visible in the tree:
+  - `tests/unit/`: use cases and value objects with fakes, no I/O;
+  - `tests/contract/`: one suite run against the fake and the real adapter;
+  - `tests/adapters/`: MCP server, model factory, AgentCore app;
+  - `tests/architecture/`: the domain purity allow-list;
+  - `tests/composition/`: settings.
+
+  Root `tests/` keeps repository-level checks (README, diagrams, KB corpus) and `tests/integration/` (gateway + orchestrator + Ollama).
+- Leftover local caches of removed code (`src/`, `data/__pycache__`) were deleted.
+
 ## Next
 M2: Keycloak (OAuth2 client credentials), JWT verification in the orchestrator, and **scopes checked per tool** in the gateway. Docker Compose arrives with it.

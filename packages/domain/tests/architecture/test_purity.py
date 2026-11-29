@@ -4,7 +4,7 @@ import ast
 import sys
 from pathlib import Path
 
-SRC = Path(__file__).resolve().parents[1] / "src" / "supplychain" / "domain"
+SRC = Path(__file__).resolve().parents[2] / "src" / "supplychain" / "domain"
 
 
 def imported_modules(path: Path) -> set[str]:

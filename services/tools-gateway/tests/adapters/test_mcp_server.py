@@ -7,7 +7,7 @@ from supplychain.tools_gateway.adapters.jsonl import load_repositories
 from supplychain.tools_gateway.adapters.mcp_server import TOOL_NAMES, build_server
 from supplychain.tools_gateway.main import build_use_cases
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[4]
 DATA = ROOT / "data" / "generated"
 
 EXPECTED = {
