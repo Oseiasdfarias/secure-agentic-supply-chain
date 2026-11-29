@@ -26,3 +26,5 @@ A running record of **how** this project was built, written while each step is i
 | M3 | 01 | [Detecting Brazilian personal data](m3/01-pii-detection.md) | 2026-11-29 |
 | M3 | 02 | [The pseudonym vault: Valkey, AES-GCM, HMAC, TTL and ACL](m3/02-vault.md) | 2026-11-29 |
 | M3 | 03 | [Pseudonymization at both hops](m3/03-pseudonymization-boundaries.md) | 2026-11-29 |
+| M3 | 04 | [Guardrails: the Bedrock policy, locally](m3/04-guardrails.md) | 2026-11-29 |
+| M3 | 05 | [Security trace, anonymized logs and the attack suite](m3/05-security-trace-and-attacks.md) | 2026-11-29 |
