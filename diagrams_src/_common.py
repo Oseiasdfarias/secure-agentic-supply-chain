@@ -17,7 +17,7 @@ BRANDS = {"agentcore", "keycloak", "opensearch", "valkey", "ollama", "openai", "
 GRAPH_ATTR: dict[str, str] = {
     "fontsize": "14",
     "pad": "0.4",
-    "splines": "ortho",
+    "splines": "spline",  # ortho edges cannot carry labels
     "nodesep": "0.6",
     "ranksep": "0.9",
 }
