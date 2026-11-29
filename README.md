@@ -128,6 +128,7 @@ Each token's **TTL equals the memory's expiry**. While the token lives, the data
 | M5 | OpenSearch + ingestion + A2A knowledge-base specialist + poisoned docs | D | planned |
 | M6 | Isolated networks + egress proxy | F | planned |
 | M7 | React frontend + BFF, demo GIF, final diagrams | — | planned |
+| M8 | Documentation site (Astro, GitHub Pages) built from the [implementation journal](docs/journal/) | — | planned |
 
 ## Getting started
 
@@ -151,6 +152,7 @@ Each diagram is a small data file in [`docs/diagrams/models/`](docs/diagrams/mod
 
 - [Design document](docs/design.md) (pt-BR): goals, constraints, the approaches considered and why each was chosen.
 - [Architecture Decision Records](docs/adr/): one short record per decision, starting with [ADR 0001 — Local-first, AgentCore-ready](docs/adr/0001-local-first-agentcore-ready.md).
+- [Implementation journal](docs/journal/): how each step was built, including dead ends and review findings.
 
 ## Disclaimer
 

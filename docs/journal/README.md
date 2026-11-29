@@ -1,0 +1,20 @@
+# Implementation journal
+
+A running record of **how** this project was built, written while each step is implemented. It is the raw material for the final documentation site (milestone M8: Astro, hosted on GitHub Pages), so it favours context over polish: why a choice was made, what was tried and dropped, what broke and how it was fixed.
+
+## Conventions
+- One entry per completed step, in `docs/journal/<milestone>/NN-<slug>.md`, following [`_template.md`](_template.md).
+- Write the entry in the same change set as the work it describes. A step is not done until its entry exists.
+- Link to code, tests, ADRs and diagrams instead of pasting large blocks; quote only the snippets worth showing on the site.
+- Record dead ends and reversals too (they make the best explanations).
+- Dates are absolute (YYYY-MM-DD).
+
+## Index
+
+| Milestone | # | Entry | Date |
+|---|---|---|---|
+| M0 | 01 | [Design: from the AWS lab to a security-first architecture](m0/01-design.md) | 2026-11-29 |
+| M0 | 02 | [Repository, diagrams as code and README](m0/02-repo-diagrams-readme.md) | 2026-11-29 |
+| M0 | 03 | [Diagrams v2: HTML/CSS + ELK.js](m0/03-diagrams-html-elk.md) | 2026-11-29 |
+| M0 | 04 | [Synthetic Brazilian data and a poisoned knowledge base](m0/04-synthetic-data.md) | 2026-11-29 |
+| M0 | 05 | [Publishing: GitHub repo, logo and badges](m0/05-publishing-branding.md) | 2026-11-29 |

@@ -268,6 +268,7 @@ secure-agentic-supply-chain/
 | M5 | OpenSearch + ingestão + kb-specialist A2A + docs envenenados | D |
 | M6 | Redes Docker isoladas + egress-proxy | F |
 | M7 | Frontend React + BFF, README, GIF, diagramas finais | — |
+| M8 | Site de documentação (Astro, GitHub Pages) a partir do diário de implementação (`docs/journal/`) | — |
 
 ## 11. Deixado ao implementador
 - Versões exatas das libs e das imagens.
