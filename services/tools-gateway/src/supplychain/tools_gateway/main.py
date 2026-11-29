@@ -15,6 +15,7 @@ from starlette.applications import Starlette
 from supplychain.security.auth.jwks import JwksTokenVerifier
 from supplychain.security.auth.model import READ
 from supplychain.security.auth.ports import TokenVerifier
+from supplychain.security.logging_filter import install_for_service
 from supplychain.security.pii.presidio_detector import PresidioDetector
 from supplychain.security.pii.service import Pseudonymizer
 from supplychain.security.pii.valkey_vault import ValkeyVault, ValkeyVaultSettings
@@ -114,6 +115,7 @@ def build(
     pseudonymizer: Pseudonymizer | None = None,
 ) -> Gateway:
     s = settings or Settings()
+    install_for_service()  # no personal data in log lines (messages, args, tracebacks)
     pseudonymizer = pseudonymizer or make_pseudonymizer(s)
     verifier = verifier or JwksTokenVerifier(
         s.keycloak_issuer, s.keycloak_jwks_url, frozenset(_csv(s.allowed_clients))

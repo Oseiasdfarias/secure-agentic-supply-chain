@@ -17,6 +17,7 @@ from supplychain.orchestrator.adapters.strands_agent import StrandsChatAgent
 from supplychain.orchestrator.application.use_cases import AnswerQuestion
 from supplychain.security.auth.jwks import JwksTokenVerifier
 from supplychain.security.auth.ports import TokenVerifier
+from supplychain.security.logging_filter import install_for_service
 from supplychain.security.pii.presidio_detector import PresidioDetector
 from supplychain.security.pii.service import Pseudonymizer
 from supplychain.security.pii.valkey_vault import ValkeyVault, ValkeyVaultSettings
@@ -67,6 +68,7 @@ def create_app(
     pseudonymizer: Pseudonymizer | None = None,
 ) -> BedrockAgentCoreApp:
     s = settings or Settings()
+    install_for_service()  # no personal data in log lines (messages, args, tracebacks)
     clients = frozenset(c.strip() for c in s.allowed_clients.split(",") if c.strip())
     verifier = verifier or JwksTokenVerifier(s.keycloak_issuer, s.keycloak_jwks_url, clients)
     model = make_model(
