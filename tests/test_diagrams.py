@@ -12,7 +12,7 @@ def test_each_diagram_renders(fn, tmp_path):
     assert out.stat().st_size > 10_000
 
 
-def test_render_writes_only_to_out_dir(tmp_path, monkeypatch):
+def test_render_writes_only_to_out_dir(tmp_path, monkeypatch):  # noqa: D103
     work = tmp_path / "cwd"
     work.mkdir()
     monkeypatch.chdir(work)

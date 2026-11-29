@@ -18,4 +18,3 @@ diagrams_src/*.gv
 
 # Agent execution scratch
 .superpowers/
-diagrams_src/.tiles/

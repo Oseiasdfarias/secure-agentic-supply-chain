@@ -70,7 +70,7 @@ Each token's **TTL equals the memory's expiry**. While the token lives, the data
 - **Retrieval and memory:** OpenSearch k-NN, local embeddings, AgentCore-Memory-like store
 - **Frontend:** React 19, Vite, TypeScript, TanStack Query, Tailwind/shadcn; FastAPI BFF with SSE
 - **Infrastructure:** Docker Compose (now), Terraform (AWS phase)
-- **Diagrams:** `diagrams` (diagrams as code) + Graphviz
+- **Diagrams:** diagrams as code: Python model → HTML/CSS + ELK.js → headless Chrome
 
 ## Roadmap
 
@@ -87,7 +87,7 @@ Each token's **TTL equals the memory's expiry**. While the token lives, the data
 
 ## Getting started
 
-Prerequisites: [uv](https://docs.astral.sh/uv/) and [Graphviz](https://graphviz.org/) (`sudo apt install graphviz`).
+Prerequisites: [uv](https://docs.astral.sh/uv/) and Google Chrome or Chromium (used headless to render the diagrams; set `CHROME=/path/to/chrome` if it is not on `PATH`).
 
 ```bash
 make test       # run the test suite
@@ -98,7 +98,7 @@ The full stack (`docker compose up`) is coming in M1+.
 
 ## Diagrams as code
 
-Every diagram above is a Python script in [`diagrams_src/`](diagrams_src/) built with the [`diagrams`](https://diagrams.mingrammer.com/) library. Each module exposes `render(out_dir) -> Path`, and `make diagrams` renders all of them into `docs/img/`. Third-party logos and their sources are listed in [`diagrams_src/icons/README.md`](diagrams_src/icons/README.md). The tests make sure every diagram still renders after a change.
+Every diagram above is **data in Python**: zones, nodes and edges in [`diagrams_src/`](diagrams_src/) (see [`model.py`](diagrams_src/model.py)). A single HTML/CSS template lays them out with [ELK.js](https://eclipse.dev/elk/) (orthogonal edge routing) and headless Chrome turns each page into a PNG; `make diagrams` renders all of them into `docs/img/`. AWS icons come from the [`diagrams`](https://diagrams.mingrammer.com/) package; third-party logos and their sources are listed in [`diagrams_src/icons/README.md`](diagrams_src/icons/README.md). Because the diagrams are data, the tests check the **security story** they tell — for example, that the LLM never calls a tool directly and that tool results return through the PII layer — not just that they render.
 
 ## Design decisions
 

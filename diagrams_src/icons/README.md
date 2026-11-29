@@ -13,3 +13,5 @@ Each logo is a trademark of its owner. Source: the project's official GitHub org
 | mcp.png | Model Context Protocol | github.com/modelcontextprotocol |
 
 Amazon Bedrock AgentCore has no separate icon here: `brand("agentcore", ...)` uses the official AWS Bedrock icon bundled with the `diagrams` library.
+
+The layout engine [ELK.js](https://github.com/kieler/elkjs) is vendored in `diagrams_src/web/elk.bundled.js` (v0.9.3, Eclipse Public License 2.0, see `diagrams_src/web/ELK-LICENSE.md`).

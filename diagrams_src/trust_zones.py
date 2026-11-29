@@ -7,43 +7,48 @@ from pathlib import Path
 from diagrams.aws.management import CloudwatchLogs
 from diagrams.generic.storage import Storage
 from diagrams.onprem.client import User
-from diagrams.programming.framework import FastAPI
 from diagrams.programming.flowchart import Document
+from diagrams.programming.framework import FastAPI
 
-from diagrams_src._common import DANGER, WARN, brand, diagram, edge, light, zone
+from diagrams_src import render_html
+from diagrams_src.icons import aws, brand
+from diagrams_src.model import Diagram, Edge as E, Zone as Z
 
-NAME = "trust-zones"
+DIAGRAM = Diagram(
+    name="trust-zones",
+    title="Trust zones",
+    subtitle="where real personal data may exist",
+    children=(
+        Z("untrusted", "untrusted", "untrusted", (
+            aws("user_input", User, "user input", tile="light"),
+            aws("docs", Document, "RAG documents", "may be poisoned", tile="light"),
+            brand("llm", "openai", "LLM", "Ollama or external"),
+        )),
+        Z("semi", "semi", "semi-trusted · pseudonyms only after step 3", (
+            brand("orch", "agentcore", "orchestrator"),
+            brand("kb", "agentcore", "kb-specialist"),
+            aws("memory", Storage, "memory", tile="light"),
+            aws("logs", CloudwatchLogs, "logs"),
+        )),
+        Z("trusted", "trusted", "trusted · real PII", (
+            aws("bff", FastAPI, "bff", "reveal", tile="light"),
+            brand("tools", "mcp", "tools-gateway"),
+            brand("vault", "valkey", "vault"),
+            aws("data", Storage, "business data", tile="light"),
+        )),
+    ),
+    edges=(
+        E("user_input", "orch", "raw text: real PII until step 3", "danger"),
+        E("docs", "kb", "untrusted content", "warn dashed"),
+        E("orch", "llm", "pseudonym <CPF_1>", "danger"),
+        E("orch", "memory", "pseudonym <CPF_1>"), E("orch", "logs", "anonymized"), E("orch", "kb", "A2A"),
+        E("orch", "vault", "pii-writer (write-only)"), E("orch", "tools", "pseudonym <CPF_1>"),
+        E("tools", "orch", "pseudonymized result", "back"),
+        E("tools", "data", "real value"), E("tools", "vault", "real value (AES-GCM)"),
+        E("bff", "vault", "real value · supervisor only", "dashed"),
+    ),
+)
 
 
-def render(out_dir: Path, fmt: str = "png") -> Path:
-    with diagram("Trust zones — real PII vs pseudonyms", out_dir, NAME, fmt=fmt):
-        with zone("untrusted", "untrusted"):
-            user_input = light(User, "user input")
-            docs = Document("RAG documents\n(may be poisoned)")
-            llm = brand("openai", "LLM\n(Ollama or external)")
-
-        with zone("semi-trusted: pseudonyms only (after step 3)", "semi"):
-            orchestrator = brand("agentcore", "orchestrator")
-            kb = brand("agentcore", "kb-specialist")
-            memory = light(Storage, "memory")
-            logs = CloudwatchLogs("logs")
-
-        with zone("trusted: real PII", "trusted"):
-            bff = FastAPI("bff (reveal)")
-            tools = brand("mcp", "tools-gateway")
-            vault = brand("valkey", "vault")
-            data = light(Storage, "business data")
-
-        user_input >> edge("raw text: real PII until step 3", DANGER) >> orchestrator
-        docs >> edge("untrusted content", WARN, dashed=True) >> kb
-        orchestrator >> edge("pseudonym <CPF_1>", DANGER) >> llm
-        orchestrator >> edge("pseudonym <CPF_1>") >> memory
-        orchestrator >> edge("anonymized") >> logs
-        orchestrator >> edge("A2A") >> kb
-        orchestrator >> edge("pii-writer (write-only)") >> vault
-        orchestrator >> edge("pseudonym <CPF_1>") >> tools
-        tools >> edge("pseudonymized result") >> orchestrator
-        tools >> edge("real value") >> data
-        tools >> edge("real value (AES-GCM)") >> vault
-        bff >> edge("real value\n(supervisor only)", dashed=True) >> vault
-    return out_dir / f"{NAME}.{fmt}"
+def render(out_dir: Path) -> Path:
+    return render_html.render(DIAGRAM, out_dir)

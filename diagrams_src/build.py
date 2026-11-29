@@ -6,8 +6,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from diagrams_src import aws_architecture, local_architecture, request_flow, trust_zones
-from diagrams_src._common import check_graphviz
+from diagrams_src import aws_architecture, local_architecture, render_html, request_flow, trust_zones
 
 DIAGRAMS: list[Callable[[Path], Path]] = [
     local_architecture.render,
@@ -21,9 +20,8 @@ def main(argv: list[str]) -> int:
     if len(argv) != 1:
         print("usage: python -m diagrams_src.build <out_dir>", file=sys.stderr)
         return 2
-    check_graphviz()
+    render_html.find_browser()
     out_dir = Path(argv[0]).resolve()
-    out_dir.mkdir(parents=True, exist_ok=True)
     for render in DIAGRAMS:
         print(render(out_dir))
     return 0

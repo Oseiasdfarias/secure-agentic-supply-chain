@@ -7,7 +7,7 @@ dependencies = []
 
 [dependency-groups]
 dev = ["pytest>=8"]
-diagrams = ["diagrams>=0.25,<0.26", "pillow>=10"]
+diagrams = ["diagrams>=0.25,<0.26"]
 
 [tool.uv]
 package = false
