@@ -10,10 +10,13 @@ from statistics import fmean
 
 from supplychain.domain.catalog import Sku
 from supplychain.domain.errors import InvalidEntityError, InvalidIdentifierError
+from supplychain.domain.identifiers import Cpf
 from supplychain.domain.orders import OrderStatus
 from supplychain.domain.procurement import MAX_REORDER_QTY, MIN_REORDER_QTY, ReorderRequest
 from supplychain.domain.quality import InspectionResult
 from supplychain.tools_gateway.application.dto import (
+    CustomerOrdersView,
+    DeliveryDetailsView,
     InspectionView,
     ItemView,
     OrderView,
@@ -23,6 +26,8 @@ from supplychain.tools_gateway.application.dto import (
 )
 from supplychain.tools_gateway.application.errors import InvalidInputError, NotFoundError
 from supplychain.tools_gateway.application.ports import (
+    CustomerRepository,
+    DriverRepository,
     InspectionRepository,
     InventoryRepository,
     OrderRepository,
@@ -188,6 +193,55 @@ class RequestReorder:
         return ReorderView.of(request)
 
 
+class GetDeliveryDetails:
+    """Who receives and who delivers an order. Personal data: the PII boundary pseudonymizes it."""
+
+    def __init__(
+        self, orders: OrderRepository, customers: CustomerRepository, drivers: DriverRepository
+    ) -> None:
+        self._orders = orders
+        self._customers = customers
+        self._drivers = drivers
+
+    def __call__(self, order_id: str) -> DeliveryDetailsView:
+        order = self._orders.get(_checked(order_id, _ORDER_ID, "order"))
+        if order is None:
+            raise NotFoundError("order")
+        customer = self._customers.get(order.customer_id)
+        driver = self._drivers.get(order.driver_id)
+        if customer is None or driver is None:
+            raise NotFoundError("delivery party")
+        return DeliveryDetailsView(
+            order.id,
+            order.status.value,
+            customer.name,
+            customer.phone,
+            customer.address,
+            driver.name,
+            driver.plate.value,
+            driver.carrier,
+        )
+
+
+class FindOrdersByCustomerCpf:
+    """Orders of the customer with this CPF (the model passes a pseudonym; the boundary resolves it)."""
+
+    def __init__(self, customers: CustomerRepository, orders: OrderRepository) -> None:
+        self._customers = customers
+        self._orders = orders
+
+    def __call__(self, cpf: str) -> CustomerOrdersView:
+        try:
+            customer = self._customers.find_by_cpf(Cpf.parse(cpf))
+        except InvalidIdentifierError as e:
+            raise InvalidInputError("invalid CPF") from e
+        if customer is None:
+            raise NotFoundError("customer")
+        orders = sorted((o for o in self._orders.all() if o.customer_id == customer.id), key=lambda o: o.id)
+        rows = tuple((o.id, o.status.value, o.created_at.isoformat()) for o in orders)
+        return CustomerOrdersView(customer.name, rows)
+
+
 @dataclass(frozen=True, slots=True)
 class UseCases:
     """Every tool's use case, wired by the composition root."""
@@ -201,3 +255,5 @@ class UseCases:
     get_inspections: GetInspections
     supplier_quality_summary: SupplierQualitySummary
     request_reorder: RequestReorder
+    get_delivery_details: GetDeliveryDetails
+    find_orders_by_customer_cpf: FindOrdersByCustomerCpf

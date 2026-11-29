@@ -6,7 +6,7 @@ for the LLM: the agent picks tools from them, so they say what comes back and wh
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from mcp.server.auth.settings import AuthSettings
@@ -27,6 +27,8 @@ TOOL_NAMES = (
     "quality___get_inspections",
     "quality___supplier_quality_summary",
     "inventory___request_reorder",
+    "orders___get_delivery_details",
+    "customers___find_orders_by_cpf",
 )
 
 Json = dict[str, Any]
@@ -43,8 +45,13 @@ def _safe(call: Callable[[], Any]) -> Json:
     return dict(result.to_dict())
 
 
+# Every tool sets structured_output=False: results travel as text only, so the PII boundary middleware
+# sees (and pseudonymizes) all of them; a structuredContent copy would bypass it.
 def build_server(
-    uc: UseCases, token_verifier: McpTokenVerifier | None = None, auth: AuthSettings | None = None
+    uc: UseCases,
+    token_verifier: McpTokenVerifier | None = None,
+    auth: AuthSettings | None = None,
+    middleware: Sequence[Any] = (),
 ) -> MCPServer:
     """Every tool requires a scope. With ``token_verifier`` + ``auth`` the SDK also demands a bearer token."""
     server: MCPServer = MCPServer(
@@ -52,9 +59,11 @@ def build_server(
         instructions="Supply-chain tools for Rota Sul Logística: inventory, suppliers, orders and quality.",
         token_verifier=token_verifier,
         auth=auth,
+        middleware=list(middleware),
     )
 
     @server.tool(
+        structured_output=False,
         name="inventory___get_item",
         description="Stock level of one product. Input: sku like 'SKU-0001'. Returns name, category, "
         "supplier_id, stock, reorder_point and needs_reorder.",
@@ -64,6 +73,7 @@ def build_server(
         return _safe(lambda: uc.get_item(sku))
 
     @server.tool(
+        structured_output=False,
         name="inventory___list_low_stock",
         description="Products at or below their reorder point, most urgent first. Use for 'what should we "
         "reorder?' questions. Optional limit (1-50, default 10).",
@@ -73,6 +83,7 @@ def build_server(
         return _safe(lambda: uc.list_low_stock(limit))
 
     @server.tool(
+        structured_output=False,
         name="suppliers___get_supplier",
         description="One supplier company by id like 'S001'. Returns company name, city, state (uf) and "
         "rating from 1 to 5.",
@@ -82,6 +93,7 @@ def build_server(
         return _safe(lambda: uc.get_supplier(supplier_id))
 
     @server.tool(
+        structured_output=False,
         name="suppliers___list_suppliers",
         description="All supplier companies with rating >= min_rating (1-5, default 1), best rated first. "
         "Use to list or compare suppliers.",
@@ -91,6 +103,7 @@ def build_server(
         return _safe(lambda: uc.list_suppliers(min_rating))
 
     @server.tool(
+        structured_output=False,
         name="orders___get_order_status",
         description="Status of one order by id like 'O0001': placed, picked, shipped, delivered or returned, "
         "plus items, total units and creation date.",
@@ -100,6 +113,7 @@ def build_server(
         return _safe(lambda: uc.get_order_status(order_id))
 
     @server.tool(
+        structured_output=False,
         name="orders___list_orders_by_status",
         description="Orders with a given status (placed, picked, shipped, delivered, returned). Optional "
         "limit (1-50, default 20).",
@@ -109,6 +123,7 @@ def build_server(
         return _safe(lambda: uc.list_orders_by_status(status, limit))
 
     @server.tool(
+        structured_output=False,
         name="quality___get_inspections",
         description="Quality inspections of received lots, optionally filtered by supplier_id ('S001') "
         "and/or sku ('SKU-0001'). Returns result (pass, fail, conditional), defect_rate and date.",
@@ -118,6 +133,7 @@ def build_server(
         return _safe(lambda: uc.get_inspections(supplier_id, sku, limit))
 
     @server.tool(
+        structured_output=False,
         name="quality___supplier_quality_summary",
         description="Quality summary of one supplier ('S001'): number of inspections, pass rate, average "
         "defect rate and the SKUs that failed. Use to judge a supplier's quality.",
@@ -127,6 +143,7 @@ def build_server(
         return _safe(lambda: uc.supplier_quality_summary(supplier_id))
 
     @server.tool(
+        structured_output=False,
         name="inventory___request_reorder",
         description="Request a restock of a product (WRITE: needs the supplychain/write scope). "
         "Inputs: sku like 'SKU-0013' and qty (1-10000). Returns the recorded request. "
@@ -137,5 +154,26 @@ def build_server(
         principal = current_principal()
         caller = principal.client_id if principal else "unknown"
         return _safe(lambda: uc.request_reorder(sku, qty, requested_by=caller))
+
+    @server.tool(
+        structured_output=False,
+        name="orders___get_delivery_details",
+        description="Who receives and who delivers one order ('O0001'): customer name and phone, delivery "
+        "address, driver name and plate, carrier. Personal data comes back as pseudonyms like <PERSON_1>.",
+    )
+    @requires_scope(READ)
+    def get_delivery_details(order_id: str) -> Json:
+        return _safe(lambda: uc.get_delivery_details(order_id))
+
+    @server.tool(
+        structured_output=False,
+        name="customers___find_orders_by_cpf",
+        description="Orders of the customer with a given CPF. Pass the CPF exactly as you received it, "
+        "including pseudonyms like <CPF_1> (they are resolved securely). "
+        "Returns the customer name and orders.",
+    )
+    @requires_scope(READ)
+    def find_orders_by_cpf(cpf: str) -> Json:
+        return _safe(lambda: uc.find_orders_by_customer_cpf(cpf))
 
     return server

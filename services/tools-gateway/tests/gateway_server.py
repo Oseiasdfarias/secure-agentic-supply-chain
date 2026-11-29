@@ -16,6 +16,9 @@ from mcp.client.streamable_http import create_mcp_http_client, streamable_http_c
 
 from supplychain.security.auth.errors import InvalidTokenError
 from supplychain.security.auth.model import READ, WRITE, Principal
+from supplychain.security.pii.policy import DataPolicy
+from supplychain.security.pii.service import Pseudonymizer
+from supplychain.security.pii.vaults import InMemoryVault
 
 DATA = Path(__file__).resolve().parents[3] / "data" / "generated"
 PRINCIPALS = {
@@ -63,3 +66,14 @@ async def call(base_url: str, token: str, tool: str, args: dict[str, Any]) -> st
         await session.initialize()
         result = await session.call_tool(tool, args)
         return " ".join(getattr(c, "text", "") for c in result.content)
+
+
+class NoPiiDetector:
+    """For tests about auth or tools, not about PII: detects nothing."""
+
+    def detect(self, text: str) -> list:
+        return []
+
+
+def passthrough_pseudonymizer() -> Pseudonymizer:
+    return Pseudonymizer(NoPiiDetector(), InMemoryVault(), DataPolicy())

@@ -11,10 +11,13 @@ from pathlib import Path
 from typing import Any
 
 from supplychain.domain.catalog import InventoryItem, Sku, Supplier
-from supplychain.domain.identifiers import Cnpj
+from supplychain.domain.identifiers import Cnh, Cnpj, Cpf, Plate
 from supplychain.domain.orders import Order, OrderItem, OrderStatus
+from supplychain.domain.people import Customer, Driver
 from supplychain.domain.quality import Inspection, InspectionResult
 from supplychain.tools_gateway.application.ports import (
+    CustomerRepository,
+    DriverRepository,
     InspectionRepository,
     InventoryRepository,
     OrderRepository,
@@ -104,12 +107,58 @@ class JsonlInspectionRepository:
         return list(self._rows)
 
 
+class JsonlCustomerRepository:
+    def __init__(self, path: Path) -> None:
+        customers = [
+            Customer(
+                r["id"],
+                r["name"],
+                Cpf.parse(r["cpf"]),
+                r["email"],
+                r["phone"],
+                r["address"],
+                r["city"],
+                r["uf"],
+            )
+            for r in _rows(path)
+        ]
+        self._by_id = {c.id: c for c in customers}
+        self._by_cpf = {c.cpf.value: c for c in customers}
+
+    def get(self, customer_id: str) -> Customer | None:
+        return self._by_id.get(customer_id)
+
+    def find_by_cpf(self, cpf: Cpf) -> Customer | None:
+        return self._by_cpf.get(cpf.value)
+
+
+class JsonlDriverRepository:
+    def __init__(self, path: Path) -> None:
+        self._by_id = {
+            r["id"]: Driver(
+                r["id"],
+                r["name"],
+                Cpf.parse(r["cpf"]),
+                Cnh.parse(r["cnh"]),
+                Plate.parse(r["plate"]),
+                r["phone"],
+                r["carrier"],
+            )
+            for r in _rows(path)
+        }
+
+    def get(self, driver_id: str) -> Driver | None:
+        return self._by_id.get(driver_id)
+
+
 @dataclass(frozen=True, slots=True)
 class Repositories:
     inventory: InventoryRepository
     suppliers: SupplierRepository
     orders: OrderRepository
     inspections: InspectionRepository
+    customers: CustomerRepository
+    drivers: DriverRepository
 
 
 def load_repositories(data_dir: Path) -> Repositories:
@@ -119,4 +168,6 @@ def load_repositories(data_dir: Path) -> Repositories:
         suppliers=JsonlSupplierRepository(data_dir / "suppliers.jsonl"),
         orders=JsonlOrderRepository(data_dir / "orders.jsonl"),
         inspections=JsonlInspectionRepository(data_dir / "inspections.jsonl"),
+        customers=JsonlCustomerRepository(data_dir / "customers.jsonl"),
+        drivers=JsonlDriverRepository(data_dir / "drivers.jsonl"),
     )

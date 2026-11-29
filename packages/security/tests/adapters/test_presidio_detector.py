@@ -116,3 +116,10 @@ def test_cpf_vs_cnh_disambiguation(detector):
     # 08265916477 is both a valid CNH and a valid CPF (seen in the synthetic data)
     assert (PiiType.CNH, "08265916477") in found(detector, "a CNH dele é 08265916477")
     assert (PiiType.CPF, "08265916477") in found(detector, "o documento 08265916477")
+
+
+@pytest.mark.parametrize(
+    "text", ['{\n  "error": "invalid CPF"\n}', '{"results": [], "count": 0}', "{", "---"]
+)
+def test_json_punctuation_is_never_a_person(detector, text):
+    assert found(detector, text) == []

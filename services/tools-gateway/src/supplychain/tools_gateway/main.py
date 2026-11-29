@@ -8,19 +8,26 @@ from pathlib import Path
 
 from mcp.server.auth.settings import AuthSettings
 from mcp.server.transport_security import TransportSecuritySettings
-from pydantic import AnyHttpUrl
+from pydantic import AnyHttpUrl, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from starlette.applications import Starlette
 
 from supplychain.security.auth.jwks import JwksTokenVerifier
 from supplychain.security.auth.model import READ
 from supplychain.security.auth.ports import TokenVerifier
+from supplychain.security.pii.presidio_detector import PresidioDetector
+from supplychain.security.pii.service import Pseudonymizer
+from supplychain.security.pii.valkey_vault import ValkeyVault, ValkeyVaultSettings
+from supplychain.security.pii.yaml_policy import load_policy
 from supplychain.tools_gateway.adapters.jsonl import Repositories, load_repositories
-from supplychain.tools_gateway.adapters.mcp_auth import McpTokenVerifier
+from supplychain.tools_gateway.adapters.mcp_auth import McpTokenVerifier, current_principal
 from supplychain.tools_gateway.adapters.mcp_server import build_server
 from supplychain.tools_gateway.adapters.memory import InMemoryReorderLog
+from supplychain.tools_gateway.adapters.pii_boundary import PiiBoundaryMiddleware
 from supplychain.tools_gateway.application.ports import ReorderLog
 from supplychain.tools_gateway.application.use_cases import (
+    FindOrdersByCustomerCpf,
+    GetDeliveryDetails,
     GetInspections,
     GetItem,
     GetOrderStatus,
@@ -46,6 +53,14 @@ class Settings(BaseSettings):
     allowed_clients: str = "analyst-client,supervisor-client"
     # DNS-rebinding protection, independent of the bind address (HOST may be 0.0.0.0 in a container)
     allowed_hosts: str = "localhost:*,127.0.0.1:*"
+    # PII vault (Valkey, gateway user: may resolve pseudonyms) and data policy
+    valkey_url: str = "redis://127.0.0.1:6379/0"
+    valkey_username: str = "gateway"
+    valkey_gateway_password: SecretStr = SecretStr("")
+    vault_hmac_key: SecretStr = SecretStr("")
+    vault_aes_key: SecretStr = SecretStr("")
+    pseudonym_ttl_seconds: int = 2_592_000
+    policy_path: Path = Path("policy/data-classification.yaml")
 
 
 def _csv(value: str) -> list[str]:
@@ -63,6 +78,8 @@ def build_use_cases(repos: Repositories, reorder_log: ReorderLog) -> UseCases:
         get_inspections=GetInspections(repos.inspections),
         supplier_quality_summary=SupplierQualitySummary(repos.suppliers, repos.inspections),
         request_reorder=RequestReorder(repos.inventory, reorder_log, clock=lambda: datetime.now(UTC)),
+        get_delivery_details=GetDeliveryDetails(repos.orders, repos.customers, repos.drivers),
+        find_orders_by_customer_cpf=FindOrdersByCustomerCpf(repos.customers, repos.orders),
     )
 
 
@@ -72,8 +89,32 @@ class Gateway:
     reorder_log: ReorderLog
 
 
-def build(settings: Settings | None = None, verifier: TokenVerifier | None = None) -> Gateway:
+def make_pseudonymizer(s: Settings) -> Pseudonymizer:
+    vault = ValkeyVault.connect(
+        ValkeyVaultSettings(
+            url=s.valkey_url,
+            username=s.valkey_username,
+            password=s.valkey_gateway_password.get_secret_value(),
+            hmac_key_b64=s.vault_hmac_key.get_secret_value(),
+            aes_key_b64=s.vault_aes_key.get_secret_value(),
+            ttl_seconds=s.pseudonym_ttl_seconds,
+        )
+    )
+    return Pseudonymizer(PresidioDetector(), vault, load_policy(s.policy_path))
+
+
+def _actor() -> str | None:
+    principal = current_principal()
+    return principal.client_id if principal else None
+
+
+def build(
+    settings: Settings | None = None,
+    verifier: TokenVerifier | None = None,
+    pseudonymizer: Pseudonymizer | None = None,
+) -> Gateway:
     s = settings or Settings()
+    pseudonymizer = pseudonymizer or make_pseudonymizer(s)
     verifier = verifier or JwksTokenVerifier(
         s.keycloak_issuer, s.keycloak_jwks_url, frozenset(_csv(s.allowed_clients))
     )
@@ -81,6 +122,7 @@ def build(settings: Settings | None = None, verifier: TokenVerifier | None = Non
     server = build_server(
         build_use_cases(load_repositories(s.data_dir), reorder_log),
         token_verifier=McpTokenVerifier(verifier),
+        middleware=[PiiBoundaryMiddleware(pseudonymizer, actor_of=_actor)],
         auth=AuthSettings(
             issuer_url=AnyHttpUrl(s.keycloak_issuer),
             resource_server_url=AnyHttpUrl(s.public_url),

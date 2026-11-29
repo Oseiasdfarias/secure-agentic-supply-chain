@@ -62,12 +62,23 @@ services:
       PUBLIC_URL: http://localhost:8101
       # DNS-rebinding protection, independent of the 0.0.0.0 bind inside the container
       ALLOWED_HOSTS: localhost:*,127.0.0.1:*,tools-gateway:*
+      # PII boundary: the gateway's Valkey user may resolve pseudonyms
+      VALKEY_URL: redis://valkey:6379/0
+      VALKEY_USERNAME: gateway
+      VALKEY_GATEWAY_PASSWORD: ${VALKEY_GATEWAY_PASSWORD:?run scripts/init-env.sh}
+      VAULT_HMAC_KEY: ${VAULT_HMAC_KEY:?run scripts/init-env.sh}
+      VAULT_AES_KEY: ${VAULT_AES_KEY:?run scripts/init-env.sh}
+      PSEUDONYM_TTL_SECONDS: ${PSEUDONYM_TTL_SECONDS:-2592000}
+      POLICY_PATH: /policy/data-classification.yaml
     ports:
       - "127.0.0.1:8101:8101"
     volumes:
       - ./data/generated:/data:ro
+      - ./policy:/policy:ro
     depends_on:
       keycloak:
+        condition: service_healthy
+      valkey:
         condition: service_healthy
     read_only: true
     tmpfs:

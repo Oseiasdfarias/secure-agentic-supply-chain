@@ -6,7 +6,9 @@ from collections.abc import Sequence
 from typing import Protocol
 
 from supplychain.domain.catalog import InventoryItem, Sku, Supplier
+from supplychain.domain.identifiers import Cpf
 from supplychain.domain.orders import Order
+from supplychain.domain.people import Customer, Driver
 from supplychain.domain.procurement import ReorderRequest
 from supplychain.domain.quality import Inspection
 
@@ -35,3 +37,12 @@ class ReorderLog(Protocol):
 
     def add(self, request: ReorderRequest) -> None: ...
     def all(self) -> Sequence[ReorderRequest]: ...
+
+
+class CustomerRepository(Protocol):
+    def get(self, customer_id: str) -> Customer | None: ...
+    def find_by_cpf(self, cpf: Cpf) -> Customer | None: ...
+
+
+class DriverRepository(Protocol):
+    def get(self, driver_id: str) -> Driver | None: ...

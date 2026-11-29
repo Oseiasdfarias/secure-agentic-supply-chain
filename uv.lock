@@ -2712,7 +2712,7 @@ dependencies = [
     { name = "mcp" },
     { name = "pydantic-settings" },
     { name = "supplychain-domain" },
-    { name = "supplychain-security" },
+    { name = "supplychain-security", extra = ["presidio", "valkey"] },
     { name = "uvicorn" },
 ]
 
@@ -2721,7 +2721,7 @@ requires-dist = [
     { name = "mcp", specifier = "==2.3.*" },
     { name = "pydantic-settings", specifier = ">=2.6" },
     { name = "supplychain-domain", editable = "packages/domain" },
-    { name = "supplychain-security", editable = "packages/security" },
+    { name = "supplychain-security", extras = ["presidio", "valkey"], editable = "packages/security" },
     { name = "uvicorn", specifier = ">=0.34" },
 ]
 

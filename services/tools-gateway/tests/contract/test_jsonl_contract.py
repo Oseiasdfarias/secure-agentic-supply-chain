@@ -28,6 +28,8 @@ def fakes() -> Repositories:
         suppliers=InMemorySupplierRepository(real.suppliers.all()),
         orders=InMemoryOrderRepository(real.orders.all()),
         inspections=InMemoryInspectionRepository(real.inspections.all()),
+        customers=real.customers,
+        drivers=real.drivers,
     )
 
 

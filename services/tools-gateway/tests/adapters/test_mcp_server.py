@@ -25,6 +25,8 @@ EXPECTED = {
     "quality___get_inspections",
     "quality___supplier_quality_summary",
     "inventory___request_reorder",
+    "orders___get_delivery_details",
+    "customers___find_orders_by_cpf",
 }
 
 VALID_CALLS = {

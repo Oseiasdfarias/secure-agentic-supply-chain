@@ -1,4 +1,4 @@
-"""What tools return. Data minimisation: only business fields, never personal data.
+"""What tools return. Business views carry no personal data; person views do, and rely on the PII boundary.
 
 Until the PII layer exists (M3), anything a tool returns may reach an external LLM, so views carry
 ids instead of people (customer_id, driver_id) and companies instead of contact persons.
@@ -107,3 +107,25 @@ class ReorderView(_View):
     @classmethod
     def of(cls, r: ReorderRequest) -> ReorderView:
         return cls(r.sku.value, r.qty, r.requested_by, r.created_at.isoformat())
+
+
+@dataclass(frozen=True, slots=True)
+class DeliveryDetailsView(_View):
+    """Contains personal data: only ever returned through the gateway's PII boundary (pseudonymized)."""
+
+    order_id: str
+    status: str
+    customer_name: str
+    customer_phone: str
+    delivery_address: str
+    driver_name: str
+    driver_plate: str
+    carrier: str
+
+
+@dataclass(frozen=True, slots=True)
+class CustomerOrdersView(_View):
+    """Contains personal data: only ever returned through the gateway's PII boundary (pseudonymized)."""
+
+    customer_name: str
+    orders: tuple[tuple[str, str, str], ...]  # (order id, status, created_at)

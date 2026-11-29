@@ -62,6 +62,9 @@ CUE_NAME_RE = re.compile(
     r"(?i:\b(?:cliente|motorista|contato|inspetora?|para|destinat[áa]ri[oa]|respons[áa]vel|nome|senhora?)"
     rf"\s+(?:[oa]\s+)?)({_NAME_SEQ % 1})"
 )
+NAME_SHAPE = re.compile(
+    r"[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ .'\-]*[A-Za-zÀ-ÿ.]"
+)  # spaCy sometimes tags punctuation as PER
 STREET_START = re.compile(rf"(?:{STREET_TYPES})\b")
 
 ENTITY_TO_TYPE = {
@@ -165,6 +168,8 @@ class PresidioDetector:
         findings = []
         for r in results:
             start = r.start
+            if r.entity_type == "PERSON" and not NAME_SHAPE.fullmatch(text[r.start : r.end]):
+                continue  # not name-shaped (e.g. JSON braces): spaCy noise
             if r.entity_type == "PERSON":  # include a leading "Sr. " / "Dra. " in the name's span
                 prefix = HONORIFIC.search(text[max(0, start - 6) : start])
                 start = start - len(prefix.group(0)) if prefix else start

@@ -4,7 +4,7 @@ import json
 
 import httpx
 import pytest
-from gateway_server import DATA, FakeTokenVerifier, call, running
+from gateway_server import DATA, FakeTokenVerifier, call, passthrough_pseudonymizer, running
 
 from supplychain.tools_gateway.main import Settings, build
 
@@ -18,7 +18,7 @@ SETTINGS = Settings(
 
 @pytest.fixture(scope="module")
 def gateway():
-    gateway = build(SETTINGS, verifier=FakeTokenVerifier())
+    gateway = build(SETTINGS, verifier=FakeTokenVerifier(), pseudonymizer=passthrough_pseudonymizer())
     with running(gateway.app) as url:
         yield url, gateway
 
