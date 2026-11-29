@@ -21,4 +21,7 @@ diagrams:
 data:
 	uv run python -m supplychain.datagen data/generated
 
-.PHONY: check lint fmt typecheck test diagrams data
+run-tools:
+	uv run python -m supplychain.tools_gateway
+
+.PHONY: check lint fmt typecheck test diagrams data run-tools

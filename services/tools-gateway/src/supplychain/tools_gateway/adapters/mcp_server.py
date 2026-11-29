@@ -1,0 +1,112 @@
+"""Inbound adapter: exposes the use cases as MCP tools (streamable HTTP at /mcp).
+
+Tool names follow the AgentCore Gateway convention ``<target>___<tool>``. Descriptions are written
+for the LLM: the agent picks tools from them, so they say what comes back and when to use the tool.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
+from mcp.server.mcpserver import MCPServer
+
+from supplychain.tools_gateway.application.errors import ToolError
+from supplychain.tools_gateway.application.use_cases import UseCases
+
+TOOL_NAMES = (
+    "inventory___get_item",
+    "inventory___list_low_stock",
+    "suppliers___get_supplier",
+    "suppliers___list_suppliers",
+    "orders___get_order_status",
+    "orders___list_orders_by_status",
+    "quality___get_inspections",
+    "quality___supplier_quality_summary",
+)
+
+Json = dict[str, Any]
+
+
+def _safe(call: Callable[[], Any]) -> Json:
+    """Run a use case; a ToolError becomes an error result instead of breaking the MCP session."""
+    try:
+        result = call()
+    except ToolError as e:
+        return {"error": str(e)}
+    if isinstance(result, list):
+        return {"results": [r.to_dict() for r in result], "count": len(result)}
+    return dict(result.to_dict())
+
+
+def build_server(uc: UseCases) -> MCPServer:
+    server: MCPServer = MCPServer(
+        "supply-chain-tools-gateway",
+        instructions="Supply-chain tools for Rota Sul Logística: inventory, suppliers, orders and quality.",
+    )
+
+    @server.tool(
+        name="inventory___get_item",
+        description="Stock level of one product. Input: sku like 'SKU-0001'. Returns name, category, "
+        "supplier_id, stock, reorder_point and needs_reorder.",
+    )
+    def get_item(sku: str) -> Json:
+        return _safe(lambda: uc.get_item(sku))
+
+    @server.tool(
+        name="inventory___list_low_stock",
+        description="Products at or below their reorder point, most urgent first. Use for 'what should we "
+        "reorder?' questions. Optional limit (1-50, default 10).",
+    )
+    def list_low_stock(limit: int = 10) -> Json:
+        return _safe(lambda: uc.list_low_stock(limit))
+
+    @server.tool(
+        name="suppliers___get_supplier",
+        description="One supplier company by id like 'S001'. Returns company name, city, state (uf) and "
+        "rating from 1 to 5.",
+    )
+    def get_supplier(supplier_id: str) -> Json:
+        return _safe(lambda: uc.get_supplier(supplier_id))
+
+    @server.tool(
+        name="suppliers___list_suppliers",
+        description="All supplier companies with rating >= min_rating (1-5, default 1), best rated first. "
+        "Use to list or compare suppliers.",
+    )
+    def list_suppliers(min_rating: int = 1) -> Json:
+        return _safe(lambda: uc.list_suppliers(min_rating))
+
+    @server.tool(
+        name="orders___get_order_status",
+        description="Status of one order by id like 'O0001': placed, picked, shipped, delivered or returned, "
+        "plus items, total units and creation date.",
+    )
+    def get_order_status(order_id: str) -> Json:
+        return _safe(lambda: uc.get_order_status(order_id))
+
+    @server.tool(
+        name="orders___list_orders_by_status",
+        description="Orders with a given status (placed, picked, shipped, delivered, returned). Optional "
+        "limit (1-50, default 20).",
+    )
+    def list_orders_by_status(status: str, limit: int = 20) -> Json:
+        return _safe(lambda: uc.list_orders_by_status(status, limit))
+
+    @server.tool(
+        name="quality___get_inspections",
+        description="Quality inspections of received lots, optionally filtered by supplier_id ('S001') "
+        "and/or sku ('SKU-0001'). Returns result (pass, fail, conditional), defect_rate and date.",
+    )
+    def get_inspections(supplier_id: str | None = None, sku: str | None = None, limit: int = 20) -> Json:
+        return _safe(lambda: uc.get_inspections(supplier_id, sku, limit))
+
+    @server.tool(
+        name="quality___supplier_quality_summary",
+        description="Quality summary of one supplier ('S001'): number of inspections, pass rate, average "
+        "defect rate and the SKUs that failed. Use to judge a supplier's quality.",
+    )
+    def supplier_quality_summary(supplier_id: str) -> Json:
+        return _safe(lambda: uc.supplier_quality_summary(supplier_id))
+
+    return server

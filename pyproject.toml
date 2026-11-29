@@ -68,6 +68,21 @@ forbidden_modules = [
 ]
 # The deny-list is backed by an allow-list test: packages/domain/tests/test_purity.py
 
+[[tool.importlinter.contracts]]
+name = "tools-gateway layers: main > adapters > application"
+type = "layers"
+layers = [
+  "supplychain.tools_gateway.main",
+  "supplychain.tools_gateway.adapters",
+  "supplychain.tools_gateway.application",
+]
+
+[[tool.importlinter.contracts]]
+name = "tools-gateway application is framework-free"
+type = "forbidden"
+source_modules = ["supplychain.tools_gateway.application"]
+forbidden_modules = ["mcp", "starlette", "uvicorn", "pydantic", "pydantic_settings"]
+
 # Added when the packages exist (see the engineering design, section 6):
 #   - datagen must not import supplychain.security or any service
 #   - layers contract per service; independence contract between services
