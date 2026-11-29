@@ -1,0 +1,25 @@
+# Local stack. Secrets come from .env (git-ignored): cp .env.example .env && scripts/init-env.sh
+name: secure-agentic-supply-chain
+
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set it in .env}
+      KC_HEALTH_ENABLED: "true"
+      # Tokens are always issued for this public URL, whichever network asked for them.
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      ANALYST_CLIENT_SECRET: ${ANALYST_CLIENT_SECRET:?set it in .env}
+      SUPERVISOR_CLIENT_SECRET: ${SUPERVISOR_CLIENT_SECRET:?set it in .env}
+    ports:
+      - "127.0.0.1:8180:8080"
+    volumes:
+      - ./infra/keycloak:/opt/keycloak/data/import:ro
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 5s
+      timeout: 3s
+      retries: 40

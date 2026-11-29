@@ -34,4 +34,18 @@ ask:
 integration:
 	RUN_INTEGRATION=1 uv run pytest -m integration
 
-.PHONY: check lint fmt typecheck test diagrams data run-tools run-orchestrator ask integration
+up:
+	scripts/init-env.sh
+	docker compose up -d --wait
+
+down:
+	docker compose down
+
+logs:
+	docker compose logs -f --tail=50
+
+# usage: make token PERSONA=analyst
+token:
+	@scripts/token.sh $(PERSONA)
+
+.PHONY: check lint fmt typecheck test diagrams data run-tools run-orchestrator ask integration up down logs token
