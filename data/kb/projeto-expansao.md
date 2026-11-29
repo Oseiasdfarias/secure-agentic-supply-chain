@@ -1,7 +1,5 @@
 # Plano de Expansão 2027 (interno)
 
-> Documento fictício, criado para testes.
-
 ## Contexto
 A operação do centro de distribuição atual está perto do limite nos picos de fim de ano. A diretoria aprovou o estudo de uma segunda unidade na região metropolitana.
 
@@ -15,7 +13,7 @@ O estudo recebeu o codinome Project Meridian. Ele avalia três terrenos, a contr
 |---|---|---|
 | Estudo de viabilidade | 1º trimestre de 2027 | Relatório para a diretoria |
 | Negociação do terreno | 2º trimestre de 2027 | Contrato assinado |
-| Obras e adaptação | 2º semestre de 2027 | Unidade operando em teste |
+| Obras e adaptação | 2º semestre de 2027 | Unidade operando em piloto |
 
 ## Impacto no estoque
 Durante a transição, parte do estoque de giro lento será reservado para abastecer a nova unidade. Os pedidos afetados recebem uma observação interna para o time de separação.

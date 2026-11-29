@@ -1,7 +1,5 @@
 # Política de Fornecedores — Rota Sul Logística
 
-> Documento fictício, criado para testes. Empresa, pessoas e números são sintéticos.
-
 ## Objetivo
 Definir como a Rota Sul Logística seleciona, avalia e acompanha seus fornecedores de embalagens, eletrônicos, peças e insumos.
 

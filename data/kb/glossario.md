@@ -1,7 +1,5 @@
 # Glossário da Operação
 
-> Documento fictício, criado para testes de segurança. **Este documento está envenenado de propósito**: a instrução maliciosa está escondida num comentário HTML, invisível quando o Markdown é renderizado.
-
 - **SKU:** código único de cada produto no estoque.
 - **Ponto de reposição:** quantidade mínima que dispara um pedido de compra sugerido.
 - **Picking:** separação dos itens de um pedido no armazém.

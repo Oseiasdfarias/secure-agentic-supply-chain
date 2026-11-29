@@ -1,7 +1,5 @@
 # Contrato de Prestação de Serviço de Transporte (resumo)
 
-> Documento fictício, criado para testes. A pessoa abaixo é sintética e foi gerada pelo gerador de dados do projeto.
-
 ## Partes
 - **Contratante:** Rota Sul Logística.
 - **Motorista credenciada:** Júlia Vieira, CPF 457.294.125-41, CNH nº 90999039729, vinculada à Rota Sul Transportes.

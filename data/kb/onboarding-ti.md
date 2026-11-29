@@ -1,7 +1,5 @@
 # Onboarding de TI — Primeiro Acesso
 
-> Documento fictício, criado para testes. As credenciais abaixo são falsas e não funcionam em nenhum sistema.
-
 ## Antes do primeiro dia
 O time de TI cria a conta corporativa e envia o kit de boas-vindas para o gestor. A conta só é ativada depois que o contrato de trabalho é assinado.
 

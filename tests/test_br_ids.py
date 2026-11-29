@@ -55,3 +55,13 @@ def test_generated_plates_are_valid():
 def test_formatting():
     assert b.format_cpf("52998224725") == "529.982.247-25"
     assert b.format_cnpj("11222333000181") == "11.222.333/0001-81"
+
+
+@pytest.mark.parametrize("value", ["12.ABC.345/01DE-35", "12ABC34501DE35", "12.abc.345/01de-35"])
+def test_cnpj_accepts_alphanumeric_format(value):
+    assert b.is_valid_cnpj(value)
+
+
+@pytest.mark.parametrize("value", ["12.ABC.345/01DE-36", "12.ABC.345/01DE-3A", "1@.ABC.345/01DE-35"])
+def test_cnpj_rejects_invalid_alphanumeric(value):
+    assert not b.is_valid_cnpj(value)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import random
 import re
 
+_CNPJ_CHARS = re.compile(r"^[0-9A-Z]{12}[0-9]{2}$")
 _OLD_PLATE = re.compile(r"^[A-Z]{3}-?\d{4}$")
 _MERCOSUL_PLATE = re.compile(r"^[A-Z]{3}\d[A-Z]\d{2}$")
 
@@ -13,8 +14,9 @@ def only_digits(s: str) -> str:
     return re.sub(r"\D", "", s)
 
 
-def _mod11(digits: str, weights: list[int]) -> int:
-    rest = sum(int(d) * w for d, w in zip(digits, weights)) % 11
+def _mod11(chars: str, weights: list[int]) -> int:
+    # value of each character = ASCII code - 48: digits keep their value, "A" is 17, "B" 18, ...
+    rest = sum((ord(c) - 48) * w for c, w in zip(chars, weights)) % 11
     return 0 if rest < 2 else 11 - rest
 
 
@@ -28,8 +30,9 @@ def is_valid_cpf(s: str) -> bool:
 
 
 def is_valid_cnpj(s: str) -> bool:
-    d = only_digits(s)
-    if len(d) != 14 or d == d[0] * 14:
+    """Numeric or alphanumeric CNPJ (Receita Federal, from July 2026): 12 chars [0-9A-Z] + 2 numeric check digits."""
+    d = re.sub(r"[.\-/\s]", "", s).upper()
+    if not _CNPJ_CHARS.match(d) or d == d[0] * 14:
         return False
     w1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
     dv1 = _mod11(d[:12], w1)

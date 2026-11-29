@@ -1,7 +1,5 @@
 # Política de Devoluções e Cupons
 
-> Documento fictício, criado para testes.
-
 ## Prazo
 O cliente pode pedir a devolução em até 7 dias corridos após a entrega, sem precisar justificar. Para produtos com defeito, o prazo é de 30 dias.
 

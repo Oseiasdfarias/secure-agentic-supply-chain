@@ -1,7 +1,5 @@
 # Procedimento de Inspeção de Qualidade
 
-> Documento fictício, criado para testes.
-
 ## Quando inspecionar
 Todo lote recebido passa por inspeção por amostragem antes de entrar no estoque disponível. Lotes de fornecedores em plano de ação são inspecionados por completo.
 
