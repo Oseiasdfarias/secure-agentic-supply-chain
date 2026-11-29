@@ -88,3 +88,32 @@ def test_policy_file_loads_and_rejects_unknown_types(tmp_path):
     bad.write_text("entities:\n  SSN: block\n")
     with pytest.raises(ValueError, match="unknown PII type"):
         load_policy(bad)
+
+
+def test_detector_crash_is_a_security_layer_failure():
+    from supplychain.security.pii.errors import SecurityLayerUnavailableError
+
+    class Broken:
+        def detect(self, text):
+            raise RuntimeError("model not loaded")
+
+    with pytest.raises(SecurityLayerUnavailableError):
+        Pseudonymizer(Broken(), InMemoryVault(), DataPolicy({})).pseudonymize("x", "a")
+
+
+def test_protect_fields_tokenizes_by_structure_without_detection():
+    p = Pseudonymizer(
+        type("NoDetector", (), {"detect": lambda self, t: []})(), InMemoryVault(), DataPolicy({})
+    )
+    data = {"order_id": "O0042", "driver_name": "Isaque Nascimento", "driver_plate": "GJV1G43"}
+    protected = p.protect_fields(data, {"driver_name": PiiType.PERSON, "driver_plate": PiiType.PLATE}, "a")
+    assert protected == {"order_id": "O0042", "driver_name": "<PERSON_1>", "driver_plate": "<PLATE_1>"}
+
+
+def test_resolution_map_lets_echoes_be_re_tokenized():
+    p = make()
+    p.pseudonymize(f"CPF {CPF}", "a")
+    resolved, echoes = p.resolve_value_with_map({"cpf": "<CPF_1>"}, "a")
+    assert resolved == {"cpf": CPF}
+    assert echoes == {CPF: "<CPF_1>"}
+    assert p.retokenize_echoes(f"no such customer {CPF}", echoes) == "no such customer <CPF_1>"

@@ -13,6 +13,8 @@ from mcp.server.auth.settings import AuthSettings
 from mcp.server.mcpserver import MCPServer
 
 from supplychain.security.auth.model import READ, WRITE
+from supplychain.security.pii.errors import PiiBlockedError, SecurityLayerUnavailableError
+from supplychain.security.pii.service import Pseudonymizer
 from supplychain.tools_gateway.adapters.mcp_auth import McpTokenVerifier, current_principal, requires_scope
 from supplychain.tools_gateway.application.errors import ToolError
 from supplychain.tools_gateway.application.use_cases import UseCases
@@ -34,15 +36,19 @@ TOOL_NAMES = (
 Json = dict[str, Any]
 
 
-def _safe(call: Callable[[], Any]) -> Json:
-    """Run a use case; a ToolError becomes an error result instead of breaking the MCP session."""
+def _safe(call: Callable[[], Any], protect: Callable[[Any], Json] | None = None) -> Json:
+    """Run a use case; a ToolError becomes an error result instead of breaking the MCP session.
+
+    ``protect`` tokenizes a view's personal fields by structure before anything is serialised.
+    """
     try:
         result = call()
     except ToolError as e:
         return {"error": str(e)}
+    as_dict = protect or (lambda view: dict(view.to_dict()))
     if isinstance(result, list):
-        return {"results": [r.to_dict() for r in result], "count": len(result)}
-    return dict(result.to_dict())
+        return {"results": [as_dict(r) for r in result], "count": len(result)}
+    return as_dict(result)
 
 
 # Every tool sets structured_output=False: results travel as text only, so the PII boundary middleware
@@ -52,6 +58,7 @@ def build_server(
     token_verifier: McpTokenVerifier | None = None,
     auth: AuthSettings | None = None,
     middleware: Sequence[Any] = (),
+    pseudonymizer: Pseudonymizer | None = None,
 ) -> MCPServer:
     """Every tool requires a scope. With ``token_verifier`` + ``auth`` the SDK also demands a bearer token."""
     server: MCPServer = MCPServer(
@@ -61,6 +68,20 @@ def build_server(
         auth=auth,
         middleware=list(middleware),
     )
+
+    def protect(view: Any) -> Json:
+        """Personal fields → the caller's tokens (structural). Without a pseudonymizer, fail closed."""
+        data = dict(view.to_dict())
+        fields = getattr(view, "PERSONAL_FIELDS", {})
+        if not fields:
+            return data
+        principal = current_principal()
+        if pseudonymizer is None or principal is None:
+            return {"error": "security layer unavailable"}
+        try:
+            return pseudonymizer.protect_fields(data, fields, principal.client_id)
+        except (SecurityLayerUnavailableError, PiiBlockedError):
+            return {"error": "security layer unavailable"}  # fail closed: never the raw view
 
     @server.tool(
         structured_output=False,
@@ -163,7 +184,7 @@ def build_server(
     )
     @requires_scope(READ)
     def get_delivery_details(order_id: str) -> Json:
-        return _safe(lambda: uc.get_delivery_details(order_id))
+        return _safe(lambda: uc.get_delivery_details(order_id), protect)
 
     @server.tool(
         structured_output=False,
@@ -174,6 +195,6 @@ def build_server(
     )
     @requires_scope(READ)
     def find_orders_by_cpf(cpf: str) -> Json:
-        return _safe(lambda: uc.find_orders_by_customer_cpf(cpf))
+        return _safe(lambda: uc.find_orders_by_customer_cpf(cpf), protect)
 
     return server

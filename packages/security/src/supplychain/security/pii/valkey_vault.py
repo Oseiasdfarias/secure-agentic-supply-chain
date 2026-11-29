@@ -1,9 +1,9 @@
 """Pseudonym vault in Valkey (Redis protocol): encrypted values, HMAC lookups, TTL, per-service ACL.
 
-Keys (all expire after ``ttl_seconds``, refreshed on use):
+Keys (fwd/rev expire after ``ttl_seconds``, refreshed on use):
   pii:{actor}:fwd:{HMAC(kind|value)} → token        the value itself is never a key name
   pii:{actor}:rev:{token}            → AES-GCM(value) nonce‖ciphertext, aad = actor|token
-  pii:{actor}:seq:{kind}             → counter for token numbers
+  pii:{actor}:seq:{kind}             → counter for token numbers (no TTL: numbers are never reused)
 The orchestrator's Valkey user may write ``rev`` but never read it; only the gateway resolves.
 """
 
@@ -24,6 +24,7 @@ from supplychain.security.pii.model import TOKEN, PiiType
 
 NONCE_BYTES = 12
 KEY_BYTES = 32
+MAX_CLAIM_ATTEMPTS = 5
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -71,12 +72,7 @@ class ValkeyVault:
         try:
             token = self._decode(self.client.get(fwd))
             if token is None:
-                number = self.client.incr(f"pii:{actor}:seq:{kind.value}")
-                self.client.expire(f"pii:{actor}:seq:{kind.value}", self._ttl)
-                candidate = f"<{kind.value}_{number}>"
-                self.client.set(
-                    f"pii:{actor}:rev:{candidate}", self._encrypt(actor, candidate, value), ex=self._ttl
-                )
+                candidate = self._claim_new_token(actor, kind, value)
                 if self.client.set(fwd, candidate, nx=True, ex=self._ttl):
                     return candidate
                 token = self._decode(self.client.get(fwd))  # another request won the race: reuse its token
@@ -87,6 +83,16 @@ class ValkeyVault:
             return token
         except redis.RedisError as e:
             raise SecurityLayerUnavailableError from e
+
+    def _claim_new_token(self, actor: str, kind: PiiType, value: str) -> str:
+        """A token number never used by this actor: the counter has no TTL, and ``rev`` is written with NX,
+        so a live token can never be re-assigned to another value (even if a counter were lost)."""
+        for _ in range(MAX_CLAIM_ATTEMPTS):
+            candidate = f"<{kind.value}_{self.client.incr(f'pii:{actor}:seq:{kind.value}')}>"
+            encrypted = self._encrypt(actor, candidate, value)
+            if self.client.set(f"pii:{actor}:rev:{candidate}", encrypted, nx=True, ex=self._ttl):
+                return candidate
+        raise SecurityLayerUnavailableError
 
     def resolve(self, actor: str, token: str) -> str | None:
         if not TOKEN.fullmatch(token):

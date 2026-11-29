@@ -123,3 +123,24 @@ def test_cpf_vs_cnh_disambiguation(detector):
 )
 def test_json_punctuation_is_never_a_person(detector, text):
     assert found(detector, text) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "cpf52998224725",
+        "CPF529.982.247-25",
+        "CPF 529982247-25",
+        "CPF 529 982 247 25",
+        "CPF 529-982-247-25",
+        "id/52998224725",
+        "cpf_52998224725",
+        "CPF " + "".join(chr(0xFF10 + int(c)) if c.isdigit() else c for c in "529.982.247-25"),  # full-width
+    ],
+)
+def test_more_cpf_shapes_are_detected(detector, text):
+    assert any(kind is PiiType.CPF for kind, _ in found(detector, text)), text
+
+
+def test_unformatted_mobile_is_detected(detector):
+    assert any(kind is PiiType.PHONE for kind, _ in found(detector, "ligue 11987654321 amanhã"))

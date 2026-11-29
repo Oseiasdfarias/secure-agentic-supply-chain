@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 import threading
+import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, ClassVar
@@ -26,7 +27,8 @@ SPACY_MODEL = "pt_core_news_sm"
 _D = r"(?<![\w.\-/])"  # left boundary: not glued to a word, a dot, a dash or a slash
 _E = r"(?![\w\-/]|\.\d)"  # right boundary (a sentence-ending dot is fine)
 
-CPF_RE = re.compile(_D + r"(\d{3}\.\d{3}\.\d{3}-\d{2}|\d{11})" + _E)
+# CPF in any common shape: dots, dashes or spaces as separators, or glued to letters ("cpf52998224725")
+CPF_RE = re.compile(r"(?<![\d])(\d{3}[.\s-]?\d{3}[.\s-]?\d{3}[.\s-]?\d{2})(?![\d])")
 CNPJ_RE = re.compile(
     _D + r"([0-9A-Za-z]{2}\.[0-9A-Za-z]{3}\.[0-9A-Za-z]{3}/[0-9A-Za-z]{4}-\d{2}|[0-9A-Z]{12}\d{2})" + _E
 )
@@ -38,6 +40,7 @@ PHONE_RE = re.compile(
     r"(?<![\w+])("
     r"(?:\+55\s?)?(?:\(?\d{2}\)?\s?)?(?:9\d{4}|\d{4})[-\s]\d{4}"  # landline or mobile, optional +55 and DDD
     r"|0[358]00\s?\d{3}\s?\d{4}"  # 0300 / 0500 / 0800 service numbers
+    r"|(?:\+?55)?[1-9]{2}9\d{8}"  # unformatted mobile: DDD + 9 + 8 digits
     r")(?![\w\-])"
 )
 # Logradouro types (IBGE/Correios usage; also what Faker pt_BR generates)
@@ -95,7 +98,7 @@ def _cnh_with_context(text: str, m: re.Match[str]) -> bool:
 
 
 RULES = (
-    _Rule("BR_CPF", CPF_RE, lambda _t, m: Cpf.is_valid(m.group(1)), 0.9),
+    _Rule("BR_CPF", CPF_RE, lambda _t, m: Cpf.is_valid(re.sub(r"\D", "", m.group(1))), 0.9),
     _Rule("BR_CNPJ", CNPJ_RE, lambda _t, m: Cnpj.is_valid(m.group(1)), 0.9),
     _Rule("BR_CNH", CNH_RE, _cnh_with_context, 0.95),  # beats CPF on the same span when the text says "CNH"
     _Rule(
@@ -134,6 +137,11 @@ class BrazilianRecognizer(EntityRecognizer):
         ]
 
 
+def ascii_digits(text: str) -> str:
+    """Map any Unicode decimal digit (full-width, Arabic-Indic…) to ASCII, one character for one."""
+    return "".join(str(unicodedata.decimal(c)) if c.isdecimal() and not c.isascii() else c for c in text)
+
+
 class PresidioDetector:
     """Thread-safe; the analyzer (spaCy model) is built once per process, on first use."""
 
@@ -162,6 +170,7 @@ class PresidioDetector:
             return cls._engine
 
     def detect(self, text: str) -> list[Finding]:
+        text = ascii_digits(text)  # same length: spans still point into the caller's text
         results = self._analyzer().analyze(
             text=text, language=LANGUAGE, entities=list(ENTITY_TO_TYPE), score_threshold=self._threshold
         )

@@ -53,3 +53,19 @@ def test_default_user_is_disabled():
 
     with pytest.raises(redis.exceptions.AuthenticationError):
         redis.Redis(host="127.0.0.1", port=6379).ping()
+
+
+def test_a_token_never_moves_to_another_value_when_the_counter_would_expire():
+    """Regression: the per-type counter must not restart while older tokens are still alive."""
+    import time
+
+    from contract.test_vault_contract import unique_actor, valkey_vault
+
+    vault, actor = valkey_vault(2, "gateway"), unique_actor()
+    first = vault.tokenize(actor, PiiType.CPF, "529.982.247-25")
+    time.sleep(1.2)
+    assert vault.tokenize(actor, PiiType.CPF, "529.982.247-25") == first  # reuse refreshes the token
+    time.sleep(1.2)  # the counter alone would have expired by now
+    second = vault.tokenize(actor, PiiType.CPF, "111.444.777-35")
+    assert second != first
+    assert vault.resolve(actor, first) == "529.982.247-25"

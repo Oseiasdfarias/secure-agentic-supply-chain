@@ -7,15 +7,20 @@ ids instead of people (customer_id, driver_id) and companies instead of contact 
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+from typing import ClassVar
 
 from supplychain.domain.catalog import InventoryItem, Supplier
 from supplychain.domain.orders import Order
 from supplychain.domain.procurement import ReorderRequest
 from supplychain.domain.quality import Inspection
+from supplychain.security.pii.model import PiiType
 
 
 @dataclass(frozen=True, slots=True)
 class _View:
+    # Fields that hold personal data by construction, and their type: tokenized structurally (no NER).
+    PERSONAL_FIELDS: ClassVar[dict[str, PiiType]] = {}
+
     def to_dict(self) -> dict[str, object]:
         return asdict(self)
 
@@ -111,7 +116,15 @@ class ReorderView(_View):
 
 @dataclass(frozen=True, slots=True)
 class DeliveryDetailsView(_View):
-    """Contains personal data: only ever returned through the gateway's PII boundary (pseudonymized)."""
+    """Contains personal data: its personal fields are tokenized before the result is serialised."""
+
+    PERSONAL_FIELDS: ClassVar[dict[str, PiiType]] = {
+        "customer_name": PiiType.PERSON,
+        "customer_phone": PiiType.PHONE,
+        "delivery_address": PiiType.ADDRESS,
+        "driver_name": PiiType.PERSON,
+        "driver_plate": PiiType.PLATE,
+    }
 
     order_id: str
     status: str
@@ -125,7 +138,9 @@ class DeliveryDetailsView(_View):
 
 @dataclass(frozen=True, slots=True)
 class CustomerOrdersView(_View):
-    """Contains personal data: only ever returned through the gateway's PII boundary (pseudonymized)."""
+    """Contains personal data: its personal fields are tokenized before the result is serialised."""
+
+    PERSONAL_FIELDS: ClassVar[dict[str, PiiType]] = {"customer_name": PiiType.PERSON}
 
     customer_name: str
     orders: tuple[tuple[str, str, str], ...]  # (order id, status, created_at)

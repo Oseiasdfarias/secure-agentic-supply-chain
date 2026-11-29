@@ -123,6 +123,7 @@ def build(
         build_use_cases(load_repositories(s.data_dir), reorder_log),
         token_verifier=McpTokenVerifier(verifier),
         middleware=[PiiBoundaryMiddleware(pseudonymizer, actor_of=_actor)],
+        pseudonymizer=pseudonymizer,
         auth=AuthSettings(
             issuer_url=AnyHttpUrl(s.keycloak_issuer),
             resource_server_url=AnyHttpUrl(s.public_url),
