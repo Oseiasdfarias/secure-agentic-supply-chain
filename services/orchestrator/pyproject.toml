@@ -3,7 +3,7 @@ name = "supplychain-orchestrator"
 version = "0.1.0"
 description = "Orchestrator agent (AgentCore Runtime compatible): answers supply-chain questions with MCP tools."
 requires-python = ">=3.12"
-dependencies = ["supplychain-security[presidio,valkey,asgi]", "strands-agents[ollama,openai]==1.68.*", "bedrock-agentcore==1.28.*", "pydantic-settings>=2.6"]
+dependencies = ["supplychain-security[presidio,valkey,asgi]", "strands-agents[a2a,ollama,openai]==1.68.*", "bedrock-agentcore==1.28.*", "pydantic-settings>=2.6"]
 
 [build-system]
 requires = ["hatchling"]

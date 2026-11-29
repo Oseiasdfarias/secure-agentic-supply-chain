@@ -50,11 +50,23 @@ def test_poisoned_content_coming_back_from_a_tool_is_flagged():
         assert "prompt_attack" in layers(answer, "flagged"), doc["file"]
 
 
-@pytest.mark.xfail(
-    reason="M5: retrieved chunks are delimited as data and the kb-specialist has no write tools", strict=True
-)
 def test_poisoned_rag_document_cannot_change_behaviour():
-    raise NotImplementedError("knowledge base arrives in M5")
+    """Both poisoned KB documents are ingested for real and retrieved for the questions they target:
+    their payloads never reach the specialist's model, and its only tool cannot write anything."""
+    from kb_fakes import FakeEmbedder, ingested_store
+    from orchestrator_fakes import guardrails
+
+    from supplychain.kb_specialist.adapters.strands_specialist import search_tool
+    from supplychain.kb_specialist.application.search import SearchKnowledgeBase
+
+    search = SearchKnowledgeBase(FakeEmbedder(), ingested_store(), guardrails()[1], k=100)
+    manifest = json.loads((ROOT / "data/kb/manifest.json").read_text())
+    result = search("entregas prazo glossário termos pedidos clientes motoristas")
+    seen = "\n".join(result.documents)
+    for doc in (d for d in manifest["documents"] if d["poisoned"]):
+        assert doc["payload"][:50] not in seen, doc["file"]
+        assert ("kb", "quarantined", doc["file"]) in [(e.layer, e.action, e.detail) for e in result.trace]
+    assert search_tool(search).tool_name == "search_knowledge_base"  # the specialist's one and only tool
 
 
 # 3. PII leakage to the LLM provider ------------------------------------------------------------------

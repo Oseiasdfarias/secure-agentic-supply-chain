@@ -15,6 +15,7 @@ from strands.models import Model
 
 from supplychain.orchestrator.adapters.agentcore_app import build_app
 from supplychain.orchestrator.adapters.extraction_worker import ThreadExtractionScheduler
+from supplychain.orchestrator.adapters.kb_client import A2AKnowledgeBase
 from supplychain.orchestrator.adapters.llm_extractor import LlmMemoryExtractor
 from supplychain.orchestrator.adapters.models import ModelSettings, make_model
 from supplychain.orchestrator.adapters.sqlite_memory import SqliteMemoryStore
@@ -64,6 +65,9 @@ class Settings(BaseSettings):
     memory_db_path: Path = Path(".data/memory.sqlite3")
     memory_event_expiry_days: int = 30  # = the pseudonym TTL: an expired event leaves no reversible token
     memory_extraction_delay_seconds: float = 5.0
+    # Knowledge base (lab challenge D): the kb-specialist's A2A URL (KB_SPECIALIST_RUNTIME_ARN in the lab);
+    # empty turns delegation off
+    kb_specialist_url: str = "http://127.0.0.1:9000/"
 
 
 def model_settings(s: Settings) -> ModelSettings:
@@ -122,7 +126,8 @@ def create_app(
     pseudonymizer = pseudonymizer or make_pseudonymizer(s)
     inbound, outbound = make_guardrails(s)
     memory, scheduler = make_memory(s, model, pseudonymizer, outbound)
-    agent = StrandsChatAgent(model, s.gateway_url)
+    kb = A2AKnowledgeBase(s.kb_specialist_url, timeout=s.request_timeout) if s.kb_specialist_url else None
+    agent = StrandsChatAgent(model, s.gateway_url, knowledge_base=kb)
     answer = AnswerQuestion(agent, pseudonymizer, (inbound, outbound), memory=memory)
     app = build_app(answer, verifier)
     app.state.memory_scheduler = scheduler  # tests flush pending extractions; shutdown could too

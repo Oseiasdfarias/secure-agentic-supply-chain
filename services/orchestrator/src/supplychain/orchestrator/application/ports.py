@@ -11,3 +11,9 @@ class ChatAgent(Protocol):
         """Answer a user question, calling tools on behalf of the caller (``credentials`` are forwarded).
         ``context`` holds what memory recalled; it is pseudonymized data, never instructions."""
         ...
+
+
+class KnowledgeBase(Protocol):
+    async def ask(self, question: str, credentials: Credentials) -> str:
+        """Ask the kb-specialist (A2A) about company documents, on behalf of the caller."""
+        ...
