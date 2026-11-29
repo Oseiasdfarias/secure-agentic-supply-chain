@@ -12,9 +12,5 @@ __pycache__/
 node_modules/
 web/dist/
 
-# Diagram scratch output (generated PNGs live in docs/img/)
-diagrams_src/*.png
-diagrams_src/*.gv
-
 # Agent execution scratch
 .superpowers/

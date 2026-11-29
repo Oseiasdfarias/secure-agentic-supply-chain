@@ -3,7 +3,13 @@
 <head>
 <meta charset="utf-8">
 <title>diagram</title>
-<script src="elk.bundled.js"></script>
+<script src="vendor/elk.bundled.js"></script>
+<script>
+  // view.html?d=<diagram name> loads models/<name>.js, which sets window.MODEL
+  const NAME = new URLSearchParams(location.search).get("d") || "aws-architecture";
+  if (!/^[a-z0-9-]+$/.test(NAME)) throw new Error("bad diagram name");
+  document.write(`<script src="models/${NAME}.js"><\/script>`);
+</script>
 <style>
   :root {
     --bg: #0d1117; --text: #e6edf3; --muted: #8b98a5;
@@ -97,7 +103,17 @@
   <div id="legend"></div>
 </div>
 <script>
-const MODEL = /*MODEL*/null;
+const MODEL = window.MODEL;
+document.title = `${MODEL.title} · ${NAME}`;
+(function validate() {
+  const ids = new Set();
+  (function walk(items) { for (const it of items) {
+    if (ids.has(it.id)) throw new Error(`duplicate id ${it.id}`); ids.add(it.id);
+    if (it.type === "zone") walk(it.children);
+  } })(MODEL.children);
+  for (const e of MODEL.edges) for (const end of [e.src, e.dst])
+    if (!ids.has(end)) throw new Error(`unknown node ${end} in edge ${e.src}->${e.dst}`);
+})();
 const SIZES = { icon: [112, 104], step: [196, 60], control: [196, 60] };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 

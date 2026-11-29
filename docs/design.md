@@ -167,13 +167,13 @@ Base: **OWASP Top 10 for LLM Applications (2025)** e as orientações do OWASP p
 - A base de documentos (políticas, contratos e procedimentos) inclui **1–2 documentos envenenados** para os testes de injection.
 
 ### 5.5 Diagramas
-- Lib Python **`diagrams`** (mingrammer) + Graphviz.
+- **HTML/CSS + ELK.js** (layout com setas ortogonais), gerando PNG com o Chrome headless. Cada diagrama é um arquivo de dados (zonas, componentes, setas). *Mudou durante a M0: a primeira versão usava a lib Python `diagrams` + Graphviz, trocada por pedido do usuário para um visual mais moderno.*
 - Diagramas:
   1. arquitetura local;
   2. arquitetura AWS-alvo (AgentCore, Cognito, Guardrails, KB/AOSS, VPC);
   3. fluxo da requisição com as camadas de segurança;
   4. zonas de confiança e de rede.
-- Ficam versionados em `diagrams/*.py`, e os PNGs gerados vão para `docs/img/`.
+- Ficam versionados em `docs/diagrams/models/*.js` (abrir `docs/diagrams/view.html?d=<nome>` no navegador), e os PNGs gerados vão para `docs/img/` (`make diagrams`).
 
 ### 5.6 Portabilidade para o AgentCore (fase 2)
 - Os agentes usam `BedrockAgentCoreApp`, então o contrato HTTP é o mesmo do Runtime.
@@ -191,7 +191,8 @@ secure-agentic-supply-chain/
 │   ├── adr/               # 0001-local-first.md, 0002-pseudonymization.md, …
 │   ├── threat-model.md
 │   └── img/
-├── diagrams/              # *.py (lib diagrams)
+├── docs/diagrams/         # view.html + models/*.js + icons/ (diagramas como dados)
+├── scripts/               # render-diagrams.sh (Chrome headless → PNG)
 ├── policy/                # data-classification.yaml, guardrail.yaml
 ├── src/
 │   ├── orchestrator/  kb_specialist/  tools_gateway/
@@ -227,7 +228,7 @@ secure-agentic-supply-chain/
 
 ## 9. Decisões minhas (para revisar)
 - README e código em inglês; estudo em português.
-- `diagrams` (mingrammer) para os diagramas.
+- Diagramas em HTML/CSS + ELK.js, com os modelos como dados testáveis.
 - OWASP LLM Top 10 (2025) como referência do threat model.
 - Presidio para PII; pseudonimização determinística por ator com vault.
 - Memória local em SQLite imitando a API do AgentCore Memory, em vez de mem0, para ficar fiel à AWS.

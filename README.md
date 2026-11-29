@@ -98,7 +98,7 @@ The full stack (`docker compose up`) is coming in M1+.
 
 ## Diagrams as code
 
-Every diagram above is **data in Python**: zones, nodes and edges in [`diagrams_src/`](diagrams_src/) (see [`model.py`](diagrams_src/model.py)). A single HTML/CSS template lays them out with [ELK.js](https://eclipse.dev/elk/) (orthogonal edge routing) and headless Chrome turns each page into a PNG; `make diagrams` renders all of them into `docs/img/`. AWS icons come from the [`diagrams`](https://diagrams.mingrammer.com/) package; third-party logos and their sources are listed in [`diagrams_src/icons/README.md`](diagrams_src/icons/README.md). Because the diagrams are data, the tests check the **security story** they tell — for example, that the LLM never calls a tool directly and that tool results return through the PII layer — not just that they render.
+Each diagram is a small data file in [`docs/diagrams/models/`](docs/diagrams/models/) listing its zones, components and arrows. One HTML/CSS page, [`docs/diagrams/view.html`](docs/diagrams/view.html), lays any of them out with [ELK.js](https://eclipse.dev/elk/) (orthogonal edge routing). Open `view.html?d=request-flow` in a browser to see a diagram live, or run `make diagrams` to regenerate the PNGs with headless Chrome. Because the diagrams are data, the tests check the **security story** they tell — for example, that the LLM never calls a tool directly and that tool results return through the PII layer — not just that they render. Icon sources and licenses are listed in [`docs/diagrams/icons/README.md`](docs/diagrams/icons/README.md).
 
 ## Design decisions
 

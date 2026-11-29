@@ -1,7 +1,7 @@
 test:
-	uv run --group dev --group diagrams pytest -q
+	uv run --group dev pytest -q
 
 diagrams:
-	uv run --group diagrams python -m diagrams_src.build docs/img
+	scripts/render-diagrams.sh docs/img
 
 .PHONY: test diagrams
