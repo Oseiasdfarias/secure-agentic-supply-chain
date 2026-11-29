@@ -61,9 +61,12 @@ include_external_packages = true
 name = "Domain is pure: no frameworks, no tools"
 type = "forbidden"
 source_modules = ["supplychain.domain"]
-forbidden_modules = ["faker", "supplychain.datagen"]
+forbidden_modules = [
+  "faker", "fastapi", "strands", "boto3", "presidio_analyzer", "redis", "valkey", "httpx", "pydantic",
+  "supplychain.datagen",
+]
+# The deny-list is backed by an allow-list test: packages/domain/tests/test_purity.py
 
 # Added when the packages exist (see the engineering design, section 6):
-#   - domain must not import fastapi, strands, boto3, presidio_analyzer, redis, valkey, httpx, pydantic
 #   - datagen must not import supplychain.security or any service
 #   - layers contract per service; independence contract between services

@@ -50,8 +50,30 @@ Before writing the first service (M1), the author wanted the code to show two th
 
 ## Verification
 - `make check` is green: ruff, format, 1 architecture contract kept, mypy strict on 8 source files, 69 tests.
-- gitleaks finds nothing in the history or the working tree, while it *does* flag a planted AWS key, so the allowlist doesn't hide real leaks.
+- gitleaks finds nothing in the history or the working tree, and it *does* flag a planted AWS key. A first version had a broad path allowlist (`tests/`, `data/kb/`); the final review showed that the planted key lay outside those paths, so the check proved nothing about them. A scan with **no allowlist at all** also came back clean, so the allowlist was removed (see "Review fixes" below).
 - The render test now skips locally without Chrome but fails in CI (`test_render_requires_browser_in_ci`).
+
+## Review fixes
+An independent review of the whole foundation found no Critical issues. These were fixed, each one under a test that failed first:
+- **Non-ASCII digits were accepted.** Python's `\d` matches any Unicode digit, so `Cpf.parse("١٢٣٤٥٦٧٨٩09")` passed, the check digits working out by accident. Every pattern now uses `[0-9]` (`test_rejects_non_ascii_digits`). This matters for M3: detectors must not be dodged with look-alike digits.
+- **The domain-purity rule only banned `faker`.** The contract now lists every framework the spec names. An **allow-list test**, `test_purity.py`, parses the domain's imports and accepts only the stdlib and `supplychain.domain`. A temporary `import pydantic` made it fail.
+- **`repr` leaked the value:** `Cpf(value='52998224725')` would show up in tracebacks and logs. Value objects now print `Cpf(***25)` (`test_repr_does_not_expose_the_value`).
+- **Re-graded from minor:**
+  - the gitleaks path allowlist was removed;
+  - CI gained a full-history **gitleaks** job;
+  - CI now uses `uv sync --locked`, which fails on a stale lockfile;
+  - the actions were bumped to Node 24 versions (checkout v7, setup-uv v10);
+  - concurrency and timeouts were added.
+- **Deferred minors:**
+  - root tests are not type-checked;
+  - the template hooks are not abstract (`__init_subclass__` check);
+  - `_W1` should be a tuple;
+  - the inner regexes should be precompiled;
+  - public VO methods lack docstrings;
+  - `_Context.unique` could be a function;
+  - the JSONL stores formatted CPFs while the VO normalises to digits (to document before M1 reads it);
+  - there are unneeded ruff ignores (`PLC0415`, `scripts/**`);
+  - ADR 0003 mentions `services/*` for mypy before services exist.
 
 ## Files
 - `pyproject.toml` (workspace and tool configuration)

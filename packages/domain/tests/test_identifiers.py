@@ -105,3 +105,40 @@ def test_formatted():
     assert Cpf.parse("52998224725").formatted == "529.982.247-25"
     assert Cnpj.parse("11222333000181").formatted == "11.222.333/0001-81"
     assert str(Cpf.parse("52998224725")) == "529.982.247-25"
+
+
+ARABIC_INDIC, FULL_WIDTH = 0x0660, 0xFF10
+
+
+def lookalike(s: str, zero: int) -> str:
+    """Same text with ASCII digits swapped for another script's digits (built by code point)."""
+    return "".join(chr(zero + int(c)) if c.isascii() and c.isdigit() else c for c in s)
+
+
+@pytest.mark.parametrize(
+    ("vo", "value"),
+    [
+        (Cpf, lookalike("12345678909", ARABIC_INDIC)),
+        (Cpf, lookalike("529.982.247-25", FULL_WIDTH)),
+        (Cnh, lookalike("90999039729", FULL_WIDTH)),
+        (Cnpj, lookalike("11.222.333/0001-81", FULL_WIDTH)),
+        (Plate, "ABC" + lookalike("1234", FULL_WIDTH)),
+    ],
+)
+def test_rejects_non_ascii_digits(vo, value):
+    assert not vo.is_valid(value)
+
+
+@pytest.mark.parametrize(
+    ("value", "digits"),
+    [
+        (Cpf.parse("52998224725"), "52998224725"),
+        (Cnpj.parse("11222333000181"), "11222333000181"),
+        (Cnh.parse("90999039729"), "90999039729"),
+        (Plate.parse("ABC1D23"), "ABC1D23"),
+    ],
+)
+def test_repr_does_not_expose_the_value(value, digits):
+    text = repr(value)
+    assert digits not in text
+    assert text.startswith(type(value).__name__ + "(")

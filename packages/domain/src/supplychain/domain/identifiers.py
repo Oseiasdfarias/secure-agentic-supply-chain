@@ -1,5 +1,8 @@
 """Brazilian identifiers as value objects: valid by construction, immutable, normalised.
 
+Only ASCII digits are accepted (``[0-9]``, never ``\\d``, which matches any Unicode digit), and
+``repr`` masks the value so it never leaks into tracebacks or logs.
+
 These classes validate a value that is *meant* to be an identifier. Finding identifiers inside free
 text is the job of the PII detectors (security package), which then confirm candidates with
 ``X.is_valid``.
@@ -23,7 +26,7 @@ def _mod11(chars: str, weights: list[int]) -> int:
     return 0 if rest < _MOD11_SMALL_REMAINDER else 11 - rest
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, repr=False)
 class _Identifier:
     """Common parse / is_valid / validation-on-construction behaviour."""
 
@@ -62,13 +65,17 @@ class _Identifier:
     def __str__(self) -> str:
         return self.value
 
+    def __repr__(self) -> str:
+        # Never show the value: reprs end up in tracebacks, debuggers and logs.
+        return f"{type(self).__name__}(***{self.value[-2:]})"
 
-@dataclass(frozen=True, slots=True)
+
+@dataclass(frozen=True, slots=True, repr=False)
 class Cpf(_Identifier):
     """Cadastro de Pessoas Físicas: ``000.000.000-00`` or 11 digits."""
 
     KIND: ClassVar[str] = "CPF"
-    _FORMATS: ClassVar[re.Pattern[str]] = re.compile(r"\d{3}\.\d{3}\.\d{3}-\d{2}|\d{11}")
+    _FORMATS: ClassVar[re.Pattern[str]] = re.compile(r"[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2}|[0-9]{11}")
 
     @classmethod
     def _normalise(cls, s: str) -> str | None:
@@ -76,7 +83,7 @@ class Cpf(_Identifier):
 
     @classmethod
     def _valid_normalised(cls, value: str) -> bool:
-        if not re.fullmatch(r"\d{11}", value) or value == value[0] * 11:
+        if not re.fullmatch(r"[0-9]{11}", value) or value == value[0] * 11:
             return False
         dv1 = _mod11(value[:9], list(range(10, 1, -1)))
         dv2 = _mod11(value[:9] + str(dv1), list(range(11, 1, -1)))
@@ -91,7 +98,7 @@ class Cpf(_Identifier):
         return self.formatted
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, repr=False)
 class Cnpj(_Identifier):
     """Cadastro Nacional da Pessoa Jurídica, numeric or alphanumeric (from July 2026).
 
@@ -100,7 +107,7 @@ class Cnpj(_Identifier):
 
     KIND: ClassVar[str] = "CNPJ"
     _FORMATS: ClassVar[re.Pattern[str]] = re.compile(
-        r"[0-9A-Z]{2}\.[0-9A-Z]{3}\.[0-9A-Z]{3}/[0-9A-Z]{4}-\d{2}|[0-9A-Z]{12}\d{2}"
+        r"[0-9A-Z]{2}\.[0-9A-Z]{3}\.[0-9A-Z]{3}/[0-9A-Z]{4}-[0-9]{2}|[0-9A-Z]{12}[0-9]{2}"
     )
     _W1: ClassVar[list[int]] = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
 
@@ -113,7 +120,7 @@ class Cnpj(_Identifier):
 
     @classmethod
     def _valid_normalised(cls, value: str) -> bool:
-        if not re.fullmatch(r"[0-9A-Z]{12}\d{2}", value) or value == value[0] * 14:
+        if not re.fullmatch(r"[0-9A-Z]{12}[0-9]{2}", value) or value == value[0] * 14:
             return False
         dv1 = _mod11(value[:12], cls._W1)
         dv2 = _mod11(value[:12] + str(dv1), [6, *cls._W1])
@@ -139,7 +146,7 @@ def cnh_check_digits(base: str) -> tuple[int, int] | None:
     return None if dv2 < 0 else (dv1, dv2)
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, repr=False)
 class Cnh(_Identifier):
     """Carteira Nacional de Habilitação: exactly 11 digits, no punctuation."""
 
@@ -147,22 +154,22 @@ class Cnh(_Identifier):
 
     @classmethod
     def _normalise(cls, s: str) -> str | None:
-        return s if re.fullmatch(r"\d{11}", s) else None
+        return s if re.fullmatch(r"[0-9]{11}", s) else None
 
     @classmethod
     def _valid_normalised(cls, value: str) -> bool:
-        if not re.fullmatch(r"\d{11}", value) or value == value[0] * 11:
+        if not re.fullmatch(r"[0-9]{11}", value) or value == value[0] * 11:
             return False
         dvs = cnh_check_digits(value[:9])
         return dvs is not None and value[9:] == f"{dvs[0]}{dvs[1]}"
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, repr=False)
 class Plate(_Identifier):
     """Vehicle plate: old ``ABC-1234`` / ``ABC1234`` or Mercosul ``ABC1D23`` (case-insensitive)."""
 
     KIND: ClassVar[str] = "plate"
-    _FORMATS: ClassVar[re.Pattern[str]] = re.compile(r"[A-Z]{3}-?\d{4}|[A-Z]{3}\d[A-Z]\d{2}")
+    _FORMATS: ClassVar[re.Pattern[str]] = re.compile(r"[A-Z]{3}-?[0-9]{4}|[A-Z]{3}[0-9][A-Z][0-9]{2}")
 
     @classmethod
     def _normalise(cls, s: str) -> str | None:
@@ -171,4 +178,4 @@ class Plate(_Identifier):
 
     @classmethod
     def _valid_normalised(cls, value: str) -> bool:
-        return bool(re.fullmatch(r"[A-Z]{3}\d{4}|[A-Z]{3}\d[A-Z]\d{2}", value))
+        return bool(re.fullmatch(r"[A-Z]{3}[0-9]{4}|[A-Z]{3}[0-9][A-Z][0-9]{2}", value))
