@@ -104,7 +104,9 @@ layers = [
 name = "orchestrator application is framework-free"
 type = "forbidden"
 source_modules = ["supplychain.orchestrator.application"]
-forbidden_modules = ["strands", "bedrock_agentcore", "mcp", "starlette", "pydantic", "pydantic_settings"]
+forbidden_modules = [
+  "strands", "bedrock_agentcore", "mcp", "starlette", "pydantic", "pydantic_settings", "sqlite3",
+]
 
 [[tool.importlinter.contracts]]
 name = "services are independent of each other"
