@@ -3,7 +3,7 @@ name = "secure-agentic-supply-chain"
 version = "0.1.0"
 description = "Local-first, AgentCore-ready multi-agent system with security and LGPD privacy by design."
 requires-python = ">=3.12"
-dependencies = ["supplychain-domain", "supplychain-datagen"]
+dependencies = ["supplychain-domain", "supplychain-datagen", "supplychain-tools-gateway"]
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.8", "mypy>=1.13", "import-linter>=2.1", "pre-commit>=4"]
@@ -12,16 +12,17 @@ dev = ["pytest>=8", "ruff>=0.8", "mypy>=1.13", "import-linter>=2.1", "pre-commit
 package = false
 
 [tool.uv.workspace]
-members = ["packages/*", "tools/*"]
+members = ["packages/*", "services/*", "tools/*"]
 
 [tool.uv.sources]
 supplychain-domain = { workspace = true }
 supplychain-datagen = { workspace = true }
+supplychain-tools-gateway = { workspace = true }
 
 [tool.pytest.ini_options]
-testpaths = ["packages", "tools", "tests"]
+testpaths = ["packages", "services", "tools", "tests"]
 addopts = "--import-mode=importlib"
-pythonpath = ["tests"]
+pythonpath = ["tests", "services/tools-gateway/tests"]
 
 [tool.ruff]
 line-length = 110
@@ -43,11 +44,11 @@ known-first-party = ["supplychain"]
 
 [tool.mypy]
 strict = true
-files = ["packages", "tools"]
+files = ["packages", "services", "tools"]
 exclude = ["/tests/"]
 namespace_packages = true
 explicit_package_bases = true
-mypy_path = ["packages/domain/src", "tools/datagen/src"]
+mypy_path = ["packages/domain/src", "services/tools-gateway/src", "tools/datagen/src"]
 
 [[tool.mypy.overrides]]
 module = ["faker", "faker.*"]

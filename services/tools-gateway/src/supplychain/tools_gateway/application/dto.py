@@ -1,0 +1,96 @@
+"""What tools return. Data minimisation: only business fields, never personal data.
+
+Until the PII layer exists (M3), anything a tool returns may reach an external LLM, so views carry
+ids instead of people (customer_id, driver_id) and companies instead of contact persons.
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+
+from supplychain.domain.catalog import InventoryItem, Supplier
+from supplychain.domain.orders import Order
+from supplychain.domain.quality import Inspection
+
+
+@dataclass(frozen=True, slots=True)
+class _View:
+    def to_dict(self) -> dict[str, object]:
+        return asdict(self)
+
+
+@dataclass(frozen=True, slots=True)
+class ItemView(_View):
+    sku: str
+    name: str
+    category: str
+    supplier_id: str
+    stock: int
+    reorder_point: int
+    needs_reorder: bool
+
+    @classmethod
+    def of(cls, item: InventoryItem) -> ItemView:
+        return cls(
+            item.sku.value,
+            item.name,
+            item.category,
+            item.supplier_id,
+            item.stock,
+            item.reorder_point,
+            item.needs_reorder,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class SupplierView(_View):
+    id: str
+    name: str
+    city: str
+    uf: str
+    rating: int
+
+    @classmethod
+    def of(cls, s: Supplier) -> SupplierView:
+        return cls(s.id, s.name, s.city, s.uf, s.rating)
+
+
+@dataclass(frozen=True, slots=True)
+class OrderView(_View):
+    id: str
+    status: str
+    created_at: str
+    customer_id: str
+    driver_id: str
+    items: tuple[tuple[str, int], ...]
+    total_units: int
+
+    @classmethod
+    def of(cls, o: Order) -> OrderView:
+        items = tuple((i.sku.value, i.qty) for i in o.items)
+        return cls(
+            o.id, o.status.value, o.created_at.isoformat(), o.customer_id, o.driver_id, items, o.total_units
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class InspectionView(_View):
+    id: str
+    supplier_id: str
+    sku: str
+    result: str
+    defect_rate: float
+    date: str
+
+    @classmethod
+    def of(cls, i: Inspection) -> InspectionView:
+        return cls(i.id, i.supplier_id, i.sku.value, i.result.value, i.defect_rate, i.date.isoformat())
+
+
+@dataclass(frozen=True, slots=True)
+class QualitySummary(_View):
+    supplier_id: str
+    inspections: int
+    pass_rate: float
+    avg_defect_rate: float
+    failed_skus: tuple[str, ...]
