@@ -4,7 +4,9 @@ Keys (fwd/rev expire after ``ttl_seconds``, refreshed on use):
   pii:{actor}:fwd:{HMAC(kind|value)} → token        the value itself is never a key name
   pii:{actor}:rev:{token}            → AES-GCM(value) nonce‖ciphertext, aad = actor|token
   pii:{actor}:seq:{kind}             → counter for token numbers (no TTL: numbers are never reused)
+Values are stored and looked up in their canonical form (``canonical.py``), so erasure finds every token.
 The orchestrator's Valkey user may write ``rev`` but never read it; only the gateway resolves.
+The ``eraser`` user may read ``fwd`` and delete ``fwd``/``rev``, but never read or write a value.
 """
 
 from __future__ import annotations
@@ -19,6 +21,7 @@ import redis
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+from supplychain.security.pii.canonical import canonical
 from supplychain.security.pii.errors import SecurityLayerUnavailableError
 from supplychain.security.pii.model import TOKEN, PiiType
 
@@ -68,6 +71,7 @@ class ValkeyVault:
         )
 
     def tokenize(self, actor: str, kind: PiiType, value: str) -> str:
+        value = canonical(kind, value)
         fwd = f"pii:{actor}:fwd:{self._digest(kind, value)}"
         try:
             token = self._decode(self.client.get(fwd))
@@ -93,6 +97,19 @@ class ValkeyVault:
             if self.client.set(f"pii:{actor}:rev:{candidate}", encrypted, nx=True, ex=self._ttl):
                 return candidate
         raise SecurityLayerUnavailableError
+
+    def erase(self, actor: str, kind: PiiType, value: str) -> bool:
+        fwd = f"pii:{actor}:fwd:{self._digest(kind, canonical(kind, value))}"
+        try:
+            token = self._decode(self.client.get(fwd))
+            if token is None:
+                return False
+            # one DEL, so no reader sees a token without its value or the reverse; the seq counter stays,
+            # so this number is never handed out again (ADR 0006)
+            self.client.delete(f"pii:{actor}:rev:{token}", fwd)
+            return True
+        except redis.RedisError as e:
+            raise SecurityLayerUnavailableError from e
 
     def resolve(self, actor: str, token: str) -> str | None:
         if not TOKEN.fullmatch(token):

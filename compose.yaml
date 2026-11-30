@@ -253,7 +253,7 @@ services:
       retries: 18
 
   bff:
-    # The panel and its backend: holds the persona secrets, keeps sessions, performs the audited reveal.
+    # The panel and its backend: holds the persona secrets, keeps sessions, performs the audited reveal and erasure.
     build:
       context: .
       dockerfile: services/bff/Dockerfile
@@ -267,6 +267,7 @@ services:
       LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
       VALKEY_URL: redis://valkey:6379/0
       VALKEY_BFF_PASSWORD: ${VALKEY_BFF_PASSWORD:?run scripts/init-env.sh}
+      VALKEY_ERASER_PASSWORD: ${VALKEY_ERASER_PASSWORD:?run scripts/init-env.sh}
       VAULT_HMAC_KEY: ${VAULT_HMAC_KEY:?run scripts/init-env.sh}
       VAULT_AES_KEY: ${VAULT_AES_KEY:?run scripts/init-env.sh}
       PSEUDONYM_TTL_SECONDS: ${PSEUDONYM_TTL_SECONDS:-2592000}

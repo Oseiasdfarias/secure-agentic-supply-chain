@@ -5,6 +5,7 @@ Local-only defences (M7 review):
   that rebinds its DNS name to 127.0.0.1 can neither start a session nor reveal anything.
 - **Load:** one chat in flight per session and a global cap, so one slow model call can't stall the BFF.
 - **Reveal:** rate-limited per session (enumerating sequential tokens is slow and audited).
+- **Erasure:** rate-limited per session too; the CPF is never echoed, only a receipt and a count.
 """
 
 from __future__ import annotations
@@ -27,19 +28,22 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from supplychain.bff.application.errors import (
     AgentUnavailableError,
+    ErasureForbiddenError,
     IdentityUnavailableError,
+    InvalidCpfError,
     NotFoundError,
     RevealForbiddenError,
 )
 from supplychain.bff.application.model import Persona, Session
 from supplychain.bff.application.sessions import Sessions
-from supplychain.bff.application.use_cases import Chat, Reveal
+from supplychain.bff.application.use_cases import Chat, EraseSubject, Reveal
 from supplychain.security.pii.errors import SecurityLayerUnavailableError
 
 COOKIE = "sid"
 ALLOWED_HOSTS = ("localhost", "127.0.0.1")
 MAX_CHATS = 8  # concurrent model calls across all sessions
 REVEALS_PER_MINUTE = 20
+ERASURES_PER_MINUTE = 10
 SECURITY_HEADERS = {
     "Content-Security-Policy": (
         "default-src 'self'; img-src 'self' data:; base-uri 'none'; "
@@ -62,6 +66,10 @@ class RevealRequest(BaseModel):
     token: str = Field(max_length=40)
 
 
+class ErasureRequest(BaseModel):
+    cpf: str = Field(max_length=40)
+
+
 @dataclass(frozen=True, slots=True)
 class Site:
     provider: str  # the LLM provider: anything but ollama shows the "synthetic data only" notice
@@ -74,6 +82,7 @@ class Limits:
         self._lock = threading.Lock()
         self._chatting: set[str] = set()
         self._reveals: dict[str, deque[float]] = {}
+        self._erasures: dict[str, deque[float]] = {}
 
     @contextmanager
     def chat(self, session_id: str) -> Iterator[None]:
@@ -90,17 +99,25 @@ class Limits:
                 self._chatting.discard(session_id)
 
     def reveal(self, session_id: str) -> None:
+        self._per_minute(self._reveals, session_id, REVEALS_PER_MINUTE, "too many reveals")
+
+    def erasure(self, session_id: str) -> None:
+        self._per_minute(self._erasures, session_id, ERASURES_PER_MINUTE, "too many erasures")
+
+    def _per_minute(self, log: dict[str, deque[float]], session_id: str, limit: int, detail: str) -> None:
         now = time.monotonic()
         with self._lock:
-            recent = self._reveals.setdefault(session_id, deque())
+            recent = log.setdefault(session_id, deque())
             while recent and recent[0] < now - 60:
                 recent.popleft()
-            if len(recent) >= REVEALS_PER_MINUTE:
-                raise HTTPException(429, "too many reveals")
+            if len(recent) >= limit:
+                raise HTTPException(429, detail)
             recent.append(now)
 
 
-def build_api(sessions: Sessions, chat: Chat, reveal: Reveal, site: Site) -> FastAPI:
+def build_api(
+    sessions: Sessions, chat: Chat, reveal: Reveal, site: Site, erase: EraseSubject | None = None
+) -> FastAPI:
     api = FastAPI(title="supply-chain BFF", docs_url=None, redoc_url=None, openapi_url=None)
     limits = Limits()
 
@@ -158,6 +175,9 @@ def build_api(sessions: Sessions, chat: Chat, reveal: Reveal, site: Site) -> Fas
         except SecurityLayerUnavailableError as e:  # fail closed, and say nothing about why
             raise HTTPException(503, "vault unavailable") from e
 
+    if erase is not None:
+        _add_erasure(api, erase, current, limits)
+
     @api.get("/ping")
     async def ping() -> dict[str, str]:  # async: never queued behind slow chats on the thread pool
         return {"status": "Healthy"}
@@ -165,3 +185,25 @@ def build_api(sessions: Sessions, chat: Chat, reveal: Reveal, site: Site) -> Fas
     if site.web_dir is not None and site.web_dir.is_dir():
         api.mount("/", StaticFiles(directory=site.web_dir, html=True), name="web")
     return api
+
+
+def _add_erasure(
+    api: FastAPI, erase: EraseSubject, current: Callable[[str | None], Session], limits: Limits
+) -> None:
+    """POST /api/erasures: a supervisor erases a CPF (LGPD). Answers a receipt and a count, never the CPF."""
+
+    @api.post("/api/erasures")
+    def erase_subject(body: ErasureRequest, sid: str | None = Cookie(default=None)) -> dict[str, Any]:
+        session = current(sid)
+        limits.erasure(session.id)
+        try:
+            erasure = erase(session, body.cpf)
+        except ErasureForbiddenError as e:
+            raise HTTPException(403, str(e)) from e
+        except InvalidCpfError as e:
+            raise HTTPException(400, "invalid CPF") from e
+        except IdentityUnavailableError as e:
+            raise HTTPException(503, "identity provider unavailable") from e
+        except SecurityLayerUnavailableError as e:
+            raise HTTPException(503, "vault unavailable") from e
+        return {"receipt": erasure.receipt, "removed": erasure.removed}

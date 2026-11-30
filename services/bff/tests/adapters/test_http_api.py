@@ -240,3 +240,82 @@ def test_identity_provider_down_is_503_on_reveal():
     response = c.post("/api/reveal", json={"token": token})
     assert response.status_code == 503
     assert response.json() == {"detail": "identity provider unavailable"}
+
+
+# --- erasure (LGPD Art. 18, VI) ------------------------------------------------------------------------
+
+
+def erasure_client(vault=None):
+    from supplychain.bff.application.use_cases import EraseSubject
+    from supplychain.security.pii.model import PiiType
+    from supplychain.security.pii.vaults import InMemoryVault
+
+    if vault is None:
+        vault = InMemoryVault()
+        vault.tokenize("supervisor-client", PiiType.CPF, "529.982.247-25")
+    tokens = FakeTokens()
+    api = build_api(
+        Sessions(),
+        Chat(tokens, FakeOrchestrator()),
+        Reveal(tokens, FakeVerifier(), vault),
+        Site("ollama", allowed_hosts=TEST_HOSTS),
+        erase=EraseSubject(tokens, FakeVerifier(), vault, ("analyst-client", "supervisor-client")),
+    )
+    return TestClient(api, raise_server_exceptions=False)
+
+
+def test_supervisor_erases_a_cpf_and_gets_a_receipt():
+    c = erasure_client()
+    start(c, "supervisor")
+    response = c.post("/api/erasures", json={"cpf": "529.982.247-25"})
+    assert response.status_code == 200
+    body = response.json()
+    assert set(body) == {"receipt", "removed"}
+    assert body["removed"] == 1
+    assert "529" not in response.text
+    assert c.post("/api/reveal", json={"token": "<CPF_1>"}).status_code == 404
+
+
+def test_erasure_needs_a_session_and_the_write_scope():
+    c = erasure_client()
+    assert c.post("/api/erasures", json={"cpf": "529.982.247-25"}).status_code == 401
+    start(c, "analyst")
+    assert c.post("/api/erasures", json={"cpf": "529.982.247-25"}).status_code == 403
+
+
+def test_erasure_of_an_invalid_cpf_is_400_without_echo():
+    c = erasure_client()
+    start(c, "supervisor")
+    response = c.post("/api/erasures", json={"cpf": "529.982.247-26"})
+    assert response.status_code == 400
+    assert "529" not in response.text
+
+
+def test_erasure_with_the_vault_down_is_503():
+    from supplychain.security.pii.errors import SecurityLayerUnavailableError
+
+    class Down:
+        def resolve(self, actor, token):
+            raise SecurityLayerUnavailableError
+
+        def erase(self, actor, kind, value):
+            raise SecurityLayerUnavailableError
+
+    c = erasure_client(Down())
+    start(c, "supervisor")
+    response = c.post("/api/erasures", json={"cpf": "529.982.247-25"})
+    assert response.status_code == 503
+    assert response.json() == {"detail": "vault unavailable"}
+
+
+def test_erasures_are_rate_limited():
+    c = erasure_client()
+    start(c, "supervisor")
+    codes = [c.post("/api/erasures", json={"cpf": "529.982.247-25"}).status_code for _ in range(15)]
+    assert 429 in codes
+
+
+def test_erasure_is_not_served_when_not_configured():
+    c, _ = client()
+    start(c, "supervisor")
+    assert c.post("/api/erasures", json={"cpf": "529.982.247-25"}).status_code in (404, 405)

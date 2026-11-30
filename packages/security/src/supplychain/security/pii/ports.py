@@ -21,3 +21,10 @@ class PseudonymVault(Protocol):
     def resolve(self, actor: str, token: str) -> str | None:
         """The real value behind the actor's ``token``, or None if unknown, expired or foreign."""
         ...
+
+
+class PseudonymEraser(Protocol):
+    def erase(self, actor: str, kind: PiiType, value: str) -> bool:
+        """Unlink ``value`` from the actor's token (LGPD Art. 18, VI): the token resolves to nothing from now
+        on and its number is never given out again. False if the actor had no token for it."""
+        ...

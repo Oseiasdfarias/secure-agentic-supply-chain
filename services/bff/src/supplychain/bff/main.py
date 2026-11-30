@@ -1,4 +1,4 @@
-"""Composition root of the BFF: settings → Keycloak tokens, orchestrator client, vault (reveal) → API."""
+"""Composition root of the BFF: settings → Keycloak tokens, orchestrator client, vault users → API."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from supplychain.bff.adapters.http_api import Site, build_api
 from supplychain.bff.adapters.keycloak_tokens import KeycloakTokens
 from supplychain.bff.adapters.orchestrator_client import HttpOrchestrator
 from supplychain.bff.application.sessions import Sessions
-from supplychain.bff.application.use_cases import Chat, Reveal
+from supplychain.bff.application.use_cases import Chat, EraseSubject, Reveal
 from supplychain.security.auth.jwks import JwksTokenVerifier
 from supplychain.security.logging_filter import install_for_service
 from supplychain.security.pii.valkey_vault import ValkeyVault, ValkeyVaultSettings
@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     request_timeout: float = 600.0
     valkey_url: str = "redis://127.0.0.1:6379/0"
     valkey_bff_password: SecretStr = SecretStr("")
+    valkey_eraser_password: SecretStr = SecretStr("")
+    erasure_actors: str = "analyst-client,supervisor-client"  # every actor that holds pseudonyms
     vault_hmac_key: SecretStr = SecretStr("")
     vault_aes_key: SecretStr = SecretStr("")
     pseudonym_ttl_seconds: int = 2_592_000
@@ -52,17 +54,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     verifier = JwksTokenVerifier(
         s.keycloak_issuer, s.keycloak_jwks_url, frozenset({"analyst-client", "supervisor-client"})
     )
-    vault = ValkeyVault.connect(
-        ValkeyVaultSettings(
-            url=s.valkey_url,
-            username="bff",
-            password=s.valkey_bff_password.get_secret_value(),
-            hmac_key_b64=s.vault_hmac_key.get_secret_value(),
-            aes_key_b64=s.vault_aes_key.get_secret_value(),
-            ttl_seconds=s.pseudonym_ttl_seconds,
+
+    def vault_as(username: str, password: SecretStr) -> ValkeyVault:
+        return ValkeyVault.connect(
+            ValkeyVaultSettings(
+                url=s.valkey_url,
+                username=username,
+                password=password.get_secret_value(),
+                hmac_key_b64=s.vault_hmac_key.get_secret_value(),
+                aes_key_b64=s.vault_aes_key.get_secret_value(),
+                ttl_seconds=s.pseudonym_ttl_seconds,
+            )
         )
-    )
+
+    vault = vault_as("bff", s.valkey_bff_password)  # reveal: reads encrypted values, never writes
+    eraser = vault_as("eraser", s.valkey_eraser_password)  # erasure: deletes mappings, never reads a value
+    actors = tuple(a.strip() for a in s.erasure_actors.split(",") if a.strip())
     orchestrator = HttpOrchestrator(httpx.Client(base_url=s.orchestrator_url, timeout=s.request_timeout))
     hosts = tuple(h.strip() for h in s.allowed_hosts.split(",") if h.strip())
     site = Site(s.llm_provider, s.web_dir, hosts)
-    return build_api(Sessions(), Chat(tokens, orchestrator), Reveal(tokens, verifier, vault), site)
+    return build_api(
+        Sessions(),
+        Chat(tokens, orchestrator),
+        Reveal(tokens, verifier, vault),
+        site,
+        erase=EraseSubject(tokens, verifier, eraser, actors),
+    )

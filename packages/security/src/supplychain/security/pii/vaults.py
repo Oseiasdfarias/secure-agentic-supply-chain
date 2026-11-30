@@ -6,6 +6,7 @@ import threading
 import time
 from collections.abc import Callable
 
+from supplychain.security.pii.canonical import canonical
 from supplychain.security.pii.model import PiiType
 
 
@@ -22,6 +23,7 @@ class InMemoryVault:
         return self._clock() + self._ttl if self._ttl is not None else float("inf")
 
     def tokenize(self, actor: str, kind: PiiType, value: str) -> str:
+        value = canonical(kind, value)
         with self._lock:
             key = (actor, kind, value)
             known = self._forward.get(key)
@@ -35,6 +37,14 @@ class InMemoryVault:
             self._forward[key] = (token, expiry)
             self._reverse[(actor, token)] = (value, expiry)
             return token
+
+    def erase(self, actor: str, kind: PiiType, value: str) -> bool:
+        with self._lock:
+            known = self._forward.pop((actor, kind, canonical(kind, value)), None)
+            if known is None or known[1] <= self._clock():
+                return False
+            self._reverse.pop((actor, known[0]), None)
+            return True
 
     def resolve(self, actor: str, token: str) -> str | None:
         with self._lock:

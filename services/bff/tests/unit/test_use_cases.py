@@ -83,3 +83,87 @@ def test_sessions_expire():
     s = sessions.start(Persona.ANALYST)
     now[0] = 11
     assert sessions.get(s.id) is None
+
+
+ACTORS = ("analyst-client", "supervisor-client")
+
+
+def erase_setup():
+    from supplychain.security.pii.model import PiiType
+    from supplychain.security.pii.vaults import InMemoryVault
+
+    vault = InMemoryVault()
+    tokens = {a: vault.tokenize(a, PiiType.CPF, "529.982.247-25") for a in ACTORS}
+    keep = vault.tokenize("analyst-client", PiiType.CPF, "111.444.777-35")
+    return vault, tokens, keep
+
+
+def test_supervisor_erases_a_cpf_for_every_actor():
+    from supplychain.bff.application.use_cases import EraseSubject
+
+    vault, tokens, keep = erase_setup()
+    erasure = EraseSubject(FakeTokens(), FakeVerifier(), vault, ACTORS)(
+        Sessions().start(Persona.SUPERVISOR), "529 982 247 25"
+    )
+    assert erasure.removed == 2
+    assert len(erasure.receipt) >= 16
+    assert all(vault.resolve(a, t) is None for a, t in tokens.items())
+    assert vault.resolve("analyst-client", keep) == "111.444.777-35"
+
+
+def test_analyst_cannot_erase_and_nothing_is_touched():
+    from supplychain.bff.application.errors import ErasureForbiddenError
+    from supplychain.bff.application.use_cases import EraseSubject
+
+    vault, tokens, _ = erase_setup()
+    with pytest.raises(ErasureForbiddenError):
+        EraseSubject(FakeTokens(), FakeVerifier(), vault, ACTORS)(
+            Sessions().start(Persona.ANALYST), "529.982.247-25"
+        )
+    assert all(vault.resolve(a, t) == "529.982.247-25" for a, t in tokens.items())
+
+
+@pytest.mark.parametrize("bad", ["529.982.247-26", "111.111.111-11", "abc", "", "<CPF_1>"])
+def test_erase_accepts_only_a_valid_cpf(bad):
+    from supplychain.bff.application.errors import InvalidCpfError
+    from supplychain.bff.application.use_cases import EraseSubject
+
+    class Spy:
+        calls = 0
+
+        def erase(self, actor, kind, value):
+            Spy.calls += 1
+
+    with pytest.raises(InvalidCpfError):
+        EraseSubject(FakeTokens(), FakeVerifier(), Spy(), ACTORS)(Sessions().start(Persona.SUPERVISOR), bad)
+    assert Spy.calls == 0
+
+
+def test_erasure_is_audited_with_a_receipt_and_without_the_cpf(caplog):
+    from supplychain.bff.application.use_cases import EraseSubject
+
+    caplog.set_level("INFO", logger="supplychain.audit")
+    vault, _, _ = erase_setup()
+    erasure = EraseSubject(FakeTokens(), FakeVerifier(), vault, ACTORS)(
+        Sessions().start(Persona.SUPERVISOR), "529.982.247-25"
+    )
+    assert erasure.receipt in caplog.text
+    assert "supervisor-client" in caplog.text
+    for fragment in ("529", "982", "247", "52998224725"):
+        assert fragment not in caplog.text
+
+
+def test_erase_fails_closed_when_identity_is_down():
+    from supplychain.bff.application.errors import IdentityUnavailableError
+    from supplychain.bff.application.use_cases import EraseSubject
+
+    class DownVerifier:
+        def verify(self, token):
+            raise ConnectionError("keycloak")
+
+    vault, tokens, _ = erase_setup()
+    with pytest.raises(IdentityUnavailableError):
+        EraseSubject(FakeTokens(), DownVerifier(), vault, ACTORS)(
+            Sessions().start(Persona.SUPERVISOR), "529.982.247-25"
+        )
+    assert all(vault.resolve(a, t) is not None for a, t in tokens.items())

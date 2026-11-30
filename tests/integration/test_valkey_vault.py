@@ -4,6 +4,7 @@ import os
 
 import pytest
 
+from supplychain.security.pii.errors import SecurityLayerUnavailableError
 from supplychain.security.pii.model import PiiType
 
 pytestmark = [
@@ -69,3 +70,30 @@ def test_a_token_never_moves_to_another_value_when_the_counter_would_expire():
     second = vault.tokenize(actor, PiiType.CPF, "111.444.777-35")
     assert second != first
     assert vault.resolve(actor, first) == "529.982.247-25"
+
+
+def test_eraser_can_delete_but_never_read_or_write_values(vaults):
+    import redis
+    from contract.test_vault_contract import valkey_vault
+
+    gateway, _, actor = vaults
+    eraser = valkey_vault(3600, "eraser")
+    token = gateway.tokenize(actor, PiiType.CPF, "529.982.247-25")
+    with pytest.raises(redis.exceptions.NoPermissionError):
+        eraser.client.get(f"pii:{actor}:rev:{token}")
+    with pytest.raises(redis.exceptions.NoPermissionError):
+        eraser.client.set(f"pii:{actor}:rev:{token}", b"x")
+    with pytest.raises(SecurityLayerUnavailableError):  # NOPERM inside the vault fails closed
+        eraser.tokenize(actor, PiiType.CPF, "111.444.777-35")
+    assert eraser.erase(actor, PiiType.CPF, "529.982.247-25") is True
+    assert gateway.resolve(actor, token) is None
+
+
+def test_bff_reveal_user_cannot_delete(vaults):
+    import redis
+    from contract.test_vault_contract import valkey_vault
+
+    gateway, _, actor = vaults
+    token = gateway.tokenize(actor, PiiType.CPF, "529.982.247-25")
+    with pytest.raises(redis.exceptions.NoPermissionError):
+        valkey_vault(3600, "bff").client.delete(f"pii:{actor}:rev:{token}")

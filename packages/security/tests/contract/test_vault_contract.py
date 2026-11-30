@@ -82,3 +82,43 @@ def test_ttl_expiry(make_vault):
     token = vault.tokenize(actor, PiiType.EMAIL, "a@example.com")
     time.sleep(1.3)
     assert vault.resolve(actor, token) is None
+
+
+def eraser_for(vault, ttl: int = 3600):
+    """The vault itself in memory; on Valkey, erasure goes through its own ACL user (delete, never read)."""
+    from supplychain.security.pii.vaults import InMemoryVault
+
+    return vault if isinstance(vault, InMemoryVault) else valkey_vault(ttl, "eraser")
+
+
+@pytest.mark.parametrize(
+    "form",
+    [
+        "52998224725",
+        "529 982 247 25",
+        "\uff15\uff12\uff19.\uff19\uff18\uff12.\uff12\uff14\uff17-\uff12\uff15",
+        " 529.982.247-25 ",
+    ],
+)
+def test_cpf_surface_forms_share_one_token(make_vault, form):
+    vault, actor = make_vault(3600), unique_actor()
+    token = vault.tokenize(actor, PiiType.CPF, "529.982.247-25")
+    assert vault.tokenize(actor, PiiType.CPF, form) == token
+    assert vault.resolve(actor, token) == "529.982.247-25"  # stored in the canonical form
+
+
+def test_erase_unlinks_the_token_and_its_number_is_never_reused(make_vault):
+    vault, actor = make_vault(3600), unique_actor()
+    token = vault.tokenize(actor, PiiType.CPF, "529.982.247-25")
+    other = vault.tokenize(actor, PiiType.CPF, "111.444.777-35")
+    assert eraser_for(vault).erase(actor, PiiType.CPF, "52998224725") is True  # any surface form
+    assert vault.resolve(actor, token) is None
+    assert vault.resolve(actor, other) == "111.444.777-35"  # nobody else is touched
+    again = vault.tokenize(actor, PiiType.CPF, "529.982.247-25")  # seen again later: a new token
+    assert again not in (token, other)
+    assert vault.resolve(actor, token) is None  # the erased token never points anywhere again
+
+
+def test_erasing_an_unknown_value_is_false(make_vault):
+    vault, actor = make_vault(3600), unique_actor()
+    assert eraser_for(vault).erase(actor, PiiType.CPF, "529.982.247-25") is False

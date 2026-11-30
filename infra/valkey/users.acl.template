@@ -6,3 +6,5 @@ user orchestrator on #${ORCHESTRATOR_HASH} resetchannels -@all +get +set +incrby
 user gateway on #${GATEWAY_HASH} resetchannels -@all +get +set +incrby +expire +ping +client|setinfo ~pii:*
 # bff: the supervisor's reveal — reads encrypted values (rev) and nothing else, never writes
 user bff on #${BFF_HASH} resetchannels -@all +get +ping +client|setinfo %R~pii:*:rev:*
+# eraser: the supervisor's erasure (LGPD Art. 18, VI) — finds a token by HMAC and deletes fwd/rev, never reads a value
+user eraser on #${ERASER_HASH} resetchannels -@all +get +del +ping +client|setinfo %RW~pii:*:fwd:* %W~pii:*:rev:*
