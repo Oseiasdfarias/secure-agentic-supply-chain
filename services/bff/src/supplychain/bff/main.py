@@ -1,0 +1,67 @@
+"""Composition root of the BFF: settings → Keycloak tokens, orchestrator client, vault (reveal) → API."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import httpx
+from fastapi import FastAPI
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from supplychain.bff.adapters.http_api import build_api
+from supplychain.bff.adapters.keycloak_tokens import KeycloakTokens
+from supplychain.bff.adapters.orchestrator_client import HttpOrchestrator
+from supplychain.bff.application.sessions import Sessions
+from supplychain.bff.application.use_cases import Chat, Reveal
+from supplychain.security.auth.jwks import JwksTokenVerifier
+from supplychain.security.logging_filter import install_for_service
+from supplychain.security.pii.valkey_vault import ValkeyVault, ValkeyVaultSettings
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="", extra="ignore", env_file=".env")
+
+    host: str = "127.0.0.1"
+    port: int = 8000
+    orchestrator_url: str = "http://127.0.0.1:8080"
+    keycloak_issuer: str = "http://localhost:8180/realms/supplychain"
+    keycloak_token_issuer: str = ""  # where to ask for tokens, if not the public issuer (inside compose)
+    keycloak_jwks_url: str = "http://localhost:8180/realms/supplychain/protocol/openid-connect/certs"
+    analyst_client_secret: SecretStr = SecretStr("")
+    supervisor_client_secret: SecretStr = SecretStr("")
+    llm_provider: str = "ollama"
+    request_timeout: float = 600.0
+    valkey_url: str = "redis://127.0.0.1:6379/0"
+    valkey_bff_password: SecretStr = SecretStr("")
+    vault_hmac_key: SecretStr = SecretStr("")
+    vault_aes_key: SecretStr = SecretStr("")
+    pseudonym_ttl_seconds: int = 2_592_000
+    web_dir: Path = Path("web/dist")
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    s = settings or Settings()
+    install_for_service()
+    secrets = {
+        "analyst": s.analyst_client_secret.get_secret_value(),
+        "supervisor": s.supervisor_client_secret.get_secret_value(),
+    }
+    tokens = KeycloakTokens(httpx.Client(timeout=10), s.keycloak_token_issuer or s.keycloak_issuer, secrets)
+    verifier = JwksTokenVerifier(
+        s.keycloak_issuer, s.keycloak_jwks_url, frozenset({"analyst-client", "supervisor-client"})
+    )
+    vault = ValkeyVault.connect(
+        ValkeyVaultSettings(
+            url=s.valkey_url,
+            username="bff",
+            password=s.valkey_bff_password.get_secret_value(),
+            hmac_key_b64=s.vault_hmac_key.get_secret_value(),
+            aes_key_b64=s.vault_aes_key.get_secret_value(),
+            ttl_seconds=s.pseudonym_ttl_seconds,
+        )
+    )
+    orchestrator = HttpOrchestrator(httpx.Client(base_url=s.orchestrator_url, timeout=s.request_timeout))
+    return build_api(
+        Sessions(), Chat(tokens, orchestrator), Reveal(tokens, verifier, vault), s.llm_provider, s.web_dir
+    )

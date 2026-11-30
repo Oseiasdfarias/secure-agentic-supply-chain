@@ -1,0 +1,127 @@
+import httpx
+from bff_fakes import FakeOrchestrator, FakeTokens, FakeVerifier, vault_with
+from fastapi.testclient import TestClient
+
+from supplychain.bff.adapters.http_api import build_api
+from supplychain.bff.adapters.keycloak_tokens import KeycloakTokens
+from supplychain.bff.adapters.orchestrator_client import HttpOrchestrator
+from supplychain.bff.application.model import Persona
+from supplychain.bff.application.sessions import Sessions
+from supplychain.bff.application.use_cases import Chat, Reveal
+from supplychain.security.auth.model import Credentials
+
+
+def client(orchestrator=None, provider="ollama"):
+    vault, token = vault_with()
+    tokens = FakeTokens()
+    api = build_api(
+        Sessions(),
+        Chat(tokens, orchestrator or FakeOrchestrator()),
+        Reveal(tokens, FakeVerifier(), vault),
+        provider,
+    )
+    return TestClient(api), token
+
+
+def start(c, persona):
+    response = c.post("/api/sessions", json={"persona": persona})
+    assert response.status_code == 200
+    return response
+
+
+def test_session_cookie_is_httponly_strict_and_holds_no_token():
+    c, _ = client()
+    cookie = start(c, "analyst").headers["set-cookie"].lower()
+    assert "httponly" in cookie
+    assert "samesite=strict" in cookie
+    assert "token" not in cookie
+
+
+def test_chat_needs_a_session():
+    c, _ = client()
+    assert c.post("/api/chat", json={"prompt": "oi"}).status_code == 401
+
+
+def test_unknown_session_is_401():
+    c, _ = client()
+    c.cookies.set("sid", "forged")
+    assert c.post("/api/chat", json={"prompt": "oi"}).status_code == 401
+
+
+def test_chat_returns_result_and_trace():
+    c, _ = client()
+    start(c, "analyst")
+    body = c.post("/api/chat", json={"prompt": "pedidos?"}).json()
+    assert body["result"] == "Pedido de <PERSON_1>"
+    assert body["trace"][0]["layer"] == "pii"
+
+
+def test_session_persona_cannot_be_changed():
+    orchestrator = FakeOrchestrator()
+    c, token = client(orchestrator)
+    start(c, "analyst")
+    c.post("/api/chat", json={"prompt": "oi", "persona": "supervisor"})
+    assert orchestrator.calls[0][1] == "analyst-token"
+    assert c.post("/api/reveal", json={"token": token, "persona": "supervisor"}).status_code == 403
+
+
+def test_supervisor_reveals_and_analyst_cannot():
+    c, token = client()
+    start(c, "supervisor")
+    assert c.post("/api/reveal", json={"token": token}).json() == {"token": token, "value": "Júlia Vieira"}
+    assert c.post("/api/reveal", json={"token": "<CPF_9>"}).status_code == 404
+    c2, token2 = client()
+    start(c2, "analyst")
+    body = c2.post("/api/reveal", json={"token": token2})
+    assert body.status_code == 403
+    assert "Júlia" not in body.text
+
+
+def test_orchestrator_down():
+    c, _ = client(FakeOrchestrator(error=httpx.ConnectError("refused 10.0.0.5")))
+    start(c, "analyst")
+    response = c.post("/api/chat", json={"prompt": "oi"})
+    assert response.status_code == 503
+    assert response.json() == {"error": "agent unavailable"}
+
+
+def test_config_flags_external_providers():
+    assert client(provider="ollama")[0].get("/api/config").json() == {
+        "provider": "ollama",
+        "synthetic_only": False,
+    }
+    assert client(provider="openai")[0].get("/api/config").json()["synthetic_only"] is True
+
+
+def test_unknown_persona_is_rejected():
+    c, _ = client()
+    assert c.post("/api/sessions", json={"persona": "admin"}).status_code == 422
+
+
+def test_keycloak_tokens_are_cached_until_expiry():
+    calls = []
+
+    def handler(request):
+        calls.append(request.content.decode())
+        return httpx.Response(200, json={"access_token": f"t{len(calls)}", "expires_in": 300})
+
+    tokens = KeycloakTokens(
+        httpx.Client(transport=httpx.MockTransport(handler)), "http://kc/realms/s", {"analyst": "secret"}
+    )
+    assert tokens.credentials(Persona.ANALYST) == Credentials("t1")
+    assert tokens.credentials(Persona.ANALYST) == Credentials("t1")
+    assert len(calls) == 1
+    assert "client_id=analyst-client" in calls[0]
+
+
+def test_orchestrator_client_sends_token_and_session_header():
+    seen = {}
+
+    def handler(request):
+        seen.update(request.headers)
+        return httpx.Response(200, json={"result": "ok", "trace": []})
+
+    orch = HttpOrchestrator(httpx.Client(transport=httpx.MockTransport(handler), base_url="http://o"))
+    assert orch.ask("oi", Credentials("abc"), "sess-1") == {"result": "ok", "trace": []}
+    assert seen["authorization"] == "Bearer abc"
+    assert seen["x-amzn-bedrock-agentcore-runtime-session-id"] == "sess-1"
