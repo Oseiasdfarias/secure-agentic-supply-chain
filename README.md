@@ -47,7 +47,12 @@
   • <a href="#getting-started">Getting started</a>
 </p>
 
-> **Status:** M7 done: a web panel (React + a FastAPI BFF that keeps every secret server-side) shows the security trace of each answer and lets the supervisor, and only the supervisor, reveal a pseudonym, with an audit line that never holds the value. M6: every service runs in a container on a network with **no route out**; the only exit is an allowlisting egress proxy (lab challenge F). M5: document questions go over **A2A** to a read-only kb-specialist that searches OpenSearch k-NN (the lab's index mapping); personal data is masked before indexing and poisoned documents are quarantined before any model sees them. M4: the agent remembers preferences across sessions in AgentCore-Memory-shaped storage that holds **only pseudonyms**, keyed by the token's identity. Every answer passes input and output guardrails that mirror the Bedrock Guardrail policy (prompt attack, denied words, content filters, credentials, discount-code regex) and carries a **security trace** that says what was blocked, masked or pseudonymized, without values. Brazilian personal data is pseudonymized with actor-scoped tokens before the LLM and kept encrypted in a Valkey vault; logs are anonymized; OAuth2 scopes are checked per tool. `tests/attacks` turns the threat table into tests. The sections below describe the **target design**, implemented step by step across milestones M1–M7 (see the [Roadmap](#roadmap)).
+> **Status:** the system is complete (M0–M7); the documentation site (M8) is next. All six challenges of the AWS lab run locally, each with security added on top: Bedrock-style guardrails with a security trace, Brazilian personal data pseudonymized before the LLM, OAuth2 scopes per tool, memory that holds only pseudonyms, a knowledge base that quarantines poisoned documents, and containers with no route out except an allowlisting egress proxy. [`tests/attacks`](tests/attacks/) turns the threat table into tests.
+
+<p align="center">
+  <img src="docs/img/panel-demo.gif" alt="The panel: a prompt injection is blocked before the model; a CPF reaches the model as a pseudonym and the supervisor reveals it; the security trace lists what every layer did" width="900">
+</p>
+<p align="center"><sub>A prompt injection is blocked before the model. A typed CPF reaches the model only as <code>&lt;CPF_1&gt;</code>, and only the supervisor can reveal it (audited). The security trace lists what every layer did, without values. All data is synthetic.</sub></p>
 
 ## Why
 
