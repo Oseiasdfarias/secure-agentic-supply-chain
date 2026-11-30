@@ -1,0 +1,37 @@
+<div class="dg">
+<div class="dg-title">Arquitetura local <small>Docker Compose · uma máquina</small></div>
+<div class="dg-zone user"><span class="dg-zl">NAVEGADOR · sem segredos</span>
+<div class="dg-row">
+<div class="dg-node"><div class="dg-ico amber">{{icon:material/account-group}}</div><div><div class="dg-name">Analista · Supervisor</div><div class="dg-sub">persona escolhida no painel</div></div></div>
+</div></div>
+<div class="dg-link"><span>HTTPS · só o cookie de sessão</span></div>
+<div class="dg-zone private"><span class="dg-zl">REDE PRIVADA · sem rota de saída · sem DNS externo</span>
+<div class="dg-row">
+<div class="dg-node"><div class="dg-ico white">{{logo:programming-framework-react}}</div><div><div class="dg-name">Painel + BFF</div><div class="dg-sub">React · FastAPI · segredos das personas</div></div></div>
+<div class="dg-node"><div class="dg-ico white">{{logo:brand-keycloak}}</div><div><div class="dg-name">Keycloak</div><div class="dg-sub">OAuth2 client credentials · escopos</div></div></div>
+</div>
+<div class="dg-link"><span>Bearer JWT · cabeçalho de sessão do AgentCore</span></div>
+<div class="dg-zone agents"><span class="dg-zl">AGENTES</span>
+<div class="dg-row">
+<div class="dg-node"><div class="dg-ico blue">{{icon:material/robot-outline}}</div><div><div class="dg-name">Orquestrador</div><div class="dg-sub">Strands · guardrails · pseudonimizador · memória</div></div></div>
+<div class="dg-node"><div class="dg-ico blue">{{icon:material/book-search-outline}}</div><div><div class="dg-name">Especialista KB</div><div class="dg-sub">A2A · uma ferramenta somente leitura</div></div></div>
+</div></div>
+<div class="dg-link"><span>MCP · A2A · token de quem perguntou repassado</span></div>
+<div class="dg-row">
+<div class="dg-node"><div class="dg-ico white">{{logo:brand-mcp}}</div><div><div class="dg-name">Gateway de ferramentas</div><div class="dg-sub">MCP · escopo por ferramenta · resolve pseudônimos</div></div></div>
+<div class="dg-node"><div class="dg-ico white">{{logo:brand-valkey}}</div><div><div class="dg-name">Cofre de pseudônimos</div><div class="dg-sub">Valkey · AES-GCM · ACL por serviço</div></div></div>
+<div class="dg-node"><div class="dg-ico white">{{logo:brand-opensearch}}</div><div><div class="dg-name">Índice vetorial</div><div class="dg-sub">OpenSearch k-NN · trechos mascarados</div></div></div>
+<div class="dg-node"><div class="dg-ico teal">{{icon:material/database-clock-outline}}</div><div><div class="dg-name">Memória</div><div class="dg-sub">eventos + registros · só pseudônimos</div></div></div>
+</div>
+</div>
+<div class="dg-link amber"><span>proxy HTTP(S) · a única saída</span></div>
+<div class="dg-zone danger"><span class="dg-zl">SAÍDA · nega por padrão</span>
+<div class="dg-row">
+<div class="dg-node"><div class="dg-ico white">{{logo:onprem-network-envoy}}</div><div><div class="dg-name">Proxy de saída</div><div class="dg-sub">2 destinos · host + porta fixados</div></div></div>
+</div></div>
+<div class="dg-link amber"><span>endpoint do modelo · OpenAI :443</span></div>
+<div class="dg-row">
+<div class="dg-node"><div class="dg-ico white">{{logo:brand-ollama}}</div><div><div class="dg-name">Ollama (na máquina)</div><div class="dg-sub">qwen2.5:3b · bge-m3 · via relay</div></div></div>
+<div class="dg-node"><div class="dg-ico white">{{logo:brand-openai}}</div><div><div class="dg-name">OpenAI (opcional)</div><div class="dg-sub">só dados sintéticos</div></div></div>
+</div>
+</div>

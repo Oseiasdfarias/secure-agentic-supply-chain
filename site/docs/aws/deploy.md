@@ -87,13 +87,14 @@ Write down the **discovery URL** (`https://cognito-idp.$REGION.amazonaws.com/$PO
 
     ElastiCache for Valkey, serverless or a small cluster, in the private subnets:
     - TLS in transit, and encryption at rest with the KMS key;
-    - three **RBAC users** that reproduce the local access rules:
+    - four **RBAC users** that reproduce the local access rules:
 
     | User | Access string |
     |---|---|
     | `orchestrator` | `on -@all +get +set +incrby +expire %RW~pii:*:fwd:* %RW~pii:*:seq:* %W~pii:*:rev:*` |
     | `gateway` | `on -@all +get +set +incrby +expire ~pii:*` |
     | `bff` | `on -@all +get %R~pii:*:rev:*` |
+    | `eraser` | `on -@all +get +del %RW~pii:*:fwd:* %W~pii:*:rev:*` |
 
     Keep snapshots off, or keep them for less than the token expiry.
 

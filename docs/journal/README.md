@@ -34,3 +34,4 @@ A running record of **how** this project was built, written while each step is i
 | M7 | 01 | [A panel that shows the security working](m7/01-panel-and-bff.md) | 2026-11-29 |
 | M8 | 01 | [A documentation site that explains the system](m8/01-docs-site.md) | 2026-11-30 |
 | M9 | 01 | [Erasure on request](m9/01-erasure-on-request.md) | 2026-11-30 |
+| M9 | 02 | [The documentation site in Brazilian Portuguese](m9/02-docs-in-portuguese.md) | 2026-11-30 |

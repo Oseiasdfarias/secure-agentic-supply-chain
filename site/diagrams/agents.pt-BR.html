@@ -1,0 +1,19 @@
+<div class="dg"><div class="dg-title">Orquestrador e especialista <small>cada agente com as suas próprias ferramentas e permissões</small></div>
+<div class="dg-row">
+<div class="dg-node"><div class="dg-ico amber">{{icon:material/account-question-outline}}</div><div><div class="dg-name">Pergunta</div><div class="dg-sub">vinda do painel, com o token da persona</div></div></div>
+</div>
+<div class="dg-link "><span>Bearer JWT</span></div>
+<div class="dg-zone agents"><span class="dg-zl">ORQUESTRADOR · LOOP DO LLM</span><div class="dg-row">
+<div class="dg-node"><div class="dg-ico blue">{{icon:material/robot-outline}}</div><div><div class="dg-name">Orquestrador</div><div class="dg-sub">planeja · chama ferramentas · responde</div></div></div>
+</div></div>
+<div class="dg-link both"><span>MCP · A2A · token de quem perguntou</span></div>
+<div class="dg-cols">
+<div class="dg-zone private"><span class="dg-zl">FERRAMENTAS · MCP</span><div class="dg-row">
+<div class="dg-node"><div class="dg-ico white">{{logo:brand-mcp}}</div><div><div class="dg-name">Gateway de ferramentas</div><div class="dg-sub">estoque · fornecedores · qualidade · pedidos · reposição</div></div></div>
+<div class="dg-node"><div class="dg-ico teal">{{icon:material/database-outline}}</div><div><div class="dg-name">Dados de negócio</div><div class="dg-sub">valores reais, atrás do gateway</div></div></div>
+</div></div>
+<div class="dg-zone agents"><span class="dg-zl">ESPECIALISTA · A2A</span><div class="dg-row">
+<div class="dg-node"><div class="dg-ico blue">{{icon:material/book-search-outline}}</div><div><div class="dg-name">Especialista KB</div><div class="dg-sub">loop do LLM · agent card</div></div></div>
+<div class="dg-node"><div class="dg-ico teal">{{icon:material/magnify-scan}}</div><div><div class="dg-name">search_knowledge_base</div><div class="dg-sub">a sua única ferramenta · somente leitura</div></div></div>
+</div></div>
+</div></div>

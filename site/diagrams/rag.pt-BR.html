@@ -1,0 +1,22 @@
+<div class="dg"><div class="dg-title">Geração aumentada por recuperação <small>documentos são entrada não confiável, duas vezes</small></div>
+<div class="dg-cols">
+<div class="dg-zone private"><span class="dg-zl">INGESTÃO · uma vez por sincronização</span>
+<div class="dg-node"><div class="dg-ico teal">{{icon:material/file-document-multiple-outline}}</div><div><div class="dg-name">Documentos</div><div class="dg-sub">políticas · procedimentos · contratos</div></div></div>
+<div class="dg-link "><span>dividir por seção</span></div>
+<div class="dg-node"><div class="dg-ico teal">{{icon:material/shield-check-outline}}</div><div><div class="dg-name">Guardrail por seção</div><div class="dg-sub">no texto bruto, antes do mascaramento</div></div></div>
+<div class="dg-row" style="margin:8px 0"><span class="dg-tag bad">segredos · palavra proibida → não indexa</span><span class="dg-tag bad">injeção → todos os trechos sinalizados</span></div>
+<div class="dg-link "><span>mascarar dados pessoais</span></div>
+<div class="dg-node"><div class="dg-ico blue">{{icon:material/vector-polyline}}</div><div><div class="dg-name">Embedding</div><div class="dg-sub">1.024 dimensões · bge-m3 / Titan V2</div></div></div>
+<div class="dg-link "><span>upsert</span></div>
+<div class="dg-node"><div class="dg-ico white">{{logo:brand-opensearch}}</div><div><div class="dg-name">Índice k-NN</div><div class="dg-sub">HNSW · produto interno</div></div></div>
+</div>
+<div class="dg-zone agents"><span class="dg-zl">RECUPERAÇÃO · a cada pergunta</span>
+<div class="dg-node"><div class="dg-ico amber">{{icon:material/account-question-outline}}</div><div><div class="dg-name">Pergunta</div><div class="dg-sub">vinda do orquestrador, via A2A</div></div></div>
+<div class="dg-link "><span>embedding · trechos mais próximos</span></div>
+<div class="dg-node"><div class="dg-ico white">{{logo:brand-opensearch}}</div><div><div class="dg-name">Melhores trechos</div><div class="dg-sub">título · subtítulo · texto</div></div></div>
+<div class="dg-link "><span>guardrail por trecho</span></div>
+<div class="dg-node"><div class="dg-ico teal">{{icon:material/shield-check-outline}}</div><div><div class="dg-name">Triagem</div><div class="dg-sub">título, subtítulo e texto juntos</div></div></div>
+<div class="dg-row" style="margin:8px 0"><span class="dg-tag bad">sinalizado → quarentena</span><span class="dg-tag bad">sensível → retido</span></div>
+<div class="dg-link "><span>limpo</span></div>
+<div class="dg-node"><div class="dg-ico blue">{{icon:material/code-tags}}</div><div><div class="dg-name">&lt;document&gt; como dados</div><div class="dg-sub">delimitador neutralizado dentro do texto</div></div></div>
+</div></div></div>

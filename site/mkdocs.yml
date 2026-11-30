@@ -6,6 +6,34 @@ repo_name: secure-agentic-supply-chain
 edit_uri: ""
 docs_dir: docs
 site_dir: build
+plugins:
+  - search:
+      lang: [en, pt]
+  - i18n:
+      docs_structure: suffix  # page.md in English, page.pt-BR.md in Portuguese
+      fallback_to_default: true
+      reconfigure_material: true
+      languages:
+        - locale: en
+          name: English
+          default: true
+          build: true
+        - locale: pt-BR
+          name: Português (Brasil)
+          build: true
+          site_description: Um sistema multiagente local, pronto para o AgentCore, com segurança e privacidade (LGPD) desde o projeto.
+          nav_translations:
+            Overview: Visão geral
+            How it works: Como funciona
+            Architecture: Arquitetura
+            Agentic AI techniques: Técnicas de IA agêntica
+            Security: Segurança
+            Technologies: Tecnologias
+            On AWS: Na AWS
+            AWS services: Serviços da AWS
+            Deploy to AWS: Implantar na AWS
+            Run locally: Rodar localmente
+            Decisions and limitations: Decisões e limitações
 hooks:
   - hooks/assets.py
   - hooks/diagrams.py

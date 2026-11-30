@@ -1,0 +1,20 @@
+<div class="dg"><div class="dg-title">Memória <small>modelo do AgentCore Memory · só pseudônimos</small></div>
+<div class="dg-cols">
+<div class="dg-zone private"><span class="dg-zl">GRAVAÇÃO · depois de cada resposta</span>
+<div class="dg-node"><div class="dg-ico teal">{{icon:material/message-text-outline}}</div><div><div class="dg-name">Turno liberado</div><div class="dg-sub">já pseudonimizado</div></div></div>
+<div class="dg-row" style="margin:8px 0"><span class="dg-tag bad">bloqueado ou sinalizado → não é guardado</span></div>
+<div class="dg-link "><span>evento · ator + sessão</span></div>
+<div class="dg-node"><div class="dg-ico teal">{{icon:material/database-clock-outline}}</div><div><div class="dg-name">Eventos de curto prazo</div><div class="dg-sub">expiram com os pseudônimos (30 dias)</div></div></div>
+<div class="dg-link amber"><span>depois · um worker · fila limitada</span></div>
+<div class="dg-node"><div class="dg-ico blue">{{icon:material/brain}}</div><div><div class="dg-name">Extrator com LLM</div><div class="dg-sub">FACT · PREFERENCE · SUMMARY</div></div></div>
+<div class="dg-link "><span>guardrail + pseudonimizador</span></div>
+<div class="dg-node"><div class="dg-ico teal">{{icon:material/database-lock-outline}}</div><div><div class="dg-name">Registros de longo prazo</div><div class="dg-sub">semântica · preferências · resumo</div></div></div>
+</div>
+<div class="dg-zone agents"><span class="dg-zl">LEITURA · antes de cada resposta</span>
+<div class="dg-node"><div class="dg-ico amber">{{icon:material/key-variant}}</div><div><div class="dg-name">Ator vindo do token</div><div class="dg-sub">nunca do corpo da requisição</div></div></div>
+<div class="dg-link "><span>recuperação</span></div>
+<div class="dg-node"><div class="dg-ico teal">{{icon:material/history}}</div><div><div class="dg-name">Histórico</div><div class="dg-sub">turnos recentes desta sessão</div></div></div>
+<div class="dg-node"><div class="dg-ico teal">{{icon:material/database-search-outline}}</div><div><div class="dg-name">Notas</div><div class="dg-sub">os principais registros deste ator</div></div></div>
+<div class="dg-link "><span>para o prompt</span></div>
+<div class="dg-node"><div class="dg-ico blue">{{icon:material/code-tags}}</div><div><div class="dg-name">Bloco &lt;memory&gt;</div><div class="dg-sub">declarado como dados · não pode ser fechado por dentro</div></div></div>
+</div></div></div>

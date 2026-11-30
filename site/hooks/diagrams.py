@@ -1,6 +1,7 @@
 """HTML/CSS diagrams and inline SVG icons, resolved before Markdown runs.
 
-{{diagram:name}}          -> the contents of site/diagrams/name.html (tokens inside are resolved too)
+{{diagram:name}}          -> the contents of site/diagrams/name.html (tokens inside are resolved too);
+                             on a translated build, name.<locale>.html when it exists (name.pt-BR.html)
 {{icon:material/robot}}   -> the SVG of that icon from Material's icon set (inherits the text colour)
 {{logo:aws-ml-bedrock}}   -> <img> of a project icon (docs/diagrams/icons/<name>.png), path-independent
 """
@@ -22,13 +23,18 @@ def _svg(name: str) -> str:
     return svg.replace("<svg ", '<svg class="dg-svg" aria-hidden="true" ', 1)
 
 
-def _resolve(text: str, base: str, depth: int = 0) -> str:
+def _diagram(name: str, locale: str | None) -> Path:
+    translated = DIAGRAMS / f"{name}.{locale}.html"
+    return translated if locale and translated.is_file() else DIAGRAMS / f"{name}.html"
+
+
+def _resolve(text: str, base: str, locale: str | None = None, depth: int = 0) -> str:
     def sub(m: re.Match[str]) -> str:
         kind, name = m.groups()
         if kind == "diagram":
             if depth > MAX_DEPTH:
                 raise ValueError("diagrams nested too deep")
-            return _resolve((DIAGRAMS / f"{name}.html").read_text(), base, depth + 1)
+            return _resolve(_diagram(name, locale).read_text(), base, locale, depth + 1)
         if kind == "icon":
             return _svg(name)
         return f'<img src="{base}assets/icons/{name}.png" alt="">'
@@ -38,4 +44,5 @@ def _resolve(text: str, base: str, depth: int = 0) -> str:
 
 def on_page_markdown(markdown, page, config, files):
     base = urlsplit(config["site_url"] or "/").path or "/"
-    return _resolve(markdown, base if base.endswith("/") else base + "/")
+    locale = getattr(page.file, "locale_alternate_of", None)  # the language being built (mkdocs-static-i18n)
+    return _resolve(markdown, base if base.endswith("/") else base + "/", locale)
