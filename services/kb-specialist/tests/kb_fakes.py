@@ -27,6 +27,10 @@ class InMemoryVectorStore:
     def ensure_index(self):
         self.ensured += 1
 
+    def replace_all(self):
+        self.ensured += 1
+        self.rows.clear()
+
     def upsert(self, chunks, vectors):
         for chunk, vector in zip(chunks, vectors, strict=True):
             self.rows[chunk.id] = (chunk, vector)
@@ -42,21 +46,30 @@ def masker():
     """The ingestion masker: the real Presidio-free test detector, every type masked."""
     from orchestrator_fakes import SimpleDetector
 
+    from supplychain.kb_specialist.application.masking import PlausibleNames
     from supplychain.security.pii.model import PiiType
     from supplychain.security.pii.policy import Action, DataPolicy
     from supplychain.security.pii.service import Pseudonymizer
     from supplychain.security.pii.vaults import InMemoryVault
 
-    p = Pseudonymizer(SimpleDetector(), InMemoryVault(), DataPolicy(dict.fromkeys(PiiType, Action.MASK)))
+    p = Pseudonymizer(
+        PlausibleNames(SimpleDetector()), InMemoryVault(), DataPolicy(dict.fromkeys(PiiType, Action.MASK))
+    )
     return lambda text: p.pseudonymize(text, "kb-ingest").text
+
+
+def ingest(store, mask=None):
+    from orchestrator_fakes import guardrails
+
+    from supplychain.kb_specialist.application.ingest import IngestDocuments
+
+    return IngestDocuments(FakeEmbedder(), store, mask or masker(), guardrails()[1])
 
 
 def ingested_store():
     """The real KB documents, chunked and masked, in the in-memory store."""
     from pathlib import Path
 
-    from supplychain.kb_specialist.application.ingest import IngestDocuments
-
     store = InMemoryVectorStore()
-    IngestDocuments(FakeEmbedder(), store, masker())(Path(__file__).resolve().parents[3] / "data" / "kb")
+    ingest(store)(Path(__file__).resolve().parents[3] / "data" / "kb")
     return store

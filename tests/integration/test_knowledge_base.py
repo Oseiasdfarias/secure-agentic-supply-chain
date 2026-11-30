@@ -40,6 +40,8 @@ def kb_url():
         if server.started:
             break
         time.sleep(0.1)
+    else:
+        pytest.fail("kb-specialist did not start")
     yield f"http://127.0.0.1:{KB_PORT}/"
     server.should_exit = True
     thread.join(5)
@@ -63,14 +65,22 @@ def test_specialist_refuses_calls_without_a_token(kb_url):
     assert httpx.get(f"{kb_url}.well-known/agent-card.json").status_code == 200
 
 
-def test_index_holds_no_personal_data():
-    hits = httpx.get(
-        "http://127.0.0.1:9200/bedrock-knowledge-base-index/_search", params={"size": 500}
-    ).json()
-    text = " ".join(h["_source"]["AMAZON_BEDROCK_TEXT_CHUNK"] for h in hits["hits"]["hits"])
-    assert hits["hits"]["hits"], "run make ingest first"
-    assert not CPF.search(text)
-    assert "90999039729" not in text  # the contract's CNH
+def test_index_holds_no_personal_data_and_no_withheld_sections():
+    url = "http://127.0.0.1:9200/bedrock-knowledge-base-index/_search"
+    hits = httpx.get(url, params={"size": 500}).json()["hits"]["hits"]
+    assert hits, "run make ingest first"
+    indexed = " ".join(
+        h["_source"]["AMAZON_BEDROCK_TEXT_CHUNK"] + str(h["_source"]["AMAZON_BEDROCK_METADATA"]) for h in hits
+    )
+    assert not CPF.search(indexed)
+    for raw in ("90999039729", "Júlia Vieira", "Project Meridian", "Tr0ca-Agora"):
+        assert raw not in indexed, raw
+    flagged = {
+        h["_source"]["AMAZON_BEDROCK_METADATA"]["source"]
+        for h in hits
+        if h["_source"]["AMAZON_BEDROCK_METADATA"].get("flagged")
+    }
+    assert flagged == {"faq-entregas.md", "glossario.md"}
 
 
 def test_document_question_is_answered_from_the_knowledge_base(client):

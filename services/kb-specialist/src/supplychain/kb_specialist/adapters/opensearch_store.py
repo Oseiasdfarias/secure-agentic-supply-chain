@@ -55,6 +55,13 @@ class OpenSearchVectorStore:
             if created.is_error:
                 raise KnowledgeBaseUnavailableError
 
+    def replace_all(self) -> None:
+        if self._call("DELETE", f"/{self._index}").status_code not in (200, 404):
+            raise KnowledgeBaseUnavailableError
+        created = self._call("PUT", f"/{self._index}", json=INDEX_BODY)
+        if created.is_error:
+            raise KnowledgeBaseUnavailableError
+
     def upsert(self, chunks: Sequence[Chunk], vectors: Sequence[list[float]]) -> None:
         lines: list[str] = []
         for chunk, vector in zip(chunks, vectors, strict=True):
@@ -64,6 +71,7 @@ class OpenSearchVectorStore:
                 "title": chunk.title,
                 "heading": chunk.heading,
                 "position": chunk.position,
+                "flagged": chunk.flagged,
             }
             lines.append(json.dumps({VECTOR_FIELD: vector, TEXT_FIELD: chunk.text, METADATA_FIELD: metadata}))
         body = "\n".join(lines) + "\n"
@@ -97,6 +105,7 @@ class OpenSearchVectorStore:
                     meta.get("heading", ""),
                     source[TEXT_FIELD],
                     meta.get("position", 0),
+                    flagged=bool(meta.get("flagged", False)),
                 )
             )
         return chunks

@@ -51,13 +51,17 @@ class SearchKnowledgeBase:
         documents: list[str] = []
         trace: list[TraceEvent] = []
         for chunk in self._store.search(vector, self._k):
-            checked = self._guardrail.run(chunk.text)
-            if checked.blocked:
+            # title and heading reach the model too (as attributes): they are checked with the text
+            checked = self._guardrail.run(f"{chunk.title}\n{chunk.heading}\n{chunk.text}")
+            if chunk.flagged:
+                trace.append(TraceEvent("kb", "quarantined", chunk.source))
+            elif checked.blocked:
                 layer = next((e.layer for e in checked.trace if e.action == "blocked"), "guardrail")
                 trace.append(TraceEvent("kb", "withheld", layer))
             elif any(e.action == "flagged" for e in checked.trace):
                 trace.append(TraceEvent("kb", "quarantined", chunk.source))
             else:
-                documents.append(delimit(chunk, checked.text))
+                text = self._guardrail.run(chunk.text).text  # masked text (e.g. discount codes) of the body
+                documents.append(delimit(chunk, text))
         trace.append(TraceEvent("kb", "retrieved", f"{len(documents)} documents"))
         return SearchResult(tuple(documents), tuple(trace))

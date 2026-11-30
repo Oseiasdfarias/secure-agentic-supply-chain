@@ -17,6 +17,10 @@ class Embedder(Protocol):
 class VectorStore(Protocol):
     def ensure_index(self) -> None: ...
 
+    def replace_all(self) -> None:
+        """Start a full sync from an empty index (removed text must not survive in old chunks)."""
+        ...
+
     def upsert(self, chunks: Sequence[Chunk], vectors: Sequence[list[float]]) -> None: ...
 
     def search(self, vector: list[float], k: int) -> list[Chunk]:

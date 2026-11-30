@@ -66,3 +66,19 @@ Show the poisoned FAQ next to the trace (`kb quarantined faq-entregas.md`), and 
 
 ## Next
 M6: internal Docker networks and one egress proxy.
+
+## Review fix pass
+The independent review ran read-only checks against the live index and found an Important gap. Spans that spaCy labelled PERSON were masked, "Project Meridian" among them, so the word filter never saw the words it looks for and the confidential section was served. The same over-masking erased "Doze meses" and other facts. The fixes, each tested first:
+- At ingestion the guardrail runs per section on the **raw** text. Blocked sections are never indexed, and the chunks of a flagged section are all stored `flagged`, so a split payload is still caught.
+- KB masking keeps only name-shaped PERSON findings (`PlausibleNames`), and titles are masked too.
+- At retrieval the guardrail checks title + heading + text, which catches an injection placed in a heading.
+- Each ingestion is a full sync, so removed text can't survive in old chunks.
+- Orchestrator side:
+  - a failed specialist task becomes "knowledge base unavailable";
+  - the token goes only to an agent card on the configured origin.
+- Hardening: the embedder wraps unexpected responses, and the extraction worker survives a broken trace.
+- On the live index:
+  - removed: "Project Meridian", CPF, CNH and the name;
+  - kept: "Doze meses";
+  - `<PERSON>` masks: 13 → 6;
+  - flagged at ingestion: both poisoned documents.

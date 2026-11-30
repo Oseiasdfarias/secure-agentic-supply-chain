@@ -19,6 +19,17 @@ from supplychain.security.guardrails.delimit import neutralize_tag
 
 logger = logging.getLogger(__name__)
 UNAVAILABLE = "knowledge base unavailable"
+FAILED_ANSWERS = {"", "agent execution failed"}  # what the A2A client returns when the remote task failed
+
+
+def same_origin(configured: str, announced: str) -> bool:
+    """The agent card says where to send messages; the caller's token only goes to the configured origin."""
+    a, b = httpx.URL(configured), httpx.URL(announced)
+    return (a.scheme, a.host, a.port) == (b.scheme, b.host, b.port)
+
+
+class UntrustedAgentCardError(Exception):
+    pass
 
 
 class A2AKnowledgeBase:
@@ -38,6 +49,9 @@ class A2AKnowledgeBase:
                 timeout=int(self._timeout),
                 client_config=ClientConfig(httpx_client=http, streaming=False),
             )
+            card = await remote.get_agent_card()
+            if not same_origin(self._url, card.url):  # a wrong or hostile card must not receive the token
+                raise UntrustedAgentCardError
             return str(await remote.invoke_async(question)).strip()
 
 
@@ -56,6 +70,9 @@ def kb_tool(
             answer = await kb.ask(question, credentials)
         except Exception as e:  # the specialist or its store is down: say so, never the details
             logger.error("knowledge base unavailable: %s", type(e).__name__)
+            return UNAVAILABLE
+        if answer.strip().lower() in FAILED_ANSWERS:
+            logger.error("knowledge base unavailable: the specialist's task failed")
             return UNAVAILABLE
         return f"<kb_answer>\n{neutralize_tag(answer, 'kb_answer')}\n</kb_answer>"
 

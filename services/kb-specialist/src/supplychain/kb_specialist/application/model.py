@@ -13,6 +13,8 @@ class Chunk:
     heading: str  # the section the text belongs to
     text: str
     position: int = 0  # order inside the document
+    section: int = 0  # index of the section it came from (chunks of one section share it)
+    flagged: bool = False  # its section looked like a prompt attack at ingestion: quarantined on retrieval
 
     @property
     def id(self) -> str:

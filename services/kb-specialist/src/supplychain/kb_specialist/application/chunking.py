@@ -46,10 +46,10 @@ def chunk_markdown(source: str, text: str, max_chars: int = MAX_CHARS) -> list[C
         elif line.strip():
             sections.append(("", [line]))
     chunks: list[Chunk] = []
-    for heading, lines in sections:
+    for number, (heading, lines) in enumerate(sections):
         body = "\n".join(lines).strip()
         if not body:  # a heading with nothing under it (a title right before a subsection)
             continue
         for part in _split(body, max_chars):
-            chunks.append(Chunk(source, title or source, heading, part, len(chunks)))
+            chunks.append(Chunk(source, title or source, heading, part, len(chunks), section=number))
     return chunks

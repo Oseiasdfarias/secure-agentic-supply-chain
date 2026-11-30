@@ -77,3 +77,20 @@ def test_failed_extraction_trace_is_logged(caplog):
     scheduler.schedule("a", "s1")
     scheduler.flush()
     assert "extraction_failed" in caplog.text
+
+
+def test_the_worker_survives_a_broken_trace():
+    calls, done = [], threading.Event()
+
+    def extract(actor, session):
+        calls.append(session)
+        if session == "bad":
+            return 42  # not iterable: must not kill the only worker
+        done.set()
+        return []
+
+    scheduler = ThreadExtractionScheduler(extract, delay_seconds=0)
+    scheduler.schedule("a", "bad")
+    scheduler.schedule("a", "good")
+    assert done.wait(2)
+    assert calls == ["bad", "good"]

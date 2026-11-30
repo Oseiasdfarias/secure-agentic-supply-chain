@@ -23,6 +23,7 @@ from supplychain.kb_specialist.adapters.ollama_embedder import OllamaEmbedder
 from supplychain.kb_specialist.adapters.opensearch_store import OpenSearchVectorStore
 from supplychain.kb_specialist.adapters.strands_specialist import make_specialist
 from supplychain.kb_specialist.application.ingest import IngestDocuments
+from supplychain.kb_specialist.application.masking import PlausibleNames
 from supplychain.kb_specialist.application.search import SearchKnowledgeBase
 from supplychain.security.auth.jwks import JwksTokenVerifier
 from supplychain.security.auth.middleware import BearerAuthMiddleware
@@ -89,11 +90,13 @@ def ingest(s: Settings) -> int:
     """The local "data source sync": every type of personal data is masked before indexing."""
     store, embedder = store_and_embedder(s)
     masking = Pseudonymizer(
-        PresidioDetector(), InMemoryVault(), DataPolicy(dict.fromkeys(PiiType, Action.MASK))
+        PlausibleNames(PresidioDetector()), InMemoryVault(), DataPolicy(dict.fromkeys(PiiType, Action.MASK))
     )
-    return IngestDocuments(embedder, store, lambda text: masking.pseudonymize(text, "kb-ingest").text)(
-        s.kb_documents_path
-    )
+
+    def mask(text: str) -> str:
+        return masking.pseudonymize(text, "kb-ingest").text
+
+    return IngestDocuments(embedder, store, mask, output_guardrail(s))(s.kb_documents_path)
 
 
 async def ping(request: Request) -> JSONResponse:

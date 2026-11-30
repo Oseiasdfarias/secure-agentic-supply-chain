@@ -66,12 +66,11 @@ class ThreadExtractionScheduler:
         with self._run_lock:
             try:
                 trace = self._extract(actor_id, session_id)
-            except Exception as e:  # logged by type only: the message may carry conversation text
+                for event in trace or ():
+                    if getattr(event, "action", "") == "extraction_failed":
+                        logger.error("memory extraction_failed: %s", event.detail)
+            except Exception as e:  # logged by type only; never kills the only worker thread
                 logger.error("memory extraction failed: %s", type(e).__name__)
-                return
-        for event in trace or ():
-            if getattr(event, "action", "") == "extraction_failed":
-                logger.error("memory extraction_failed: %s", event.detail)
 
     def flush(self) -> None:
         """Run every pending extraction now, in the caller's thread (tests and shutdown)."""

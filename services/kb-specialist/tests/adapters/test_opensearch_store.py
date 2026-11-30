@@ -56,7 +56,13 @@ def test_upsert_uses_bulk_with_stable_ids_and_lab_fields():
     assert doc == {
         "bedrock-kb-vector": [0.1, 0.2],
         "AMAZON_BEDROCK_TEXT_CHUNK": "texto",
-        "AMAZON_BEDROCK_METADATA": {"source": "a.md", "title": "T", "heading": "H", "position": 0},
+        "AMAZON_BEDROCK_METADATA": {
+            "source": "a.md",
+            "title": "T",
+            "heading": "H",
+            "position": 0,
+            "flagged": False,
+        },
     }
 
 
@@ -98,3 +104,22 @@ def test_embedder_normalises_and_batches():
     vectors = OllamaEmbedder(client, "bge-m3").embed(["a", "b"])
     assert vectors == [[0.6, 0.8], [0.0, 1.0]]
     assert calls[0][1:] == ("/api/embed", {"model": "bge-m3", "input": ["a", "b"]})
+
+
+def test_embedder_garbage_is_kb_unavailable():
+    _, client = recorder(lambda r: httpx.Response(200, json={"oops": 1}))
+    with pytest.raises(KnowledgeBaseUnavailableError):
+        OllamaEmbedder(client, "bge-m3").embed(["a"])
+
+
+def test_replace_all_recreates_the_index():
+    calls, client = recorder(lambda r: httpx.Response(200, json={}))
+    OpenSearchVectorStore(client, "kb").replace_all()
+    assert [(m, p) for m, p, _ in calls][:2] == [("DELETE", "/kb"), ("PUT", "/kb")]
+
+
+def test_flagged_survives_the_round_trip():
+    meta = {"source": "a.md", "title": "T", "heading": "H", "position": 0, "flagged": True}
+    hit = {"_source": {"AMAZON_BEDROCK_TEXT_CHUNK": "t", "AMAZON_BEDROCK_METADATA": meta}}
+    _, client = recorder(lambda r: httpx.Response(200, json={"hits": {"hits": [hit]}}))
+    assert OpenSearchVectorStore(client, "kb").search([0.1], 1)[0].flagged

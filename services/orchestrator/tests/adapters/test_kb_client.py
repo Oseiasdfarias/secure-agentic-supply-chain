@@ -57,3 +57,20 @@ def test_a2a_client_sends_the_bearer_token():
         asyncio.run(kb.ask("x", Credentials("analyst-token")))
     assert seen
     assert set(seen) == {"Bearer analyst-token"}
+
+
+def test_a_failed_specialist_is_unavailable_not_an_answer():
+    for failed in ("Agent execution failed", "", "   "):
+        assert (
+            asyncio.run(kb_tool(FakeKnowledgeBase(failed), Credentials("t"))("x"))
+            == "knowledge base unavailable"
+        )
+
+
+def test_the_token_only_goes_to_the_configured_origin():
+    from supplychain.orchestrator.adapters.kb_client import same_origin
+
+    assert same_origin("http://kb-specialist:9000/", "http://kb-specialist:9000/")
+    assert same_origin("http://kb-specialist:9000", "http://kb-specialist:9000/a2a")
+    assert not same_origin("http://kb-specialist:9000/", "http://evil.example:9000/")
+    assert not same_origin("http://kb-specialist:9000/", "https://kb-specialist:9000/")

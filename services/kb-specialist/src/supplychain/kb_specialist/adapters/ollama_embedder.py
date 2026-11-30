@@ -20,9 +20,10 @@ class OllamaEmbedder:
         try:
             response = self._client.post("/api/embed", json={"model": self._model, "input": list(texts)})
             response.raise_for_status()
-        except httpx.HTTPError as e:
+            vectors = response.json()["embeddings"]
+            return [_unit([float(x) for x in v]) for v in vectors]
+        except (httpx.HTTPError, ValueError, KeyError, TypeError) as e:  # down, or an unexpected answer
             raise KnowledgeBaseUnavailableError from e
-        return [_unit(v) for v in response.json()["embeddings"]]
 
 
 def _unit(vector: list[float]) -> list[float]:
