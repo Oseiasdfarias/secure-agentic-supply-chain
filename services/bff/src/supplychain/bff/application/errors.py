@@ -11,3 +11,8 @@ class RevealForbiddenError(Exception):
 class NotFoundError(Exception):
     def __init__(self) -> None:
         super().__init__("not found")
+
+
+class IdentityUnavailableError(Exception):
+    def __init__(self) -> None:
+        super().__init__("identity provider unavailable")

@@ -36,7 +36,8 @@ function Answer({ text, canReveal }: { text: string; canReveal: boolean }) {
   const [revealed, setRevealed] = useState<Record<string, string>>({});
   const reveal = async (token: string) => {
     const { status, body } = await api.reveal(token);
-    setRevealed((r) => ({ ...r, [token]: status === 200 ? body.value ?? "" : `refused (${status})` }));
+    const shown = status === 200 ? (body.value ?? "") : `${token} (${body.detail ?? status})`;
+    setRevealed((r) => ({ ...r, [token]: shown }));
   };
   return (
     <p>
@@ -60,13 +61,14 @@ export function App() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState<Promise<unknown>>(Promise.resolve());
 
   useEffect(() => {
     api.config().then((c) => setSyntheticOnly(c.synthetic_only));
   }, []);
   useEffect(() => {
     setMessages([]);
-    api.start(persona); // a new server-side session (and AgentCore session) per persona switch
+    setReady(api.start(persona)); // a new server-side session (and AgentCore session) per persona switch
   }, [persona]);
 
   const send = async (text: string) => {
@@ -74,10 +76,19 @@ export function App() {
     setBusy(true);
     setPrompt("");
     setMessages((m) => [...m, { role: "user", text, trace: [] }]);
-    const { body } = await api.chat(text);
-    const answer = body.result ?? body.error ?? "no answer";
-    setMessages((m) => [...m, { role: "assistant", text: answer, trace: body.trace ?? [] }]);
-    setBusy(false);
+    try {
+      await ready; // never ask under the previous persona's session
+      let { status, body } = await api.chat(text);
+      if (status === 401) {
+        // the BFF restarted or the session expired: start a new one and ask once more
+        await api.start(persona);
+        ({ status, body } = await api.chat(text));
+      }
+      const answer = body.result ?? body.error ?? body.detail ?? `no answer (${status})`;
+      setMessages((m) => [...m, { role: "assistant", text: answer, trace: body.trace ?? [] }]);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const last = [...messages].reverse().find((m) => m.role === "assistant");

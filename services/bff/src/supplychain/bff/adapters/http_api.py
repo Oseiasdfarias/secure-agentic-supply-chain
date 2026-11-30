@@ -1,22 +1,53 @@
-"""The BFF's HTTP API (same origin as the panel, so no CORS). The browser holds only a session cookie."""
+"""The BFF's HTTP API (same origin as the panel, so no CORS). The browser holds only a session cookie.
+
+Local-only defences (M7 review):
+- **Host and Origin:** only the configured hosts are served and cross-origin POSTs are refused, so a website
+  that rebinds its DNS name to 127.0.0.1 can neither start a session nor reveal anything.
+- **Load:** one chat in flight per session and a global cap, so one slow model call can't stall the BFF.
+- **Reveal:** rate-limited per session (enumerating sequential tokens is slow and audited).
+"""
 
 from __future__ import annotations
 
+import threading
+import time
+from collections import deque
+from collections.abc import Awaitable, Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
-from fastapi import Cookie, FastAPI, HTTPException, Response
+from fastapi import Cookie, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from supplychain.bff.application.errors import AgentUnavailableError, NotFoundError, RevealForbiddenError
+from supplychain.bff.application.errors import (
+    AgentUnavailableError,
+    IdentityUnavailableError,
+    NotFoundError,
+    RevealForbiddenError,
+)
 from supplychain.bff.application.model import Persona, Session
 from supplychain.bff.application.sessions import Sessions
 from supplychain.bff.application.use_cases import Chat, Reveal
 from supplychain.security.pii.errors import SecurityLayerUnavailableError
 
 COOKIE = "sid"
+ALLOWED_HOSTS = ("localhost", "127.0.0.1")
+MAX_CHATS = 8  # concurrent model calls across all sessions
+REVEALS_PER_MINUTE = 20
+SECURITY_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'self'; img-src 'self' data:; base-uri 'none'; "
+        "frame-ancestors 'none'; form-action 'self'"
+    ),
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+}
 
 
 class StartSession(BaseModel):
@@ -31,10 +62,58 @@ class RevealRequest(BaseModel):
     token: str = Field(max_length=40)
 
 
-def build_api(
-    sessions: Sessions, chat: Chat, reveal: Reveal, provider: str, web_dir: Path | None = None
-) -> FastAPI:
+@dataclass(frozen=True, slots=True)
+class Site:
+    provider: str  # the LLM provider: anything but ollama shows the "synthetic data only" notice
+    web_dir: Path | None = None  # the built panel, served on the same origin
+    allowed_hosts: tuple[str, ...] = ALLOWED_HOSTS
+
+
+class Limits:
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._chatting: set[str] = set()
+        self._reveals: dict[str, deque[float]] = {}
+
+    @contextmanager
+    def chat(self, session_id: str) -> Iterator[None]:
+        with self._lock:
+            if session_id in self._chatting:
+                raise HTTPException(429, "one question at a time")
+            if len(self._chatting) >= MAX_CHATS:
+                raise HTTPException(503, "busy, try again shortly")
+            self._chatting.add(session_id)
+        try:
+            yield
+        finally:
+            with self._lock:
+                self._chatting.discard(session_id)
+
+    def reveal(self, session_id: str) -> None:
+        now = time.monotonic()
+        with self._lock:
+            recent = self._reveals.setdefault(session_id, deque())
+            while recent and recent[0] < now - 60:
+                recent.popleft()
+            if len(recent) >= REVEALS_PER_MINUTE:
+                raise HTTPException(429, "too many reveals")
+            recent.append(now)
+
+
+def build_api(sessions: Sessions, chat: Chat, reveal: Reveal, site: Site) -> FastAPI:
     api = FastAPI(title="supply-chain BFF", docs_url=None, redoc_url=None, openapi_url=None)
+    limits = Limits()
+
+    @api.middleware("http")
+    async def same_origin(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+        origin = request.headers.get("origin")
+        if request.method == "POST" and origin and urlsplit(origin).hostname not in site.allowed_hosts:
+            return JSONResponse({"detail": "cross-origin request refused"}, status_code=403)
+        response = await call_next(request)
+        response.headers.update(SECURITY_HEADERS)
+        return response
+
+    api.add_middleware(TrustedHostMiddleware, allowed_hosts=list(site.allowed_hosts))
 
     def current(sid: str | None) -> Session:
         session = sessions.get(sid)
@@ -43,8 +122,8 @@ def build_api(
         return session
 
     @api.get("/api/config")
-    def config() -> dict[str, Any]:
-        return {"provider": provider, "synthetic_only": provider != "ollama"}
+    async def config() -> dict[str, Any]:
+        return {"provider": site.provider, "synthetic_only": site.provider != "ollama"}
 
     @api.post("/api/sessions")
     def start(body: StartSession, response: Response) -> dict[str, str]:
@@ -55,27 +134,34 @@ def build_api(
     @api.post("/api/chat", response_model=None)
     def ask(body: ChatRequest, sid: str | None = Cookie(default=None)) -> dict[str, Any] | JSONResponse:
         session = current(sid)
-        try:
-            return chat(session, body.prompt)
-        except AgentUnavailableError:
-            return JSONResponse({"error": "agent unavailable"}, status_code=503)
+        with limits.chat(session.id):
+            try:
+                reply = chat(session, body.prompt)
+            except AgentUnavailableError:
+                return JSONResponse({"error": "agent unavailable"}, status_code=503)
+        return {
+            k: reply[k] for k in ("result", "trace", "error") if k in reply
+        }  # nothing else passes through
 
     @api.post("/api/reveal")
     def reveal_value(body: RevealRequest, sid: str | None = Cookie(default=None)) -> dict[str, str]:
         session = current(sid)
+        limits.reveal(session.id)
         try:
             return {"token": body.token, "value": reveal(session, body.token)}
         except RevealForbiddenError as e:
             raise HTTPException(403, str(e)) from e
         except NotFoundError as e:
             raise HTTPException(404, "not found") from e
+        except IdentityUnavailableError as e:
+            raise HTTPException(503, "identity provider unavailable") from e
         except SecurityLayerUnavailableError as e:  # fail closed, and say nothing about why
             raise HTTPException(503, "vault unavailable") from e
 
     @api.get("/ping")
-    def ping() -> dict[str, str]:
+    async def ping() -> dict[str, str]:  # async: never queued behind slow chats on the thread pool
         return {"status": "Healthy"}
 
-    if web_dir is not None and web_dir.is_dir():
-        api.mount("/", StaticFiles(directory=web_dir, html=True), name="web")
+    if site.web_dir is not None and site.web_dir.is_dir():
+        api.mount("/", StaticFiles(directory=site.web_dir, html=True), name="web")
     return api

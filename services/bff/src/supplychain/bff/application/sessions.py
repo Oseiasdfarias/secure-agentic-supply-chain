@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import secrets
+import threading
 import time
 from collections.abc import Callable
 
@@ -19,15 +20,18 @@ class Sessions:
         self._ttl = ttl_seconds
         self._clock = clock
         self._sessions: dict[str, tuple[Session, float]] = {}
+        self._lock = threading.Lock()  # handlers run on a thread pool
 
     def start(self, persona: Persona) -> Session:
-        self._evict()
-        session = Session(secrets.token_urlsafe(32), persona)
-        self._sessions[session.id] = (session, self._clock() + self._ttl)
-        return session
+        with self._lock:
+            self._evict()
+            session = Session(secrets.token_urlsafe(32), persona, secrets.token_urlsafe(32))
+            self._sessions[session.id] = (session, self._clock() + self._ttl)
+            return session
 
     def get(self, session_id: str | None) -> Session | None:
-        entry = self._sessions.get(session_id or "")
+        with self._lock:
+            entry = self._sessions.get(session_id or "")
         if entry is None or entry[1] <= self._clock():
             return None
         return entry[0]

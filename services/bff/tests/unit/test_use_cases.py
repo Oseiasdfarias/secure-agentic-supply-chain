@@ -20,7 +20,7 @@ def test_chat_uses_the_sessions_persona_token_and_id():
     sessions, orchestrator = Sessions(), FakeOrchestrator()
     session = sessions.start(Persona.SUPERVISOR)
     reply = Chat(FakeTokens(), orchestrator)(session, "  oi  ")
-    assert orchestrator.calls == [("oi", "supervisor-token", session.id)]
+    assert orchestrator.calls == [("oi", "supervisor-token", session.agent_session_id)]
     assert reply["result"] == "Pedido de <PERSON_1>"
 
 
@@ -62,3 +62,24 @@ def test_reveal_is_audited_without_the_value(caplog):
     assert "reveal" in caplog.text
     assert "supervisor-client" in caplog.text
     assert "Júlia" not in caplog.text
+
+
+def test_reveal_checks_the_token_shape_before_the_vault():
+    class Spy:
+        calls = 0
+
+        def resolve(self, actor, token):
+            Spy.calls += 1
+
+    for bad in ("Júlia", "<CPF_1> extra", "<cpf_1>"):
+        with pytest.raises(NotFoundError):
+            Reveal(FakeTokens(), FakeVerifier(), Spy())(Sessions().start(Persona.SUPERVISOR), bad)
+    assert Spy.calls == 0
+
+
+def test_sessions_expire():
+    now = [0.0]
+    sessions = Sessions(ttl_seconds=10, clock=lambda: now[0])
+    s = sessions.start(Persona.ANALYST)
+    now[0] = 11
+    assert sessions.get(s.id) is None

@@ -2,13 +2,15 @@ import httpx
 from bff_fakes import FakeOrchestrator, FakeTokens, FakeVerifier, vault_with
 from fastapi.testclient import TestClient
 
-from supplychain.bff.adapters.http_api import build_api
+from supplychain.bff.adapters.http_api import Site, build_api
 from supplychain.bff.adapters.keycloak_tokens import KeycloakTokens
 from supplychain.bff.adapters.orchestrator_client import HttpOrchestrator
 from supplychain.bff.application.model import Persona
 from supplychain.bff.application.sessions import Sessions
 from supplychain.bff.application.use_cases import Chat, Reveal
 from supplychain.security.auth.model import Credentials
+
+TEST_HOSTS = ("localhost", "127.0.0.1", "testserver")
 
 
 def client(orchestrator=None, provider="ollama"):
@@ -18,7 +20,7 @@ def client(orchestrator=None, provider="ollama"):
         Sessions(),
         Chat(tokens, orchestrator or FakeOrchestrator()),
         Reveal(tokens, FakeVerifier(), vault),
-        provider,
+        Site(provider, allowed_hosts=TEST_HOSTS),
     )
     return TestClient(api), token
 
@@ -136,10 +138,105 @@ def test_vault_down_is_503_without_details():
 
     tokens = FakeTokens()
     api = build_api(
-        Sessions(), Chat(tokens, FakeOrchestrator()), Reveal(tokens, FakeVerifier(), Down()), "ollama"
+        Sessions(),
+        Chat(tokens, FakeOrchestrator()),
+        Reveal(tokens, FakeVerifier(), Down()),
+        Site("ollama", allowed_hosts=TEST_HOSTS),
     )
     c = TestClient(api, raise_server_exceptions=False)
     start(c, "supervisor")
     response = c.post("/api/reveal", json={"token": "<PERSON_1>"})
     assert response.status_code == 503
     assert response.json() == {"detail": "vault unavailable"}
+
+
+# --- M7 review fix pass ---------------------------------------------------------------------------------
+
+
+def test_unknown_host_is_refused():  # DNS rebinding: a website resolving its own name to 127.0.0.1
+    c, _ = client()
+    assert (
+        c.post("/api/sessions", json={"persona": "supervisor"}, headers={"Host": "evil.example"}).status_code
+        == 400
+    )
+
+
+def test_cross_origin_posts_are_refused():
+    c, _ = client()
+    response = c.post(
+        "/api/sessions", json={"persona": "supervisor"}, headers={"Origin": "http://evil.example"}
+    )
+    assert response.status_code == 403
+
+
+def test_same_origin_posts_are_accepted():
+    c, _ = client()
+    assert (
+        c.post(
+            "/api/sessions", json={"persona": "analyst"}, headers={"Origin": "http://localhost:8088"}
+        ).status_code
+        == 200
+    )
+
+
+def test_reveal_is_rate_limited_and_misses_are_audited(caplog):
+    caplog.set_level("INFO", logger="supplychain.audit")
+    c, _ = client()
+    start(c, "supervisor")
+    codes = [c.post("/api/reveal", json={"token": f"<CPF_{i}>"}).status_code for i in range(40)]
+    assert 429 in codes
+    assert codes.count(404) <= 20
+    assert "reveal miss" in caplog.text
+
+
+def test_the_agent_session_id_is_not_the_cookie():
+    orchestrator = FakeOrchestrator()
+    c, _ = client(orchestrator)
+    start(c, "analyst")
+    c.post("/api/chat", json={"prompt": "oi"})
+    sent = orchestrator.calls[0][2]
+    assert sent != c.cookies.get("sid")
+    assert len(sent) >= 32
+
+
+def test_one_chat_at_a_time_per_session():
+    import threading
+
+    release = threading.Event()
+
+    class Slow(FakeOrchestrator):
+        def ask(self, prompt, credentials, session_id):
+            release.wait(5)
+            return super().ask(prompt, credentials, session_id)
+
+    c, _ = client(Slow())
+    start(c, "analyst")
+    first = threading.Thread(target=lambda: c.post("/api/chat", json={"prompt": "1"}))
+    first.start()
+    import time
+
+    time.sleep(0.3)
+    second = c.post("/api/chat", json={"prompt": "2"})
+    release.set()
+    first.join()
+    assert second.status_code == 429
+
+
+def test_identity_provider_down_is_503_on_reveal():
+    class Down(FakeTokens):
+        def credentials(self, persona):
+            raise httpx.ConnectError("keycloak down at 10.0.0.7")
+
+    vault, token = vault_with()
+    tokens = Down()
+    api = build_api(
+        Sessions(),
+        Chat(tokens, FakeOrchestrator()),
+        Reveal(tokens, FakeVerifier(), vault),
+        Site("ollama", allowed_hosts=TEST_HOSTS),
+    )
+    c = TestClient(api, raise_server_exceptions=False)
+    start(c, "supervisor")
+    response = c.post("/api/reveal", json={"token": token})
+    assert response.status_code == 503
+    assert response.json() == {"detail": "identity provider unavailable"}

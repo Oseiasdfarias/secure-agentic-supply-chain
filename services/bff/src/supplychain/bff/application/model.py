@@ -17,5 +17,6 @@ class Persona(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class Session:
-    id: str  # unguessable, server-generated: it is also the AgentCore session id (short-term memory)
+    id: str  # unguessable, server-generated; lives only in the browser's HttpOnly cookie
     persona: Persona
+    agent_session_id: str  # a second random value for the AgentCore session (logged by the agent runtime)

@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from supplychain.bff.adapters.http_api import build_api
+from supplychain.bff.adapters.http_api import Site, build_api
 from supplychain.bff.adapters.keycloak_tokens import KeycloakTokens
 from supplychain.bff.adapters.orchestrator_client import HttpOrchestrator
 from supplychain.bff.application.sessions import Sessions
@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     vault_aes_key: SecretStr = SecretStr("")
     pseudonym_ttl_seconds: int = 2_592_000
     web_dir: Path = Path("web/dist")
+    allowed_hosts: str = "localhost,127.0.0.1"  # Host header allowlist (DNS rebinding)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -62,6 +63,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
     )
     orchestrator = HttpOrchestrator(httpx.Client(base_url=s.orchestrator_url, timeout=s.request_timeout))
-    return build_api(
-        Sessions(), Chat(tokens, orchestrator), Reveal(tokens, verifier, vault), s.llm_provider, s.web_dir
-    )
+    hosts = tuple(h.strip() for h in s.allowed_hosts.split(",") if h.strip())
+    site = Site(s.llm_provider, s.web_dir, hosts)
+    return build_api(Sessions(), Chat(tokens, orchestrator), Reveal(tokens, verifier, vault), site)

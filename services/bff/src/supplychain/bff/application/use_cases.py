@@ -5,7 +5,12 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from supplychain.bff.application.errors import AgentUnavailableError, NotFoundError, RevealForbiddenError
+from supplychain.bff.application.errors import (
+    AgentUnavailableError,
+    IdentityUnavailableError,
+    NotFoundError,
+    RevealForbiddenError,
+)
 from supplychain.bff.application.model import Session
 from supplychain.bff.application.ports import Orchestrator, TokenProvider
 from supplychain.security.auth.model import WRITE
@@ -24,7 +29,7 @@ class Chat:
     def __call__(self, session: Session, prompt: str) -> dict[str, Any]:
         try:
             return self._orchestrator.ask(
-                prompt.strip(), self._tokens.credentials(session.persona), session.id
+                prompt.strip(), self._tokens.credentials(session.persona), session.agent_session_id
             )
         except Exception as e:
             raise AgentUnavailableError from e
@@ -42,13 +47,17 @@ class Reveal:
         self._vault = vault
 
     def __call__(self, session: Session, token: str) -> str:
-        principal = self._verifier.verify(self._tokens.credentials(session.persona).token)
+        try:
+            principal = self._verifier.verify(self._tokens.credentials(session.persona).token)
+        except Exception as e:  # Keycloak or its keys unreachable: fail closed
+            raise IdentityUnavailableError from e
         if not principal.has(WRITE):
             audit.warning("reveal refused for %s: no write scope", principal.client_id)
             raise RevealForbiddenError
         match = TOKEN.fullmatch(token)
         value = self._vault.resolve(principal.client_id, token) if match else None
         if value is None:
+            audit.info("reveal miss by %s", principal.client_id)  # enumeration attempts leave a trace
             raise NotFoundError
         audit.info("reveal by %s of a %s pseudonym", principal.client_id, token.strip("<>").rsplit("_", 1)[0])
         return value
