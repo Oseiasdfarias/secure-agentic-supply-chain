@@ -1,12 +1,4 @@
-node_modules
-dist
-.astro
-# generated from README.md, docs/journal and docs/adr by scripts/sync-content.mjs
-src/content/docs/getting-started.md
-src/content/docs/architecture.md
-src/content/docs/security.md
-src/content/docs/journal
-src/content/docs/decisions
-public/img
-src/assets
-public/favicon.svg
+build
+docs/assets/img
+docs/assets/brand
+docs/assets/icons

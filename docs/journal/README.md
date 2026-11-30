@@ -32,4 +32,4 @@ A running record of **how** this project was built, written while each step is i
 | M5 | 01 | [A knowledge base that distrusts its own documents](m5/01-knowledge-base-and-a2a.md) | 2026-11-29 |
 | M6 | 01 | [Nothing leaves except through one door](m6/01-network-isolation.md) | 2026-11-29 |
 | M7 | 01 | [A panel that shows the security working](m7/01-panel-and-bff.md) | 2026-11-29 |
-| M8 | 01 | [A documentation site that is never written twice](m8/01-docs-site.md) | 2026-11-29 |
+| M8 | 01 | [A documentation site that explains the system](m8/01-docs-site.md) | 2026-11-30 |

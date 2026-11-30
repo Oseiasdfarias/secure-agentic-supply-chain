@@ -1,0 +1,37 @@
+<div class="dg">
+<div class="dg-title">Local architecture <small>Docker Compose · one machine</small></div>
+<div class="dg-zone user"><span class="dg-zl">BROWSER · no secrets</span>
+<div class="dg-row">
+<div class="dg-node"><div class="dg-ico amber">{{icon:material/account-group}}</div><div><div class="dg-name">Analyst · Supervisor</div><div class="dg-sub">persona chosen in the panel</div></div></div>
+</div></div>
+<div class="dg-link"><span>HTTPS · session cookie only</span></div>
+<div class="dg-zone private"><span class="dg-zl">PRIVATE NETWORK · no route out · no external DNS</span>
+<div class="dg-row">
+<div class="dg-node"><div class="dg-ico white">{{logo:programming-framework-react}}</div><div><div class="dg-name">Panel + BFF</div><div class="dg-sub">React · FastAPI · persona secrets</div></div></div>
+<div class="dg-node"><div class="dg-ico white">{{logo:brand-keycloak}}</div><div><div class="dg-name">Keycloak</div><div class="dg-sub">OAuth2 client credentials · scopes</div></div></div>
+</div>
+<div class="dg-link"><span>Bearer JWT · AgentCore session header</span></div>
+<div class="dg-zone agents"><span class="dg-zl">AGENTS</span>
+<div class="dg-row">
+<div class="dg-node"><div class="dg-ico blue">{{icon:material/robot-outline}}</div><div><div class="dg-name">Orchestrator</div><div class="dg-sub">Strands · guardrails · pseudonymizer · memory</div></div></div>
+<div class="dg-node"><div class="dg-ico blue">{{icon:material/book-search-outline}}</div><div><div class="dg-name">KB specialist</div><div class="dg-sub">A2A · one read-only tool</div></div></div>
+</div></div>
+<div class="dg-link"><span>MCP · A2A · caller's token forwarded</span></div>
+<div class="dg-row">
+<div class="dg-node"><div class="dg-ico white">{{logo:brand-mcp}}</div><div><div class="dg-name">Tools gateway</div><div class="dg-sub">MCP · scope per tool · resolves pseudonyms</div></div></div>
+<div class="dg-node"><div class="dg-ico white">{{logo:brand-valkey}}</div><div><div class="dg-name">Pseudonym vault</div><div class="dg-sub">Valkey · AES-GCM · ACL per service</div></div></div>
+<div class="dg-node"><div class="dg-ico white">{{logo:brand-opensearch}}</div><div><div class="dg-name">Vector index</div><div class="dg-sub">OpenSearch k-NN · masked chunks</div></div></div>
+<div class="dg-node"><div class="dg-ico teal">{{icon:material/database-clock-outline}}</div><div><div class="dg-name">Memory</div><div class="dg-sub">events + records · pseudonyms only</div></div></div>
+</div>
+</div>
+<div class="dg-link amber"><span>HTTP(S) proxy · the only way out</span></div>
+<div class="dg-zone danger"><span class="dg-zl">EGRESS · deny by default</span>
+<div class="dg-row">
+<div class="dg-node"><div class="dg-ico white">{{logo:onprem-network-envoy}}</div><div><div class="dg-name">Egress proxy</div><div class="dg-sub">2 destinations · host + port pinned</div></div></div>
+</div></div>
+<div class="dg-link amber"><span>model endpoint · OpenAI :443</span></div>
+<div class="dg-row">
+<div class="dg-node"><div class="dg-ico white">{{logo:brand-ollama}}</div><div><div class="dg-name">Ollama (host)</div><div class="dg-sub">qwen2.5:3b · bge-m3 · via relay</div></div></div>
+<div class="dg-node"><div class="dg-ico white">{{logo:brand-openai}}</div><div><div class="dg-name">OpenAI (optional)</div><div class="dg-sub">synthetic data only</div></div></div>
+</div>
+</div>

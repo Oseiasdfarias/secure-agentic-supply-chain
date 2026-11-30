@@ -1,0 +1,21 @@
+<div class="dg">
+<div class="dg-title">Trust zones <small>where real personal data may exist</small></div>
+<div class="dg-cols">
+<div class="dg-zone danger"><span class="dg-zl">UNTRUSTED · pseudonyms only</span>
+<div class="dg-row">
+<div class="dg-node wide"><div class="dg-ico blue">{{icon:material/brain}}</div><div><div class="dg-name">LLM</div><div class="dg-sub">local or hosted · sees &lt;CPF_1&gt;, never the CPF</div></div></div>
+<div class="dg-node wide"><div class="dg-ico red">{{icon:material/file-alert-outline}}</div><div><div class="dg-name">Documents</div><div class="dg-sub">may carry injections · screened twice</div></div></div>
+</div></div>
+<div class="dg-zone user"><span class="dg-zl">BOUNDARY · pseudonymizes</span>
+<div class="dg-row">
+<div class="dg-node wide"><div class="dg-ico blue">{{icon:material/robot-outline}}</div><div><div class="dg-name">Orchestrator</div><div class="dg-sub">sees the raw question until step 4 · can't read the vault</div></div></div>
+<div class="dg-node wide"><div class="dg-ico teal">{{icon:material/database-clock-outline}}</div><div><div class="dg-name">Memory · logs</div><div class="dg-sub">receive pseudonymized text only</div></div></div>
+</div></div>
+<div class="dg-zone private"><span class="dg-zl">TRUSTED · real values</span>
+<div class="dg-row">
+<div class="dg-node wide"><div class="dg-ico white">{{logo:brand-valkey}}</div><div><div class="dg-name">Vault</div><div class="dg-sub">encrypted values · expire with memory</div></div></div>
+<div class="dg-node wide"><div class="dg-ico white">{{logo:brand-mcp}}</div><div><div class="dg-name">Tools gateway + data</div><div class="dg-sub">resolves tokens to query, re-pseudonymizes results</div></div></div>
+<div class="dg-node wide"><div class="dg-ico amber">{{icon:material/eye-lock-outline}}</div><div><div class="dg-name">Supervisor's reveal</div><div class="dg-sub">on screen only · audited</div></div></div>
+</div></div>
+</div>
+</div>

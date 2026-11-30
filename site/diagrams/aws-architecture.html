@@ -1,0 +1,36 @@
+<div class="dg">
+<div class="dg-title">AWS target <small>Amazon Bedrock AgentCore and managed services</small></div>
+<div class="dg-zone user"><span class="dg-zl">EDGE</span>
+<div class="dg-row">
+<div class="dg-node"><div class="dg-ico white">{{logo:aws-network-cloudfront}}</div><div><div class="dg-name">CloudFront + WAF</div><div class="dg-sub">panel from a private S3 bucket</div></div></div>
+<div class="dg-node"><div class="dg-ico white">{{logo:aws-network-api-gateway}}</div><div><div class="dg-name">API Gateway → Lambda BFF</div><div class="dg-sub">sessions in DynamoDB · secrets in Secrets Manager</div></div></div>
+<div class="dg-node"><div class="dg-ico white">{{logo:aws-security-cognito}}</div><div><div class="dg-name">Amazon Cognito</div><div class="dg-sub">client credentials · read / write scopes</div></div></div>
+</div></div>
+<div class="dg-link"><span>JWT authorizer · session id</span></div>
+<div class="dg-zone vpc"><span class="dg-zl">VPC · PRIVATE SUBNETS · no internet gateway</span>
+<div class="dg-zone aws"><span class="dg-zl">AMAZON BEDROCK AGENTCORE</span>
+<div class="dg-row">
+<div class="dg-node"><div class="dg-ico white">{{logo:aws-ml-bedrock}}</div><div><div class="dg-name">Runtime · Orchestrator</div><div class="dg-sub">HTTP · VPC mode · JWT authorizer</div></div></div>
+<div class="dg-node"><div class="dg-ico white">{{logo:aws-ml-bedrock}}</div><div><div class="dg-name">Runtime · KB specialist</div><div class="dg-sub">A2A · VPC mode · JWT authorizer</div></div></div>
+</div>
+<div class="dg-row">
+<div class="dg-node"><div class="dg-ico white">{{logo:aws-ml-bedrock}}</div><div><div class="dg-name">AgentCore Gateway</div><div class="dg-sub">MCP tools · Lambda targets</div></div></div>
+<div class="dg-node"><div class="dg-ico white">{{logo:aws-ml-bedrock}}</div><div><div class="dg-name">AgentCore Memory</div><div class="dg-sub">3 strategies · 30-day events</div></div></div>
+</div></div>
+<div class="dg-row" style="margin-top:12px">
+<div class="dg-node"><div class="dg-ico white">{{logo:aws-database-elasticache-for-redis}}</div><div><div class="dg-name">ElastiCache for Valkey</div><div class="dg-sub">pseudonym vault · RBAC · TLS</div></div></div>
+<div class="dg-node"><div class="dg-ico white">{{logo:aws-security-key-management-service}}</div><div><div class="dg-name">KMS + Secrets Manager</div><div class="dg-sub">vault keys · client secrets</div></div></div>
+</div>
+<div class="dg-link"><span>VPC interface endpoints · 443 only</span></div>
+<div class="dg-row">
+<div class="dg-node"><div class="dg-ico white">{{logo:aws-network-endpoint}}</div><div><div class="dg-name">VPC endpoints</div><div class="dg-sub">bedrock-runtime · agentcore · logs · ecr · kms · s3</div></div></div>
+</div></div>
+<div class="dg-link"><span>private AWS network</span></div>
+<div class="dg-zone aws"><span class="dg-zl">MANAGED AI SERVICES</span>
+<div class="dg-row">
+<div class="dg-node"><div class="dg-ico white">{{logo:aws-ml-bedrock}}</div><div><div class="dg-name">Bedrock models</div><div class="dg-sub">Nova · Titan Embeddings V2</div></div></div>
+<div class="dg-node"><div class="dg-ico white">{{logo:aws-ml-bedrock}}</div><div><div class="dg-name">Bedrock Guardrails</div><div class="dg-sub">ApplyGuardrail on input and output</div></div></div>
+<div class="dg-node"><div class="dg-ico white">{{logo:aws-analytics-amazon-opensearch-service}}</div><div><div class="dg-name">Knowledge Base</div><div class="dg-sub">S3 · OpenSearch Serverless</div></div></div>
+<div class="dg-node"><div class="dg-ico white">{{logo:aws-management-cloudwatch-logs}}</div><div><div class="dg-name">CloudWatch</div><div class="dg-sub">anonymized logs · traces</div></div></div>
+</div></div>
+</div>

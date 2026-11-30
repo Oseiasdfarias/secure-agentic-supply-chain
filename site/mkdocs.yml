@@ -1,0 +1,70 @@
+site_name: Secure Agentic Supply Chain
+site_description: A local-first, AgentCore-ready multi-agent system with security and LGPD privacy by design.
+site_url: https://oseiasdfarias.github.io/secure-agentic-supply-chain/
+repo_url: https://github.com/oseiasdfarias/secure-agentic-supply-chain
+repo_name: secure-agentic-supply-chain
+edit_uri: ""
+docs_dir: docs
+site_dir: build
+hooks:
+  - hooks/assets.py
+  - hooks/diagrams.py
+extra_css:
+  - stylesheets/minimal.css
+  - stylesheets/diagrams.css
+
+theme:
+  name: material
+  logo: assets/brand/mark.svg
+  favicon: assets/brand/mark.svg
+  font:
+    text: Inter
+    code: Geist Mono
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle: { icon: material/weather-night, name: Dark mode }
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle: { icon: material/weather-sunny, name: Light mode }
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.footer
+    - navigation.top
+    - toc.follow
+    - search.highlight
+    - content.code.copy
+    - content.tabs.link
+
+nav:
+  - Overview: index.md
+  - How it works: how-it-works.md
+  - Architecture: architecture.md
+  - Agentic AI techniques: agentic-ai.md
+  - Security: security.md
+  - Technologies: technologies.md
+  - On AWS:
+      - AWS services: aws/services.md
+      - Deploy to AWS: aws/deploy.md
+  - Run locally: run-locally.md
+  - Decisions and limitations: decisions.md
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc: { permalink: true }
+  - pymdownx.details
+  - pymdownx.superfences:
+      custom_fences:
+        - { name: mermaid, class: mermaid, format: !!python/name:pymdownx.superfences.fence_code_format }
+  - pymdownx.tabbed: { alternate_style: true }
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg

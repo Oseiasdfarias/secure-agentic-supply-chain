@@ -1,10 +1,10 @@
-# Documentation site: generated from README.md, docs/journal and docs/adr, deployed to GitHub Pages.
+# Documentation site (MkDocs Material), deployed to GitHub Pages.
 name: docs
 
 on:
   push:
     branches: [develop]
-    paths: ["README.md", "docs/**", "site/**", ".github/workflows/docs.yml"]
+    paths: ["site/**", "docs/img/**", "docs/brand/**", "docs/diagrams/icons/**", ".github/workflows/docs.yml"]
   workflow_dispatch:
 
 permissions:
@@ -21,18 +21,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: site/package-lock.json
-      - run: npm ci
-        working-directory: site
-      - run: npm run build  # sync content, build, and fail on any broken internal link
-        working-directory: site
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen --only-group docs
+      - run: uv run --frozen --only-group docs mkdocs build --strict -f site/mkdocs.yml
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site/dist
+          path: site/build
 
   deploy:
     needs: build

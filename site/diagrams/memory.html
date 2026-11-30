@@ -1,0 +1,20 @@
+<div class="dg"><div class="dg-title">Memory <small>AgentCore Memory model · pseudonyms only</small></div>
+<div class="dg-cols">
+<div class="dg-zone private"><span class="dg-zl">WRITE · after each answer</span>
+<div class="dg-node"><div class="dg-ico teal">{{icon:material/message-text-outline}}</div><div><div class="dg-name">Released turn</div><div class="dg-sub">already pseudonymized</div></div></div>
+<div class="dg-row" style="margin:8px 0"><span class="dg-tag bad">blocked or flagged → not stored</span></div>
+<div class="dg-link "><span>event · actor + session</span></div>
+<div class="dg-node"><div class="dg-ico teal">{{icon:material/database-clock-outline}}</div><div><div class="dg-name">Short-term events</div><div class="dg-sub">expire with the pseudonyms (30 days)</div></div></div>
+<div class="dg-link amber"><span>later · one worker · bounded queue</span></div>
+<div class="dg-node"><div class="dg-ico blue">{{icon:material/brain}}</div><div><div class="dg-name">LLM extractor</div><div class="dg-sub">FACT · PREFERENCE · SUMMARY</div></div></div>
+<div class="dg-link "><span>guardrail + pseudonymizer</span></div>
+<div class="dg-node"><div class="dg-ico teal">{{icon:material/database-lock-outline}}</div><div><div class="dg-name">Long-term records</div><div class="dg-sub">semantic · preferences · summary</div></div></div>
+</div>
+<div class="dg-zone agents"><span class="dg-zl">READ · before each answer</span>
+<div class="dg-node"><div class="dg-ico amber">{{icon:material/key-variant}}</div><div><div class="dg-name">Actor from the token</div><div class="dg-sub">never from the request body</div></div></div>
+<div class="dg-link "><span>recall</span></div>
+<div class="dg-node"><div class="dg-ico teal">{{icon:material/history}}</div><div><div class="dg-name">History</div><div class="dg-sub">recent turns of this session</div></div></div>
+<div class="dg-node"><div class="dg-ico teal">{{icon:material/database-search-outline}}</div><div><div class="dg-name">Notes</div><div class="dg-sub">top records for this actor</div></div></div>
+<div class="dg-link "><span>into the prompt</span></div>
+<div class="dg-node"><div class="dg-ico blue">{{icon:material/code-tags}}</div><div><div class="dg-name">&lt;memory&gt; block</div><div class="dg-sub">declared as data · cannot be closed from inside</div></div></div>
+</div></div></div>

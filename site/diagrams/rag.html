@@ -1,0 +1,22 @@
+<div class="dg"><div class="dg-title">Retrieval-augmented generation <small>documents are untrusted input, twice</small></div>
+<div class="dg-cols">
+<div class="dg-zone private"><span class="dg-zl">INGESTION · once per sync</span>
+<div class="dg-node"><div class="dg-ico teal">{{icon:material/file-document-multiple-outline}}</div><div><div class="dg-name">Documents</div><div class="dg-sub">policies · procedures · contracts</div></div></div>
+<div class="dg-link "><span>chunk by section</span></div>
+<div class="dg-node"><div class="dg-ico teal">{{icon:material/shield-check-outline}}</div><div><div class="dg-name">Guardrail per section</div><div class="dg-sub">on the raw text, before masking</div></div></div>
+<div class="dg-row" style="margin:8px 0"><span class="dg-tag bad">secrets · denied word → not indexed</span><span class="dg-tag bad">injection → every chunk flagged</span></div>
+<div class="dg-link "><span>mask personal data</span></div>
+<div class="dg-node"><div class="dg-ico blue">{{icon:material/vector-polyline}}</div><div><div class="dg-name">Embed</div><div class="dg-sub">1,024 dims · bge-m3 / Titan V2</div></div></div>
+<div class="dg-link "><span>upsert</span></div>
+<div class="dg-node"><div class="dg-ico white">{{logo:brand-opensearch}}</div><div><div class="dg-name">k-NN index</div><div class="dg-sub">HNSW · inner product</div></div></div>
+</div>
+<div class="dg-zone agents"><span class="dg-zl">RETRIEVAL · every question</span>
+<div class="dg-node"><div class="dg-ico amber">{{icon:material/account-question-outline}}</div><div><div class="dg-name">Question</div><div class="dg-sub">from the orchestrator, over A2A</div></div></div>
+<div class="dg-link "><span>embed · nearest chunks</span></div>
+<div class="dg-node"><div class="dg-ico white">{{logo:brand-opensearch}}</div><div><div class="dg-name">Top chunks</div><div class="dg-sub">title · heading · text</div></div></div>
+<div class="dg-link "><span>guardrail per chunk</span></div>
+<div class="dg-node"><div class="dg-ico teal">{{icon:material/shield-check-outline}}</div><div><div class="dg-name">Screen</div><div class="dg-sub">title, heading and text together</div></div></div>
+<div class="dg-row" style="margin:8px 0"><span class="dg-tag bad">flagged → quarantined</span><span class="dg-tag bad">sensitive → withheld</span></div>
+<div class="dg-link "><span>clean</span></div>
+<div class="dg-node"><div class="dg-ico blue">{{icon:material/code-tags}}</div><div><div class="dg-name">&lt;document&gt; as data</div><div class="dg-sub">delimiter neutralised inside the text</div></div></div>
+</div></div></div>
