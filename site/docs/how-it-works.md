@@ -72,3 +72,5 @@ The draft answer passes the output side of the guardrail: denied words, credenti
 ## 10. Remember and answer
 
 The released, pseudonymized turn is stored in short-term memory, unless the reply was flagged. A background worker then extracts long-term records from it (again through the guardrail and the pseudonymizer). The answer goes back with the **security trace**, which the panel shows as coloured chips. If the person is the supervisor, each token in the answer is a button: clicking it **reveals** the real value on screen and writes an audit line with who revealed what type of data, never the value itself.
+
+When a customer asks for their data to be deleted (LGPD Art. 18, VI), the supervisor sends their CPF to `POST /api/erasures`. The vault finds the CPF's token for every actor through the HMAC lookup and deletes it. The `<CPF_n>` copies in memory and logs stay where they are, but they now point at nothing, and the number is never given to anyone else. The audit log gets a receipt, never the CPF.

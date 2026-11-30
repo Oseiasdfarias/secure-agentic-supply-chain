@@ -111,6 +111,8 @@ The orchestrator replaces each personal value with a stable token such as `<CPF_
 
 Each token's **TTL equals the memory's expiry**. While the token lives, the data is *pseudonymized*: reversible by whoever holds the vault, and still personal data under the LGPD. When it expires, the token can no longer be reversed. That **supports** anonymization, but does not prove it: under LGPD Art. 12, data is anonymized only if the person cannot be re-identified by reasonable means, so records must also be free of quasi-identifiers the detector missed, and vault persistence files and backups must not outlive the TTL.
 
+**Erasure on request** (LGPD Art. 18, VI) does not wait for the TTL. A supervisor sends a CPF to `POST /api/erasures`, and the vault deletes that CPF's mapping for every actor through its HMAC lookup, using a Valkey user that can delete but never read a value. Every `<CPF_n>` left in memory or logs becomes an orphan, and its number is never reused. The call is audited with a receipt, never the CPF ([ADR 0012](docs/adr/0012-erasure-on-request.md)).
+
 ## Tech stack
 
 - **Agents:** Python, Strands Agents, `bedrock-agentcore` SDK, A2A
@@ -177,7 +179,7 @@ Each diagram is a small data file in [`docs/diagrams/models/`](docs/diagrams/mod
 ## Design decisions
 
 - [Design document](docs/design.md) (pt-BR): goals, constraints, the approaches considered and why each was chosen.
-- [Architecture Decision Records](docs/adr/): one short record per decision: [0001 Local-first, AgentCore-ready](docs/adr/0001-local-first-agentcore-ready.md), [0002 Clean Architecture workspace](docs/adr/0002-clean-architecture-workspace.md), [0003 Quality gates](docs/adr/0003-quality-gates-definition-of-done.md), [0004 MCP tool naming and data minimisation](docs/adr/0004-mcp-tool-naming-and-data-minimisation.md), [0005 OAuth2, JWT and per-tool scopes](docs/adr/0005-oauth2-jwt-and-per-tool-scopes.md), [0006 PII layer](docs/adr/0006-pii-layer.md), [0007 Guardrails and security trace](docs/adr/0007-guardrails-and-security-trace.md), [0008 Memory](docs/adr/0008-memory.md), [0009 Knowledge base and A2A](docs/adr/0009-knowledge-base-and-a2a.md), [0010 Network isolation](docs/adr/0010-network-isolation.md), [0011 Web panel and BFF](docs/adr/0011-web-panel-and-bff.md).
+- [Architecture Decision Records](docs/adr/): one short record per decision: [0001 Local-first, AgentCore-ready](docs/adr/0001-local-first-agentcore-ready.md), [0002 Clean Architecture workspace](docs/adr/0002-clean-architecture-workspace.md), [0003 Quality gates](docs/adr/0003-quality-gates-definition-of-done.md), [0004 MCP tool naming and data minimisation](docs/adr/0004-mcp-tool-naming-and-data-minimisation.md), [0005 OAuth2, JWT and per-tool scopes](docs/adr/0005-oauth2-jwt-and-per-tool-scopes.md), [0006 PII layer](docs/adr/0006-pii-layer.md), [0007 Guardrails and security trace](docs/adr/0007-guardrails-and-security-trace.md), [0008 Memory](docs/adr/0008-memory.md), [0009 Knowledge base and A2A](docs/adr/0009-knowledge-base-and-a2a.md), [0010 Network isolation](docs/adr/0010-network-isolation.md), [0011 Web panel and BFF](docs/adr/0011-web-panel-and-bff.md), [0012 Erasure on request](docs/adr/0012-erasure-on-request.md).
 - [Engineering design](docs/superpowers/specs/2026-11-29-engineering-architecture-design.md) (pt-BR): code architecture, patterns, conventions and workflow.
 - [Implementation journal](docs/journal/): how each step was built, including dead ends and review findings.
 

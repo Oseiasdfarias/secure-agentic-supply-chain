@@ -76,7 +76,8 @@ A user pool with a **resource server** `supplychain` that defines the scopes `re
 The pseudonym vault, in private subnets, with TLS in transit, encryption at rest with a KMS key, and **RBAC users** that mirror the local ACL:
 - the orchestrator can write tokens but not read values;
 - the gateway can resolve tokens;
-- the BFF can only read values, for the reveal.
+- the BFF can only read values, for the reveal;
+- a separate eraser user can delete a mapping, for erasure on request, but never read a value.
 
 The vault's AES and HMAC keys live in **AWS Secrets Manager**, encrypted with KMS. Snapshots stay off or are kept no longer than the token expiry, so no copy outlives a pseudonym.
 

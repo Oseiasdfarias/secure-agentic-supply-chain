@@ -15,6 +15,7 @@ hide:
 | **Tokens scoped to the actor** | Tokens per request or global | Memory spans sessions, so the same person needs the same token for that actor, and different actors must not share tokens. |
 | **Forward the caller's token** | A service account for the agents | The model can never do more than the person asking. Scopes are enforced where each tool runs. |
 | **Reveal as a human action** | A de-pseudonymize tool for the model | A model must never decide to expose personal data. |
+| **Erase the mapping, not the copies** | Rewriting memory, logs and traces | One atomic delete orphans every copy of the token, including the ones nobody knows about. |
 | **Guardrail policy in Bedrock's field names** | A custom format | The same policy becomes a `CreateGuardrail` request on AWS. |
 | **The specialist has one read-only tool** | Giving it the business tools | A document that slips past the guardrail can change words, never actions. |
 | **Mask personal data at ingestion** | Pseudonymize at answer time | The knowledge base answers about procedures and has no reason to hold anyone's identifiers. |
@@ -32,6 +33,7 @@ hide:
 - **Retrieval is pure vector search.** There is no keyword or hybrid ranking and no reranker. That's enough for a few documents, less so for a large corpus.
 - **Panel sessions live in memory,** and the personas are chosen, not logged in. A production deployment would use a session store and real user sign-in (Cognito user pools) on top of the persona clients.
 - **The host firewall rule** that blocks containers from services on the host's addresses needs root and doesn't survive a reboot.
+- **Erasure covers the CPF mapping only.** The same person's name, phone or e-mail tokens expire with their TTL. Erasing a whole subject needs a lookup in the system of record.
 - **The AWS deployment is designed but not provisioned.** Four adapters (Bedrock models, AgentCore Memory, Bedrock `Retrieve`, `ApplyGuardrail`) still have to be written.
 
 ## Roadmap

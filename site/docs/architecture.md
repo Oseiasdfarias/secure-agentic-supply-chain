@@ -18,7 +18,7 @@ Each AWS service from the lab has an open-source stand-in that behaves the same 
 | Component | What it does | Lab challenge |
 |---|---|---|
 | **Panel** | React chat with a persona switch, the security trace of each answer, and reveal buttons for the supervisor. No secrets in the browser. | — |
-| **BFF** | Holds the personas' client secrets, gets tokens, keeps server-side sessions, calls the orchestrator, performs the audited reveal. | B |
+| **BFF** | Holds the personas' client secrets, gets tokens, keeps server-side sessions, calls the orchestrator, performs the audited reveal and the erasure on request. | B |
 | **Orchestrator** | The main agent. Verifies tokens, runs the guardrails and the pseudonymizer, recalls and stores memory, and calls tools and the specialist. Speaks the AgentCore Runtime HTTP contract. | A, B, C, E |
 | **Tools gateway** | An MCP server with the business tools (inventory, suppliers, quality, orders). It checks a scope per tool, resolves pseudonyms for the queries, and pseudonymizes results. | C |
 | **KB specialist** | A second agent, exposed over A2A, that answers from company documents through vector search with untrusted-input handling. | D |

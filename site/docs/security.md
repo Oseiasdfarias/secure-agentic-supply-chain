@@ -99,7 +99,9 @@ flowchart TB
     - The **orchestrator** can create tokens but **never read** real values.
     - The **tools gateway** can resolve tokens to run queries.
     - The **BFF** can only read encrypted values, for the supervisor's reveal.
+    - The **eraser** can delete a mapping but never read a value.
 - **Retention:** every token expires with the memory that might reference it. After that, nothing can reverse it.
+- **Erasure on request (Art. 18, VI):** a supervisor sends a CPF and its mapping is deleted for every actor, found through the HMAC lookup. The copies of `<CPF_n>` in memory and logs stay, but they point at nothing, and the number is never reused. The CPF is first put into one canonical form, so `529.982.247-25` and `52998224725` are the same key. Each erasure is audited with a receipt, never the CPF.
 
 !!! info "Pseudonymized is still personal data"
     While a token can be reversed, the data is *pseudonymized*, which is still personal data under the LGPD. Expiry **supports** anonymization (LGPD Art. 12) but doesn't prove it on its own: records must also be free of quasi-identifiers the detector missed, and no backup may outlive the expiry.

@@ -72,3 +72,4 @@ The design's core promise is that personal data never reaches the LLM in clear a
 - The gateway image grew from 254 MB to 935 MB (spaCy + Presidio). A slimmer image is a later optimisation.
 - Answers shown to the user contain tokens. Revealing real values is a supervisor action in the BFF (M7).
 - A Valkey restart drops every pseudonym locally, by design (no persistence).
+- **Superseded in part by ADR 0012:** values are now put into a canonical form before the HMAC (a CPF in any spelling is one key), and mappings can be erased on request.
