@@ -5,23 +5,35 @@ ROOT = Path(__file__).resolve().parent.parent
 README = ROOT / "README.md"
 
 
-def test_readme_images_exist():
+DIAGRAMS = sorted(p.stem for p in (ROOT / "site" / "diagrams").glob("*.html") if "." not in p.stem)
+
+
+def test_readme_shows_every_diagram_in_light_and_dark():
     text = README.read_text()
-    imgs = re.findall(r"\]\((docs/img/[^)]+\.png)\)", text)
-    assert len(imgs) == 4
-    assert all((ROOT / p).exists() for p in imgs)
+    for name in DIAGRAMS:
+        assert f'srcset="docs/img/{name}-dark.png"' in text, name
+        assert f'src="docs/img/{name}.png"' in text, name
+        assert (ROOT / "docs" / "img" / f"{name}.png").is_file(), name
+        assert (ROOT / "docs" / "img" / f"{name}-dark.png").is_file(), name
+
+
+def test_readme_images_resolve():
+    for path in re.findall(r'(?:src|srcset)="(docs/[^"]+)"', README.read_text()):
+        assert (ROOT / path).is_file(), path
 
 
 def test_readme_sections_in_order():
     heads = re.findall(r"^## (.+)$", README.read_text(), re.M)
     assert heads == [
         "Why",
+        "How it works",
         "Architecture",
+        "Agents, RAG and memory",
         "Security by design",
         "Tech stack",
         "Roadmap",
         "Getting started",
-        "Diagrams as code",
+        "Diagrams",
         "Design decisions",
         "Disclaimer",
         "License",

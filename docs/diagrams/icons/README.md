@@ -16,4 +16,4 @@ Logos and icons used in the architecture diagrams, for nominative use only. Each
 
 Amazon Bedrock AgentCore has no icon of its own here, so it uses the AWS Bedrock icon.
 
-The layout engine [ELK.js](https://github.com/kieler/elkjs) is vendored as `../vendor/elk.bundled.js` (v0.9.3, Eclipse Public License 2.0, see `../vendor/ELK-LICENSE.md`).
+The diagrams themselves are HTML/CSS in `site/diagrams/`; `scripts/render_diagrams.py` renders them to PNG for the README. No layout engine is vendored any more.

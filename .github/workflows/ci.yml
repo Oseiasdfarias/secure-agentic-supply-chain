@@ -35,7 +35,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install (fails if uv.lock is stale)
-        run: uv sync --locked
+        run: uv sync --locked --group docs  # docs: the site's icon set, used to render the diagrams
       - name: Lint (ruff + architecture contracts)
         run: make lint
       - name: Type check (mypy --strict)

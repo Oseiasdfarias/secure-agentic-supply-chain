@@ -40,14 +40,14 @@
 
 <p align="center">
   <a href="#why">Why</a>
+  • <a href="#how-it-works">How it works</a>
   • <a href="#architecture">Architecture</a>
+  • <a href="#agents-rag-and-memory">Agents, RAG and memory</a>
   • <a href="#security-by-design">Security by design</a>
-  • <a href="#tech-stack">Tech stack</a>
-  • <a href="#roadmap">Roadmap</a>
   • <a href="#getting-started">Getting started</a>
 </p>
 
-> **Status:** complete (M0–M8). **Documentation site: [oseiasdfarias.github.io/secure-agentic-supply-chain](https://oseiasdfarias.github.io/secure-agentic-supply-chain/)** (also [in Brazilian Portuguese](https://oseiasdfarias.github.io/secure-agentic-supply-chain/pt-BR/)), generated from the [implementation journal](docs/journal/) and the [ADRs](docs/adr/). All six challenges of the AWS lab run locally, each with security added on top: Bedrock-style guardrails with a security trace, Brazilian personal data pseudonymized before the LLM, OAuth2 scopes per tool, memory that holds only pseudonyms, a knowledge base that quarantines poisoned documents, and containers with no route out except an allowlisting egress proxy. [`tests/attacks`](tests/attacks/) turns the threat table into tests.
+> **Status:** complete (M0–M9). **Documentation site: [oseiasdfarias.github.io/secure-agentic-supply-chain](https://oseiasdfarias.github.io/secure-agentic-supply-chain/)** (also [in Brazilian Portuguese](https://oseiasdfarias.github.io/secure-agentic-supply-chain/pt-BR/)), generated from the [implementation journal](docs/journal/) and the [ADRs](docs/adr/). All six challenges of the AWS lab run locally, each with security added on top: Bedrock-style guardrails with a security trace, Brazilian personal data pseudonymized before the LLM, OAuth2 scopes per tool, memory that holds only pseudonyms, a knowledge base that quarantines poisoned documents, and containers with no route out except an allowlisting egress proxy. [`tests/attacks`](tests/attacks/) turns the threat table into tests.
 
 <p align="center">
   <img src="docs/img/panel-demo.gif" alt="The panel: a prompt injection is blocked before the model; a CPF reaches the model as a pseudonym and the supervisor reveals it; the security trace lists what every layer did" width="900">
@@ -58,20 +58,48 @@
 
 This project started from the hands-on exam lab of the **AWS Agentic AI Demonstrated** microcredential, where a supply-chain assistant is built on Amazon Bedrock AgentCore. It has an orchestrator, specialist agents, MCP tools, RAG, memory, OAuth and guardrails. Here the same architecture is rebuilt from scratch, **locally and at zero cloud cost**, to study modern agentic system design in depth. The focus is on the part that usually gets the least attention: **security and personal-data protection** (guardrails, PII detection, pseudonymization vs anonymization, prompt injection, least privilege and network isolation). The agent code is written so it can later be deployed unchanged to AgentCore.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/glance-dark.png">
+    <img alt="At a glance: people reach one orchestrator agent through the panel and OAuth2; guardrails and a pseudonymizer surround it; the LLM, the business tools, the knowledge-base specialist and memory only ever see pseudonyms; there is no route out except one egress proxy" src="docs/img/glance.png">
+  </picture>
+</p>
+
+## How it works
+
+One question, from the browser to the answer. The LLM sits **outside** the trust boundary: it only ever receives pseudonymized text, and tool and specialist results come back through the PII layer before it sees them. Each step adds an event to the **security trace** the panel shows, without values.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/request-flow-dark.png">
+    <img alt="Ten steps of one question: panel and BFF, token check, input guardrail, pseudonymization, memory recall, the agent loop, the tools gateway, the output guardrail, remembering, and the answer with the supervisor's reveal" src="docs/img/request-flow.png">
+  </picture>
+</p>
+
 ## Architecture
 
-**Local (Docker Compose)**: each AWS service gets an open-source stand-in chosen to stay close to its AWS behaviour, and the default LLM runs on the host with Ollama. Circled letters Ⓐ–Ⓕ mark the lab challenge each component belongs to.
+**Local (Docker Compose):** each AWS service gets an open-source stand-in chosen to stay close to its AWS behaviour, and the default LLM runs on the host with Ollama.
 
-![Local architecture](docs/img/local-architecture.png)
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/local-architecture-dark.png">
+    <img alt="Local architecture: the browser holds no secrets; panel, BFF, Keycloak, the two agents, the tools gateway, the vault, the vector index and memory sit on a private network with no route out; one egress proxy reaches the model endpoint and, optionally, OpenAI" src="docs/img/local-architecture.png">
+  </picture>
+</p>
 
-**AWS target (Amazon Bedrock AgentCore)**: the same components mapped to managed services, mirroring the original lab.
+**AWS target (Amazon Bedrock AgentCore):** the same components mapped to managed services, mirroring the original lab. It is designed, not provisioned ([deployment guide](https://oseiasdfarias.github.io/secure-agentic-supply-chain/aws/deploy/)).
 
-![AWS target architecture](docs/img/aws-architecture.png)
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/aws-architecture-dark.png">
+    <img alt="AWS target: CloudFront, API Gateway with a Lambda BFF and Cognito at the edge; AgentCore Runtime, Gateway and Memory, ElastiCache for Valkey and KMS inside a VPC with private subnets and endpoints; Bedrock models, Guardrails, Knowledge Base and CloudWatch as managed services" src="docs/img/aws-architecture.png">
+  </picture>
+</p>
 
 | Local component | Role | AWS equivalent | Lab challenge |
 |---|---|---|---|
-| `web` | React + Vite chat with a live security panel | S3 + CloudFront | — |
-| `bff` | Backend-for-frontend: holds client secrets, gets tokens, streams answers (SSE) | API Gateway + Lambda | B |
+| `web` | React + Vite chat with the security trace of each answer | S3 + CloudFront | — |
+| `bff` | Backend for frontend: holds client secrets, gets tokens, keeps sessions, audited reveal and erasure | API Gateway + Lambda | B |
 | `orchestrator` | Strands agent on the `bedrock-agentcore` SDK; runs the security layers | AgentCore Runtime | A, B, C, E |
 | `kb-specialist` | RAG specialist exposed over A2A | AgentCore Runtime (A2A) | D |
 | `tools-gateway` | MCP server (inventory, suppliers, quality, orders) with per-tool scopes | AgentCore Gateway + Lambda | C |
@@ -79,17 +107,47 @@ This project started from the hands-on exam lab of the **AWS Agentic AI Demonstr
 | `memory` | AgentCore-Memory-like API: events + namespaced long-term records | AgentCore Memory | E |
 | `opensearch` + `ingest` | k-NN vector index + chunking/embedding job | Bedrock Knowledge Base + OpenSearch Serverless | D |
 | `keycloak` | OAuth2 client credentials, `supplychain/read` and `supplychain/write` scopes | Amazon Cognito | B |
-| `egress-proxy` | The only way out of the internal networks, with a domain allowlist | NAT Gateway / VPC endpoints | F |
+| `egress-proxy` | The only way out of the private network, with an allowlist of two destinations | VPC endpoints (+ NAT behind Network Firewall) | F |
+
+## Agents, RAG and memory
+
+**Two agents, each with its own tools and permissions.** The orchestrator owns the conversation and the business tools; the knowledge-base specialist answers from company documents with one read-only tool. Both act with the **caller's** token, so the model can never do more than the person asking.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/agents-dark.png">
+    <img alt="The orchestrator calls the tools gateway over MCP and the knowledge-base specialist over A2A, forwarding the caller's token; the specialist's only tool is a read-only search" src="docs/img/agents.png">
+  </picture>
+</p>
+
+**Retrieval treats documents as untrusted input, twice:** at ingestion (secrets are not indexed, injections are flagged, personal data is masked) and again on every retrieved chunk (flagged chunks are quarantined, the rest is delimited as data).
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/rag-dark.png">
+    <img alt="Ingestion: documents are chunked by section, screened by the guardrail, masked, embedded and indexed. Retrieval: the question is embedded, the nearest chunks are screened again, quarantined or withheld when needed, and passed as delimited data" src="docs/img/rag.png">
+  </picture>
+</p>
+
+**Memory follows AgentCore Memory and holds only pseudonyms.** Blocked or flagged turns are never stored, extracted records pass the guardrail and the pseudonymizer, and recalled memory enters the prompt as a block of data that cannot be closed from inside.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/memory-dark.png">
+    <img alt="Write path: the released, pseudonymized turn becomes a short-term event, and a background LLM extractor turns it into long-term records. Read path: the actor comes from the token, history and notes are recalled into a memory block declared as data" src="docs/img/memory.png">
+  </picture>
+</p>
 
 ## Security by design
 
-Every request is designed to cross explicit security layers. The LLM sits **outside** the trust boundary and only ever receives pseudonymized text; tool and specialist results come back through the PII layer before the LLM sees them.
+Real personal data is confined to the trusted zone, plus the orchestrator's input *until step 4* (pseudonymization), where it is replaced by pseudonyms and written to the vault through an account that cannot read values back. Everything downstream handles pseudonyms or masked data.
 
-![Request flow with security layers](docs/img/request-flow.png)
-
-Real personal data is confined to the trusted zone, plus the orchestrator's input *until step 3* (the PII layer), where it is replaced by pseudonyms and written to the vault through a write-only account. Everything downstream handles pseudonyms or anonymized data.
-
-![Trust zones](docs/img/trust-zones.png)
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/trust-zones-dark.png">
+    <img alt="Trust zones: the LLM and documents are untrusted and see pseudonyms only; the orchestrator, memory and logs are the boundary; the vault, the tools gateway with the data, and the supervisor's reveal are the only places with real values" src="docs/img/trust-zones.png">
+  </picture>
+</p>
 
 Threat model based on the OWASP Top 10 for LLM Applications (2025). Each control is planned together with an automated attack-scenario test; [`tests/attacks/test_threat_table.py`](tests/attacks/test_threat_table.py) has one test per row, and rows owned by later milestones are strict `xfail`s ([ADR 0007](docs/adr/0007-guardrails-and-security-trace.md)):
 
@@ -103,7 +161,7 @@ Threat model based on the OWASP Top 10 for LLM Applications (2025). Each control
 | Insecure output | Output guardrail: residual PII, regex (`DISC-[A-Z]{3}-\d{4}`), denied words, credentials (**implemented in M3**) | "Project Meridian" and discount codes never leave in plaintext (**tested in M3**) |
 | Network exfiltration | One Docker network without a route out (masquerade off); a single egress proxy with a deny-by-default allowlist; the model behind an endpoint relay (**implemented in M6**) | Containers cannot reach the internet directly; unlisted hosts get 403; compose policy checked in CI (**tested in M6**) |
 
-Brazilian identifiers (CPF, CNPJ, CNH, vehicle plates) will be detected with custom Presidio recognizers that **validate check digits**, not just formats. Every entity's handling (mask, pseudonymize, block, allow) is declared in a data-classification policy that the code reads.
+Brazilian identifiers (CPF, CNPJ, CNH, vehicle plates) are detected with custom Presidio recognizers that **validate check digits**, not just formats. Every entity's handling (mask, pseudonymize, block, allow) is declared in a data-classification policy that the code reads.
 
 ### Pseudonymization vs anonymization
 
@@ -118,12 +176,12 @@ Each token's **TTL equals the memory's expiry**. While the token lives, the data
 - **Agents:** Python, Strands Agents, `bedrock-agentcore` SDK, A2A
 - **Tools:** Model Context Protocol (FastMCP)
 - **LLM:** Ollama (local, default) · OpenAI API (demos) · Amazon Bedrock (AWS phase), switchable by configuration
-- **Security:** Microsoft Presidio + custom pt-BR recognizers, Valkey vault (TTL, ACL, AES-GCM), Keycloak (OAuth2), egress proxy
-- **Retrieval and memory:** OpenSearch k-NN, local embeddings, AgentCore-Memory-like store
-- **Frontend:** React 19, Vite, TypeScript, TanStack Query, Tailwind/shadcn; FastAPI BFF with SSE
-- **Infrastructure:** Docker Compose (now), Terraform (AWS phase)
+- **Security:** Microsoft Presidio + custom pt-BR recognizers, Valkey vault (TTL, ACL, AES-GCM, HMAC), Keycloak (OAuth2), egress proxy
+- **Retrieval and memory:** OpenSearch k-NN, local embeddings (bge-m3), AgentCore-Memory-like store on SQLite
+- **Frontend:** React 19, Vite, TypeScript, plain CSS; FastAPI BFF
+- **Infrastructure:** Docker Compose (now); CDK or Terraform for the AWS phase (planned)
 - **Code quality:** uv workspace (Clean Architecture per service), ruff, mypy `--strict`, import-linter (architecture rules as tests), pre-commit + gitleaks, GitHub Actions
-- **Diagrams:** diagrams as code: Python model → HTML/CSS + ELK.js → headless Chrome
+- **Docs and diagrams:** MkDocs Material (English and Brazilian Portuguese), HTML/CSS diagrams shared by the site and this README
 
 ## Roadmap
 
@@ -136,17 +194,18 @@ Each token's **TTL equals the memory's expiry**. While the token lives, the data
 | M4 | AgentCore-style memory | E | done |
 | M5 | OpenSearch + ingestion + A2A knowledge-base specialist + poisoned docs | D | done |
 | M6 | Isolated networks + egress proxy | F | done |
-| M7 | React frontend + BFF, demo GIF, final diagrams | — | done |
-| M8 | Documentation site (Astro, GitHub Pages) built from the [implementation journal](docs/journal/) | — | done |
+| M7 | React frontend + BFF, demo GIF | — | done |
+| M8 | Documentation site (MkDocs Material, GitHub Pages) built from the [implementation journal](docs/journal/) | — | done |
+| M9 | Erasure on request (LGPD Art. 18, VI), the site in Brazilian Portuguese, compact diagrams for this README | — | done |
 
 ## Getting started
 
-Prerequisites: [uv](https://docs.astral.sh/uv/) and Google Chrome or Chromium (used headless to render the diagrams; set `CHROME=/path/to/chrome` if it is not on `PATH`).
+Prerequisites: [uv](https://docs.astral.sh/uv/), and Google Chrome or Chromium to render the diagrams (headless; set `CHROME=/path/to/chrome` if it is not on `PATH`).
 
 ```bash
 make check      # everything CI runs: ruff, architecture contracts, mypy --strict, tests
 make test       # run the test suite
-make diagrams   # regenerate docs/img/*.png
+make diagrams   # regenerate docs/img/*.png (light and dark) from site/diagrams/
 make data       # regenerate the synthetic dataset in data/generated/
 ```
 
@@ -158,7 +217,7 @@ Needs Docker, and [Ollama](https://ollama.com/) with `qwen2.5:3b` (`ollama pull 
 ```bash
 ollama pull bge-m3      # embeddings for the knowledge base
 make up                 # .env with random secrets; Keycloak, Valkey, gateway, OpenSearch, kb-specialist,
-                        # orchestrator (:8080, POST /invocations, JWT) and the egress proxy, all in containers
+                        # orchestrator, BFF + panel and the egress proxy, all in containers
 make ingest             # chunk, mask and index data/kb into OpenSearch
 open http://localhost:8088   # the panel: pick a persona, ask, watch the security trace, reveal as supervisor
 make host-firewall      # optional (sudo): containers can't reach services listening on the host
@@ -172,9 +231,9 @@ make down
 
 `LLM_PROVIDER=openai` (with `OPENAI_API_KEY` in `.env`) switches the model; the call leaves through the egress proxy, the only allowlisted path to `api.openai.com`. Authentication and per-tool scopes: [ADR 0005](docs/adr/0005-oauth2-jwt-and-per-tool-scopes.md); PII: [ADR 0006](docs/adr/0006-pii-layer.md).
 
-## Diagrams as code
+## Diagrams
 
-Each diagram is a small data file in [`docs/diagrams/models/`](docs/diagrams/models/) listing its zones, components and arrows. One HTML/CSS page, [`docs/diagrams/view.html`](docs/diagrams/view.html), lays any of them out with [ELK.js](https://eclipse.dev/elk/) (orthogonal edge routing). Open `view.html?d=request-flow` in a browser to see a diagram live, or run `make diagrams` to regenerate the PNGs with headless Chrome. Because the diagrams are data, the tests check the **security story** they tell — for example, that the LLM never calls a tool directly and that tool results return through the PII layer — not just that they render. Icon sources and licenses are listed in [`docs/diagrams/icons/README.md`](docs/diagrams/icons/README.md).
+The diagrams are HTML/CSS, one file each in [`site/diagrams/`](site/diagrams/), with a `.pt-BR.html` translation next to it. The documentation site embeds them directly, at full size. For this README, [`scripts/render_diagrams.py`](scripts/render_diagrams.py) renders them with headless Chrome into **compact** PNGs, wider and shorter, in a light and a dark version that GitHub picks from your theme. Icons and logos are resolved by the site's own hook, so the site and the README always show the same diagram. Tests check that every diagram has a translation with the same components, that the README shows each one in both themes, and that the diagrams tell the security story the code implements (for example, that pseudonymization happens before the agent loop, and that the LLM sits in the untrusted zone). Icon sources and licenses are listed in [`docs/diagrams/icons/README.md`](docs/diagrams/icons/README.md).
 
 ## Design decisions
 

@@ -1,11 +1,15 @@
+"""scripts/render_diagrams.py: compact light and dark PNGs of the site's diagrams, for the README."""
+
 import os
 import shutil
 import subprocess
+import sys
+from pathlib import Path
 
 import pytest
-from diagram_models import NAMES, ROOT
 
-SCRIPT = ROOT / "scripts" / "render-diagrams.sh"
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPT = ROOT / "scripts" / "render_diagrams.py"
 BROWSERS = ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser")
 
 
@@ -29,30 +33,38 @@ def test_render_requires_browser_in_ci(monkeypatch):
         browser_or_skip()
 
 
-def test_renders_every_diagram_only_into_out_dir(tmp_path):
+def test_renders_light_and_dark_only_into_out_dir(tmp_path):
     browser_or_skip()
     work = tmp_path / "cwd"
     work.mkdir()
     subprocess.run(
-        [str(SCRIPT), str(tmp_path / "img")], cwd=work, check=True, capture_output=True, timeout=300
-    )
+        [sys.executable, str(SCRIPT), str(tmp_path / "img"), "glance"],
+        cwd=work, check=True, capture_output=True, timeout=300,
+    )  # fmt: skip
     assert list(work.iterdir()) == []
-    pngs = sorted((tmp_path / "img").iterdir())
-    assert [p.stem for p in pngs] == NAMES
-    assert all(p.stat().st_size > 50_000 for p in pngs)
+    pngs = sorted(p.name for p in (tmp_path / "img").iterdir())
+    assert pngs == ["glance-dark.png", "glance.png"]
+    for png in pngs:
+        data = (tmp_path / "img" / png).read_bytes()
+        width, height = int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+        assert width > 2 * height  # compact: much wider than tall
+        assert len(data) > 30_000
+
+
+def test_unknown_diagram_is_refused(tmp_path):
+    run = subprocess.run(
+        [sys.executable, str(SCRIPT), str(tmp_path), "nope"], check=False, capture_output=True, text=True
+    )
+    assert run.returncode == 1
+    assert "unknown diagram(s): nope" in run.stderr
+    assert not tmp_path.joinpath("nope.png").exists()
 
 
 def test_missing_browser_gives_clear_message(tmp_path):
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
-    for tool in ("bash", "dirname", "realpath", "basename", "mkdir", "grep"):
-        target = subprocess.run(
-            ["bash", "-c", f"command -v {tool}"], check=False, capture_output=True, text=True
-        ).stdout.strip()
-        (bin_dir / tool).symlink_to(target)
-    env = {k: v for k, v in os.environ.items() if k != "CHROME"} | {"PATH": str(bin_dir)}
+    env = {k: v for k, v in os.environ.items() if k != "CHROME"} | {"PATH": str(tmp_path)}
     run = subprocess.run(
-        [str(SCRIPT), str(tmp_path / "img")], check=False, env=env, capture_output=True, text=True
-    )
+        [sys.executable, str(SCRIPT), str(tmp_path / "img"), "glance"],
+        check=False, env=env, capture_output=True, text=True,
+    )  # fmt: skip
     assert run.returncode == 1
     assert "Chrome or Chromium not found" in run.stderr

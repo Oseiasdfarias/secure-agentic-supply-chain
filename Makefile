@@ -15,8 +15,9 @@ typecheck:
 test:
 	uv run pytest -q
 
+# compact light and dark PNGs of site/diagrams/ for the README (needs Chrome)
 diagrams:
-	scripts/render-diagrams.sh docs/img
+	uv run --group docs python scripts/render_diagrams.py docs/img
 
 data:
 	uv run python -m supplychain.datagen data/generated

@@ -174,6 +174,7 @@ Base: **OWASP Top 10 for LLM Applications (2025)** e as orientações do OWASP p
   3. fluxo da requisição com as camadas de segurança;
   4. zonas de confiança e de rede.
 - Ficam versionados em `docs/diagrams/models/*.js` (abrir `docs/diagrams/view.html?d=<nome>` no navegador), e os PNGs gerados vão para `docs/img/` (`make diagrams`).
+- *Mudou na M9: os diagramas passaram a ser os HTML/CSS do site (`site/diagrams/*.html`, com tradução `.pt-BR.html`), e o `scripts/render_diagrams.py` gera deles PNGs compactos, claro e escuro, para o README. Os modelos ELK.js, o `view.html` e o `render-diagrams.sh` foram removidos.*
 
 ### 5.6 Portabilidade para o AgentCore (fase 2)
 - Os agentes usam `BedrockAgentCoreApp`, então o contrato HTTP é o mesmo do Runtime.
