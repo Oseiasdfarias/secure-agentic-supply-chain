@@ -34,8 +34,10 @@ def test_readme_relative_links_resolve():
     assert missing == []
 
 
-def test_readme_says_sections_describe_target_design():
-    assert "target design" in README.read_text()
+def test_readme_status_is_complete_and_links_the_docs_site():
+    status = next(line for line in README.read_text().splitlines() if line.startswith("> **Status:**"))
+    assert "complete" in status
+    assert "https://oseiasdfarias.github.io/secure-agentic-supply-chain/" in status
 
 
 def test_readme_lgpd_claim_is_qualified():
