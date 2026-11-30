@@ -252,6 +252,44 @@ services:
       timeout: 5s
       retries: 18
 
+  bff:
+    # The panel and its backend: holds the persona secrets, keeps sessions, performs the audited reveal.
+    build:
+      context: .
+      dockerfile: services/bff/Dockerfile
+    environment:
+      ORCHESTRATOR_URL: http://orchestrator:8080
+      KEYCLOAK_ISSUER: http://localhost:8180/realms/supplychain
+      KEYCLOAK_TOKEN_ISSUER: http://keycloak:8080/realms/supplychain
+      KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/supplychain/protocol/openid-connect/certs
+      ANALYST_CLIENT_SECRET: ${ANALYST_CLIENT_SECRET:?set it in .env}
+      SUPERVISOR_CLIENT_SECRET: ${SUPERVISOR_CLIENT_SECRET:?set it in .env}
+      LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
+      VALKEY_URL: redis://valkey:6379/0
+      VALKEY_BFF_PASSWORD: ${VALKEY_BFF_PASSWORD:?run scripts/init-env.sh}
+      VAULT_HMAC_KEY: ${VAULT_HMAC_KEY:?run scripts/init-env.sh}
+      VAULT_AES_KEY: ${VAULT_AES_KEY:?run scripts/init-env.sh}
+      PSEUDONYM_TTL_SECONDS: ${PSEUDONYM_TTL_SECONDS:-2592000}
+    ports:
+      - "127.0.0.1:8088:8000"  # 8000 is often taken on dev machines
+    depends_on:
+      orchestrator:
+        condition: service_healthy
+    networks: [private]
+    dns: [127.0.0.1]  # no external lookups: DNS would be a way out
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/ping', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
   egress-proxy:
     build: infra/egress-proxy
     # the only service on both networks: private (to serve the others) and egress (to reach the internet)

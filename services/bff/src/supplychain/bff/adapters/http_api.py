@@ -14,6 +14,7 @@ from supplychain.bff.application.errors import AgentUnavailableError, NotFoundEr
 from supplychain.bff.application.model import Persona, Session
 from supplychain.bff.application.sessions import Sessions
 from supplychain.bff.application.use_cases import Chat, Reveal
+from supplychain.security.pii.errors import SecurityLayerUnavailableError
 
 COOKIE = "sid"
 
@@ -68,6 +69,8 @@ def build_api(
             raise HTTPException(403, str(e)) from e
         except NotFoundError as e:
             raise HTTPException(404, "not found") from e
+        except SecurityLayerUnavailableError as e:  # fail closed, and say nothing about why
+            raise HTTPException(503, "vault unavailable") from e
 
     @api.get("/ping")
     def ping() -> dict[str, str]:

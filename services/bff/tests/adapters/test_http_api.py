@@ -125,3 +125,21 @@ def test_orchestrator_client_sends_token_and_session_header():
     assert orch.ask("oi", Credentials("abc"), "sess-1") == {"result": "ok", "trace": []}
     assert seen["authorization"] == "Bearer abc"
     assert seen["x-amzn-bedrock-agentcore-runtime-session-id"] == "sess-1"
+
+
+def test_vault_down_is_503_without_details():
+    from supplychain.security.pii.errors import SecurityLayerUnavailableError
+
+    class Down:
+        def resolve(self, actor, token):
+            raise SecurityLayerUnavailableError
+
+    tokens = FakeTokens()
+    api = build_api(
+        Sessions(), Chat(tokens, FakeOrchestrator()), Reveal(tokens, FakeVerifier(), Down()), "ollama"
+    )
+    c = TestClient(api, raise_server_exceptions=False)
+    start(c, "supervisor")
+    response = c.post("/api/reveal", json={"token": "<PERSON_1>"})
+    assert response.status_code == 503
+    assert response.json() == {"detail": "vault unavailable"}

@@ -156,8 +156,8 @@ def test_containerized_orchestrator_answers():
     pytest.fail(f"stock answer did not contain 8: {body}")
 
 
-@pytest.mark.xfail(reason="needs `sudo make host-firewall` on this host (ADR 0010); not applied by tests")
 @pytest.mark.parametrize("service", ["orchestrator", "tools-gateway"])
 def test_host_services_are_not_reachable(service):
+    """Needs the host rule (ADR 0010), which is not persistent across reboots."""
     result = sockets(service)
-    assert result["172.31.251.1:1716"] != "open", result
+    assert result["172.31.251.1:1716"] != "open", f"run `make host-firewall` on this host: {result}"

@@ -4,3 +4,5 @@ user default off
 user orchestrator on #${ORCHESTRATOR_HASH} resetchannels -@all +get +set +incrby +expire +ping +client|setinfo %RW~pii:*:fwd:* %RW~pii:*:seq:* %W~pii:*:rev:*
 # gateway: resolves pseudonyms in tool arguments and tokenizes tool results
 user gateway on #${GATEWAY_HASH} resetchannels -@all +get +set +incrby +expire +ping +client|setinfo ~pii:*
+# bff: the supervisor's reveal — reads encrypted values (rev) and nothing else, never writes
+user bff on #${BFF_HASH} resetchannels -@all +get +ping +client|setinfo %R~pii:*:rev:*
