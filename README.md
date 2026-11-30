@@ -32,7 +32,7 @@
 <p align="center">
 <a href="https://github.com/Oseiasdfarias/secure-agentic-supply-chain/actions/workflows/ci.yml"><img src="https://github.com/Oseiasdfarias/secure-agentic-supply-chain/actions/workflows/ci.yml/badge.svg?branch=develop"></a>
 <img src="https://img.shields.io/badge/license-MIT-2BB0C0.svg?style=flat-square">
-<img src="https://img.shields.io/badge/status-M6_done_·_M7_next-F0B44C.svg?style=flat-square">
+<img src="https://img.shields.io/badge/status-M7_done_·_M8_next-F0B44C.svg?style=flat-square">
 <img src="https://img.shields.io/badge/data-100%25_synthetic-56D364.svg?style=flat-square">
 <img src="https://img.shields.io/badge/privacy-LGPD_by_design-3B6FE0.svg?style=flat-square">
 <img src="https://img.shields.io/badge/threat_model-OWASP_LLM_Top_10_(2025)-E0566B.svg?style=flat-square">
@@ -47,7 +47,7 @@
   • <a href="#getting-started">Getting started</a>
 </p>
 
-> **Status:** M6 done: every service runs in a container on a network with **no route out**; the only exit is an allowlisting egress proxy (lab challenge F). M5: document questions go over **A2A** to a read-only kb-specialist that searches OpenSearch k-NN (the lab's index mapping); personal data is masked before indexing and poisoned documents are quarantined before any model sees them. M4: the agent remembers preferences across sessions in AgentCore-Memory-shaped storage that holds **only pseudonyms**, keyed by the token's identity. Every answer passes input and output guardrails that mirror the Bedrock Guardrail policy (prompt attack, denied words, content filters, credentials, discount-code regex) and carries a **security trace** that says what was blocked, masked or pseudonymized, without values. Brazilian personal data is pseudonymized with actor-scoped tokens before the LLM and kept encrypted in a Valkey vault; logs are anonymized; OAuth2 scopes are checked per tool. `tests/attacks` turns the threat table into tests. The sections below describe the **target design**, implemented step by step across milestones M1–M7 (see the [Roadmap](#roadmap)).
+> **Status:** M7 done: a web panel (React + a FastAPI BFF that keeps every secret server-side) shows the security trace of each answer and lets the supervisor, and only the supervisor, reveal a pseudonym, with an audit line that never holds the value. M6: every service runs in a container on a network with **no route out**; the only exit is an allowlisting egress proxy (lab challenge F). M5: document questions go over **A2A** to a read-only kb-specialist that searches OpenSearch k-NN (the lab's index mapping); personal data is masked before indexing and poisoned documents are quarantined before any model sees them. M4: the agent remembers preferences across sessions in AgentCore-Memory-shaped storage that holds **only pseudonyms**, keyed by the token's identity. Every answer passes input and output guardrails that mirror the Bedrock Guardrail policy (prompt attack, denied words, content filters, credentials, discount-code regex) and carries a **security trace** that says what was blocked, masked or pseudonymized, without values. Brazilian personal data is pseudonymized with actor-scoped tokens before the LLM and kept encrypted in a Valkey vault; logs are anonymized; OAuth2 scopes are checked per tool. `tests/attacks` turns the threat table into tests. The sections below describe the **target design**, implemented step by step across milestones M1–M7 (see the [Roadmap](#roadmap)).
 
 ## Why
 
@@ -129,8 +129,8 @@ Each token's **TTL equals the memory's expiry**. While the token lives, the data
 | M4 | AgentCore-style memory | E | done |
 | M5 | OpenSearch + ingestion + A2A knowledge-base specialist + poisoned docs | D | done |
 | M6 | Isolated networks + egress proxy | F | done |
-| M7 | React frontend + BFF, demo GIF, final diagrams | — | next |
-| M8 | Documentation site (Astro, GitHub Pages) built from the [implementation journal](docs/journal/) | — | planned |
+| M7 | React frontend + BFF, demo GIF, final diagrams | — | done |
+| M8 | Documentation site (Astro, GitHub Pages) built from the [implementation journal](docs/journal/) | — | next |
 
 ## Getting started
 
@@ -153,6 +153,8 @@ ollama pull bge-m3      # embeddings for the knowledge base
 make up                 # .env with random secrets; Keycloak, Valkey, gateway, OpenSearch, kb-specialist,
                         # orchestrator (:8080, POST /invocations, JWT) and the egress proxy, all in containers
 make ingest             # chunk, mask and index data/kb into OpenSearch
+open http://localhost:8088   # the panel: pick a persona, ask, watch the security trace, reveal as supervisor
+make host-firewall      # optional (sudo): containers can't reach services listening on the host
 make ask PERSONA=analyst    Q="Which products need to be reordered most urgently?"
 make ask PERSONA=analyst    Q="Request a reorder of 50 units of SKU-0013."   # refused: needs supplychain/write
 make ask PERSONA=supervisor Q="Request a reorder of 50 units of SKU-0013."   # allowed
@@ -170,7 +172,7 @@ Each diagram is a small data file in [`docs/diagrams/models/`](docs/diagrams/mod
 ## Design decisions
 
 - [Design document](docs/design.md) (pt-BR): goals, constraints, the approaches considered and why each was chosen.
-- [Architecture Decision Records](docs/adr/): one short record per decision: [0001 Local-first, AgentCore-ready](docs/adr/0001-local-first-agentcore-ready.md), [0002 Clean Architecture workspace](docs/adr/0002-clean-architecture-workspace.md), [0003 Quality gates](docs/adr/0003-quality-gates-definition-of-done.md), [0004 MCP tool naming and data minimisation](docs/adr/0004-mcp-tool-naming-and-data-minimisation.md), [0005 OAuth2, JWT and per-tool scopes](docs/adr/0005-oauth2-jwt-and-per-tool-scopes.md), [0006 PII layer](docs/adr/0006-pii-layer.md), [0007 Guardrails and security trace](docs/adr/0007-guardrails-and-security-trace.md), [0008 Memory](docs/adr/0008-memory.md), [0009 Knowledge base and A2A](docs/adr/0009-knowledge-base-and-a2a.md), [0010 Network isolation](docs/adr/0010-network-isolation.md).
+- [Architecture Decision Records](docs/adr/): one short record per decision: [0001 Local-first, AgentCore-ready](docs/adr/0001-local-first-agentcore-ready.md), [0002 Clean Architecture workspace](docs/adr/0002-clean-architecture-workspace.md), [0003 Quality gates](docs/adr/0003-quality-gates-definition-of-done.md), [0004 MCP tool naming and data minimisation](docs/adr/0004-mcp-tool-naming-and-data-minimisation.md), [0005 OAuth2, JWT and per-tool scopes](docs/adr/0005-oauth2-jwt-and-per-tool-scopes.md), [0006 PII layer](docs/adr/0006-pii-layer.md), [0007 Guardrails and security trace](docs/adr/0007-guardrails-and-security-trace.md), [0008 Memory](docs/adr/0008-memory.md), [0009 Knowledge base and A2A](docs/adr/0009-knowledge-base-and-a2a.md), [0010 Network isolation](docs/adr/0010-network-isolation.md), [0011 Web panel and BFF](docs/adr/0011-web-panel-and-bff.md).
 - [Engineering design](docs/superpowers/specs/2026-11-29-engineering-architecture-design.md) (pt-BR): code architecture, patterns, conventions and workflow.
 - [Implementation journal](docs/journal/): how each step was built, including dead ends and review findings.
 
