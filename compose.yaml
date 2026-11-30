@@ -5,6 +5,9 @@ name: secure-agentic-supply-chain
 # Lab challenge F, locally: every service sits on `private`, a bridge with IP masquerading OFF, so nothing a
 # container sends can leave the machine (ports are still published on 127.0.0.1 for development). The only
 # way out is `egress-proxy`, the one container also on `egress`, with a deny-by-default allowlist.
+volumes:
+  memory:  # the orchestrator's AgentCore-style memory (pseudonyms only)
+
 networks:
   private:
     driver: bridge
@@ -129,6 +132,108 @@ services:
       interval: 10s
       timeout: 5s
       retries: 30
+
+  kb-specialist:
+    build:
+      context: .
+      dockerfile: services/kb-specialist/Dockerfile
+    environment:
+      # every call to the outside goes through the egress proxy; internal names never do
+      HTTP_PROXY: http://egress-proxy:8888
+      HTTPS_PROXY: http://egress-proxy:8888
+      http_proxy: http://egress-proxy:8888
+      https_proxy: http://egress-proxy:8888
+      NO_PROXY: localhost,127.0.0.1,keycloak,valkey,tools-gateway,kb-specialist,opensearch,orchestrator
+      no_proxy: localhost,127.0.0.1,keycloak,valkey,tools-gateway,kb-specialist,opensearch,orchestrator
+      OLLAMA_BASE_URL: http://host.docker.internal:11435
+      LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      KEYCLOAK_ISSUER: http://localhost:8180/realms/supplychain
+      KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/supplychain/protocol/openid-connect/certs
+      ALLOWED_CLIENTS: analyst-client,supervisor-client
+      HOST: 0.0.0.0
+      REQUEST_TIMEOUT: "360"
+      PUBLIC_URL: http://kb-specialist:9000/
+      OPENSEARCH_URL: http://opensearch:9200
+      KNOWLEDGE_BASE_ID: bedrock-knowledge-base-index
+    ports:
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - ./data/kb:/app/data/kb:ro
+    depends_on:
+      keycloak:
+        condition: service_healthy
+      opensearch:
+        condition: service_healthy
+      egress-proxy:
+        condition: service_healthy
+    networks: [private]
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:9000/ping', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  orchestrator:
+    build:
+      context: .
+      dockerfile: services/orchestrator/Dockerfile
+    environment:
+      # every call to the outside goes through the egress proxy; internal names never do
+      HTTP_PROXY: http://egress-proxy:8888
+      HTTPS_PROXY: http://egress-proxy:8888
+      http_proxy: http://egress-proxy:8888
+      https_proxy: http://egress-proxy:8888
+      NO_PROXY: localhost,127.0.0.1,keycloak,valkey,tools-gateway,kb-specialist,opensearch,orchestrator
+      no_proxy: localhost,127.0.0.1,keycloak,valkey,tools-gateway,kb-specialist,opensearch,orchestrator
+      OLLAMA_BASE_URL: http://host.docker.internal:11435
+      LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      KEYCLOAK_ISSUER: http://localhost:8180/realms/supplychain
+      KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/supplychain/protocol/openid-connect/certs
+      ALLOWED_CLIENTS: analyst-client,supervisor-client
+      HOST: 0.0.0.0
+      REQUEST_TIMEOUT: "360"
+      GATEWAY_URL: http://tools-gateway:8101/mcp
+      KB_SPECIALIST_URL: http://kb-specialist:9000/
+      VALKEY_URL: redis://valkey:6379/0
+      VALKEY_USERNAME: orchestrator
+      VALKEY_ORCHESTRATOR_PASSWORD: ${VALKEY_ORCHESTRATOR_PASSWORD:?run scripts/init-env.sh}
+      VAULT_HMAC_KEY: ${VAULT_HMAC_KEY:?run scripts/init-env.sh}
+      VAULT_AES_KEY: ${VAULT_AES_KEY:?run scripts/init-env.sh}
+      PSEUDONYM_TTL_SECONDS: ${PSEUDONYM_TTL_SECONDS:-2592000}
+      MEMORY_DB_PATH: /memory/memory.sqlite3
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - memory:/memory
+    depends_on:
+      tools-gateway:
+        condition: service_healthy
+      kb-specialist:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+    networks: [private]
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/ping', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
 
   egress-proxy:
     build: infra/egress-proxy

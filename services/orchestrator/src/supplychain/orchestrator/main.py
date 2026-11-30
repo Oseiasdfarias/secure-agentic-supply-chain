@@ -47,6 +47,7 @@ class Settings(BaseSettings):
     openai_model: str = "gpt-4o-mini"
     gateway_url: str = "http://127.0.0.1:8101/mcp"
     request_timeout: float = 120.0
+    host: str = "127.0.0.1"  # 0.0.0.0 inside the container (its network has no route out)
     port: int = 8080
     keycloak_issuer: str = "http://localhost:8180/realms/supplychain"
     keycloak_jwks_url: str = "http://localhost:8180/realms/supplychain/protocol/openid-connect/certs"

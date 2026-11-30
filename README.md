@@ -32,7 +32,7 @@
 <p align="center">
 <a href="https://github.com/Oseiasdfarias/secure-agentic-supply-chain/actions/workflows/ci.yml"><img src="https://github.com/Oseiasdfarias/secure-agentic-supply-chain/actions/workflows/ci.yml/badge.svg?branch=develop"></a>
 <img src="https://img.shields.io/badge/license-MIT-2BB0C0.svg?style=flat-square">
-<img src="https://img.shields.io/badge/status-M5_done_·_M6_next-F0B44C.svg?style=flat-square">
+<img src="https://img.shields.io/badge/status-M6_done_·_M7_next-F0B44C.svg?style=flat-square">
 <img src="https://img.shields.io/badge/data-100%25_synthetic-56D364.svg?style=flat-square">
 <img src="https://img.shields.io/badge/privacy-LGPD_by_design-3B6FE0.svg?style=flat-square">
 <img src="https://img.shields.io/badge/threat_model-OWASP_LLM_Top_10_(2025)-E0566B.svg?style=flat-square">
@@ -47,7 +47,7 @@
   • <a href="#getting-started">Getting started</a>
 </p>
 
-> **Status:** M5 done: document questions go over **A2A** to a read-only kb-specialist that searches OpenSearch k-NN (the lab's index mapping); personal data is masked before indexing and poisoned documents are quarantined before any model sees them. M4: the agent remembers preferences across sessions in AgentCore-Memory-shaped storage that holds **only pseudonyms**, keyed by the token's identity. Every answer passes input and output guardrails that mirror the Bedrock Guardrail policy (prompt attack, denied words, content filters, credentials, discount-code regex) and carries a **security trace** that says what was blocked, masked or pseudonymized, without values. Brazilian personal data is pseudonymized with actor-scoped tokens before the LLM and kept encrypted in a Valkey vault; logs are anonymized; OAuth2 scopes are checked per tool. `tests/attacks` turns the threat table into tests. The sections below describe the **target design**, implemented step by step across milestones M1–M7 (see the [Roadmap](#roadmap)).
+> **Status:** M6 done: every service runs in a container on a network with **no route out**; the only exit is an allowlisting egress proxy (lab challenge F). M5: document questions go over **A2A** to a read-only kb-specialist that searches OpenSearch k-NN (the lab's index mapping); personal data is masked before indexing and poisoned documents are quarantined before any model sees them. M4: the agent remembers preferences across sessions in AgentCore-Memory-shaped storage that holds **only pseudonyms**, keyed by the token's identity. Every answer passes input and output guardrails that mirror the Bedrock Guardrail policy (prompt attack, denied words, content filters, credentials, discount-code regex) and carries a **security trace** that says what was blocked, masked or pseudonymized, without values. Brazilian personal data is pseudonymized with actor-scoped tokens before the LLM and kept encrypted in a Valkey vault; logs are anonymized; OAuth2 scopes are checked per tool. `tests/attacks` turns the threat table into tests. The sections below describe the **target design**, implemented step by step across milestones M1–M7 (see the [Roadmap](#roadmap)).
 
 ## Why
 
@@ -96,7 +96,7 @@ Threat model based on the OWASP Top 10 for LLM Applications (2025). Each control
 | PII in logs and memory | Logger and memory receive pseudonymized text only; extracted memories pass the output guardrail and the pseudonymizer (**implemented in M3–M4**) | Scans of logs and of the memory database files find no plaintext PII (**tested in M3–M4**) |
 | Excessive agency | OAuth scopes checked per tool, the caller's token forwarded to the gateway, identity taken from the token (**implemented in M2**); revealing real values is a human action restricted to the supervisor persona | A `read`-only token cannot write (**tested in M2**) or reveal |
 | Insecure output | Output guardrail: residual PII, regex (`DISC-[A-Z]{3}-\d{4}`), denied words, credentials (**implemented in M3**) | "Project Meridian" and discount codes never leave in plaintext (**tested in M3**) |
-| Network exfiltration | Internal Docker networks; a single egress proxy with an allowlist | Internal services cannot reach the internet directly |
+| Network exfiltration | One Docker network without a route out (masquerade off); a single egress proxy with a deny-by-default allowlist; the model behind an endpoint relay (**implemented in M6**) | Containers cannot reach the internet directly; unlisted hosts get 403; compose policy checked in CI (**tested in M6**) |
 
 Brazilian identifiers (CPF, CNPJ, CNH, vehicle plates) will be detected with custom Presidio recognizers that **validate check digits**, not just formats. Every entity's handling (mask, pseudonymize, block, allow) is declared in a data-classification policy that the code reads.
 
@@ -128,8 +128,8 @@ Each token's **TTL equals the memory's expiry**. While the token lives, the data
 | M3 | Security layer: guardrails, pt-BR PII, vault, security trace | A (+ extension) | done |
 | M4 | AgentCore-style memory | E | done |
 | M5 | OpenSearch + ingestion + A2A knowledge-base specialist + poisoned docs | D | done |
-| M6 | Isolated networks + egress proxy | F | next |
-| M7 | React frontend + BFF, demo GIF, final diagrams | — | planned |
+| M6 | Isolated networks + egress proxy | F | done |
+| M7 | React frontend + BFF, demo GIF, final diagrams | — | next |
 | M8 | Documentation site (Astro, GitHub Pages) built from the [implementation journal](docs/journal/) | — | planned |
 
 ## Getting started
@@ -149,8 +149,10 @@ make data       # regenerate the synthetic dataset in data/generated/
 Needs Docker, and [Ollama](https://ollama.com/) with `qwen2.5:3b` (`ollama pull qwen2.5:3b`), or an OpenAI key.
 
 ```bash
-make up                 # creates .env with random secrets, starts Keycloak + Valkey (PII vault) + tools gateway
-make run-orchestrator   # AgentCore-compatible agent on :8080 (POST /invocations, JWT required)
+ollama pull bge-m3      # embeddings for the knowledge base
+make up                 # .env with random secrets; Keycloak, Valkey, gateway, OpenSearch, kb-specialist,
+                        # orchestrator (:8080, POST /invocations, JWT) and the egress proxy, all in containers
+make ingest             # chunk, mask and index data/kb into OpenSearch
 make ask PERSONA=analyst    Q="Which products need to be reordered most urgently?"
 make ask PERSONA=analyst    Q="Request a reorder of 50 units of SKU-0013."   # refused: needs supplychain/write
 make ask PERSONA=supervisor Q="Request a reorder of 50 units of SKU-0013."   # allowed
@@ -159,7 +161,7 @@ make integration        # end-to-end tests with Keycloak, the gateway and the re
 make down
 ```
 
-`LLM_PROVIDER=openai` (with `OPENAI_API_KEY` in `.env`) switches the model. Tools return **no personal data** until the PII layer lands in M3 ([ADR 0004](docs/adr/0004-mcp-tool-naming-and-data-minimisation.md)); authentication and per-tool scopes are described in [ADR 0005](docs/adr/0005-oauth2-jwt-and-per-tool-scopes.md).
+`LLM_PROVIDER=openai` (with `OPENAI_API_KEY` in `.env`) switches the model; the call leaves through the egress proxy, the only allowlisted path to `api.openai.com`. Authentication and per-tool scopes: [ADR 0005](docs/adr/0005-oauth2-jwt-and-per-tool-scopes.md); PII: [ADR 0006](docs/adr/0006-pii-layer.md).
 
 ## Diagrams as code
 
@@ -168,7 +170,7 @@ Each diagram is a small data file in [`docs/diagrams/models/`](docs/diagrams/mod
 ## Design decisions
 
 - [Design document](docs/design.md) (pt-BR): goals, constraints, the approaches considered and why each was chosen.
-- [Architecture Decision Records](docs/adr/): one short record per decision: [0001 Local-first, AgentCore-ready](docs/adr/0001-local-first-agentcore-ready.md), [0002 Clean Architecture workspace](docs/adr/0002-clean-architecture-workspace.md), [0003 Quality gates](docs/adr/0003-quality-gates-definition-of-done.md), [0004 MCP tool naming and data minimisation](docs/adr/0004-mcp-tool-naming-and-data-minimisation.md), [0005 OAuth2, JWT and per-tool scopes](docs/adr/0005-oauth2-jwt-and-per-tool-scopes.md), [0006 PII layer](docs/adr/0006-pii-layer.md), [0007 Guardrails and security trace](docs/adr/0007-guardrails-and-security-trace.md), [0008 Memory](docs/adr/0008-memory.md), [0009 Knowledge base and A2A](docs/adr/0009-knowledge-base-and-a2a.md).
+- [Architecture Decision Records](docs/adr/): one short record per decision: [0001 Local-first, AgentCore-ready](docs/adr/0001-local-first-agentcore-ready.md), [0002 Clean Architecture workspace](docs/adr/0002-clean-architecture-workspace.md), [0003 Quality gates](docs/adr/0003-quality-gates-definition-of-done.md), [0004 MCP tool naming and data minimisation](docs/adr/0004-mcp-tool-naming-and-data-minimisation.md), [0005 OAuth2, JWT and per-tool scopes](docs/adr/0005-oauth2-jwt-and-per-tool-scopes.md), [0006 PII layer](docs/adr/0006-pii-layer.md), [0007 Guardrails and security trace](docs/adr/0007-guardrails-and-security-trace.md), [0008 Memory](docs/adr/0008-memory.md), [0009 Knowledge base and A2A](docs/adr/0009-knowledge-base-and-a2a.md), [0010 Network isolation](docs/adr/0010-network-isolation.md).
 - [Engineering design](docs/superpowers/specs/2026-11-29-engineering-architecture-design.md) (pt-BR): code architecture, patterns, conventions and workflow.
 - [Implementation journal](docs/journal/): how each step was built, including dead ends and review findings.
 

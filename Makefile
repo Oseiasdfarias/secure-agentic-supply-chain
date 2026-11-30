@@ -29,7 +29,7 @@ run-kb:
 
 # chunk, mask and index data/kb into OpenSearch (needs make up and: ollama pull bge-m3)
 ingest:
-	uv run python -m supplychain.kb_specialist ingest
+	docker compose run --rm kb-specialist /app/.venv/bin/python -m supplychain.kb_specialist ingest
 
 run-orchestrator:
 	uv run python -m supplychain.orchestrator
