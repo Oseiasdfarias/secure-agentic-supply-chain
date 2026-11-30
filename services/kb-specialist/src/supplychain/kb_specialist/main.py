@@ -12,6 +12,7 @@ import httpx
 from a2a.types import AgentSkill
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from spacy.lang.pt.stop_words import STOP_WORDS
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse
@@ -90,7 +91,9 @@ def ingest(s: Settings) -> int:
     """The local "data source sync": every type of personal data is masked before indexing."""
     store, embedder = store_and_embedder(s)
     masking = Pseudonymizer(
-        PlausibleNames(PresidioDetector()), InMemoryVault(), DataPolicy(dict.fromkeys(PiiType, Action.MASK))
+        PlausibleNames(PresidioDetector(), frozenset(STOP_WORDS)),
+        InMemoryVault(),
+        DataPolicy(dict.fromkeys(PiiType, Action.MASK)),
     )
 
     def mask(text: str) -> str:

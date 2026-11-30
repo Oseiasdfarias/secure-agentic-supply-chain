@@ -1,38 +1,38 @@
+import pytest
+
 from supplychain.kb_specialist.application.masking import PlausibleNames
 from supplychain.security.pii.model import Finding, PiiType
 
+COMMON = frozenset({"doze", "meses", "sim", "lotes", "boas", "práticas", "cronograma", "previsto", "até"})
 
-class Spacy:
-    """What spaCy actually tagged as PERSON in the KB (review of M5), plus a real name and a CPF."""
 
-    def __init__(self, text):
-        self.text = text
+class Ner:
+    """Tags the whole text as one PERSON span, like spaCy did on the KB's capitalised words."""
 
     def detect(self, text):
-        out = []
-        for word in ("Doze", "Sim", "Lotes", "Boas práticas", "Cronograma previsto", "Júlia Vieira", "Ana"):
-            i = text.find(word)
-            if i >= 0:
-                out.append(Finding(PiiType.PERSON, i, i + len(word), 0.85))
-        i = text.find("529.982.247-25")
-        if i >= 0:
-            out.append(Finding(PiiType.CPF, i, i + 14, 1.0))
-        return out
+        return [Finding(PiiType.PERSON, 0, len(text), 0.85)]
 
 
-def kinds(text):
-    found = PlausibleNames(Spacy(text)).detect(text)
-    return [text[f.start : f.end] for f in found]
+def masked(span: str) -> bool:
+    return bool(PlausibleNames(Ner(), COMMON).detect(span))
 
 
-def test_only_name_shaped_people_are_kept():
-    text = (
-        "Doze meses. Sim. Lotes até 100. Boas práticas. Cronograma previsto. "
-        "Júlia Vieira, CPF 529.982.247-25. Ana"
-    )
-    assert kinds(text) == ["Júlia Vieira", "529.982.247-25"]
+@pytest.mark.parametrize(
+    "name",
+    ["Júlia Vieira", "Júlia", "JOÃO SILVA", "Ana-Clara Souza", "Maria D'Ávila", "João dos Santos Neto"],
+)
+def test_real_names_stay_masked(name):
+    assert masked(name)
 
 
-def test_project_codenames_are_not_people_but_still_title_case():
-    # "Project Meridian" is name-shaped: masking is not how it is kept out (the word filter at ingestion is)
-    assert PlausibleNames(Spacy("x")).detect("x") == []
+@pytest.mark.parametrize("phrase", ["Doze meses", "Sim", "Lotes", "Boas práticas", "Cronograma previsto"])
+def test_common_words_are_not_people(phrase):
+    assert not masked(phrase)
+
+
+def test_other_types_are_never_dropped():
+    class Cpf:
+        def detect(self, text):
+            return [Finding(PiiType.CPF, 0, 3, 1.0)]
+
+    assert PlausibleNames(Cpf(), COMMON).detect("sim")

@@ -1,2 +1,2 @@
-^api\.openai\.com$
-^host\.docker\.internal$
+^http://host\.docker\.internal:11435/
+^api\.openai\.com:443$

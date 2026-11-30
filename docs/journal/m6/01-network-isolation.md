@@ -45,3 +45,12 @@ Animate the four arrows above. Show `compose.yaml`'s networks block next to the 
 
 ## Next
 M7: the web panel and BFF.
+
+## Review fix pass
+The independent review probed the running stack and found one Critical problem and four Important ones. Each fix was verified by live probes I watched fail first, except the relay check: I wrote it after the relay had already moved, so I never saw it fail, and the reviewer's own probe is the red evidence for that one.
+- **Critical:** the proxy filtered by host only, so any port of `host.docker.internal` was reachable through it. That reached other projects' LocalStack and MailHog. Now `FilterURLs On` pins scheme, host and port per line.
+- **The model relay listened on `docker0`,** where every container could reach it. It now listens on the egress bridge and accepts only that subnet (socat `range=`).
+- **DNS exfiltration:** external lookups worked from every container. `dns: [127.0.0.1]` keeps container names working and stops the rest.
+- **Hardening drift:** the tests now check `cap_drop`, `read_only` (with named exceptions), a non-root `USER`, the DNS lock and the relay range. Keycloak and OpenSearch now drop all capabilities.
+- **Host ports bound to 0.0.0.0:** fixing this needs root, so `sudo make host-firewall` adds the rule and the gap is documented. Its test is an xfail until the rule is applied.
+- From the M5 sanity check: KB masking now drops a PERSON finding only when all its words are common words, so "Júlia", "JOÃO SILVA", "Ana-Clara Souza" and "Maria D'Ávila" stay masked.

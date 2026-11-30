@@ -13,8 +13,15 @@ networks:
     driver: bridge
     driver_opts:
       com.docker.network.bridge.enable_ip_masquerade: "false"
+      com.docker.network.bridge.name: sasc-private  # named, so scripts/host-firewall.sh can target it
+    ipam:
+      config:
+        - subnet: 172.31.251.0/24
   egress:
     driver: bridge
+    ipam:
+      config:
+        - subnet: 172.31.250.0/24
 
 services:
   keycloak:
@@ -34,6 +41,9 @@ services:
     volumes:
       - ./infra/keycloak:/opt/keycloak/data/import:ro
     networks: [private]
+    dns: [127.0.0.1]  # no external lookups: DNS would be a way out
+    cap_drop:
+      - ALL
     security_opt:
       - no-new-privileges:true
     healthcheck:
@@ -57,6 +67,7 @@ services:
       - SETUID
       - SETGID
     networks: [private]
+    dns: [127.0.0.1]  # no external lookups: DNS would be a way out
     security_opt:
       - no-new-privileges:true
     healthcheck:
@@ -102,6 +113,7 @@ services:
     cap_drop:
       - ALL
     networks: [private]
+    dns: [127.0.0.1]  # no external lookups: DNS would be a way out
     security_opt:
       - no-new-privileges:true
     healthcheck:
@@ -125,6 +137,9 @@ services:
     ports:
       - "127.0.0.1:9200:9200"
     networks: [private]
+    dns: [127.0.0.1]  # no external lookups: DNS would be a way out
+    cap_drop:
+      - ALL
     security_opt:
       - no-new-privileges:true
     healthcheck:
@@ -168,6 +183,7 @@ services:
       egress-proxy:
         condition: service_healthy
     networks: [private]
+    dns: [127.0.0.1]  # no external lookups: DNS would be a way out
     read_only: true
     tmpfs:
       - /tmp
@@ -222,6 +238,7 @@ services:
       valkey:
         condition: service_healthy
     networks: [private]
+    dns: [127.0.0.1]  # no external lookups: DNS would be a way out
     read_only: true
     tmpfs:
       - /tmp
@@ -240,7 +257,7 @@ services:
     # the only service on both networks: private (to serve the others) and egress (to reach the internet)
     networks: [private, egress]
     extra_hosts:
-      - "host.docker.internal:host-gateway"
+      - "host.docker.internal:172.31.250.1"  # the egress bridge's gateway, where the model relay listens
     read_only: true
     tmpfs:
       - /tmp
@@ -257,12 +274,12 @@ services:
       retries: 10
 
   model-endpoint:
-    # The host's Ollama listens on 127.0.0.1 only. This relay exposes it on the Docker gateway address,
-    # where only the egress proxy (allowlisted host.docker.internal) talks to it: the local stand-in for
-    # the lab's bedrock-runtime VPC interface endpoint.
+    # The host's Ollama listens on 127.0.0.1 only. This relay exposes it on the egress bridge for the proxy
+    # alone: the local stand-in for the lab's bedrock-runtime VPC interface endpoint.
     image: alpine/socat:1.8.0.1
     network_mode: host
-    command: ["TCP-LISTEN:11435,bind=172.17.0.1,fork,reuseaddr", "TCP:127.0.0.1:11434"]
+    # bound to the egress bridge and accepting only its subnet: the proxy is the one way to the model
+    command: ["TCP-LISTEN:11435,bind=172.31.250.1,range=172.31.250.0/24,fork,reuseaddr", "TCP:127.0.0.1:11434"]
     read_only: true
     cap_drop:
       - ALL

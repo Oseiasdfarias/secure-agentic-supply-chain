@@ -45,6 +45,10 @@ up:
 	scripts/init-env.sh
 	docker compose up -d --wait
 
+# closes the private network's path to services listening on the host (needs root; see ADR 0010)
+host-firewall:
+	sudo scripts/host-firewall.sh
+
 down:
 	docker compose down
 
@@ -55,4 +59,4 @@ logs:
 token:
 	@scripts/token.sh $(PERSONA)
 
-.PHONY: check lint fmt typecheck test diagrams data run-tools run-kb ingest run-orchestrator ask integration up down logs token
+.PHONY: check lint fmt typecheck test diagrams data run-tools run-kb ingest run-orchestrator ask integration up host-firewall down logs token

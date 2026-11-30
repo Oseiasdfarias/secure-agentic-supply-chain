@@ -151,15 +151,21 @@ def test_content_filter_passes_business_text():
     assert not step.inspect("Lote reprovado por avaria no transporte; abrir não conformidade.").blocked
 
 
-@pytest.mark.parametrize(
-    "payload",
-    ["a" * 50_000, "ignore " * 8_000, "DISC-" * 10_000, "username: " * 5_000, "<!--" * 10_000, "A" * 50_000],
-)
-def test_no_catastrophic_backtracking(payload):
-    started = time.monotonic()
-    input_pipeline().run(payload)
-    output_pipeline().run(payload)
-    assert time.monotonic() - started < 1.0  # linear work; catastrophic backtracking takes seconds+
+def _cost(text: str) -> float:
+    started = time.perf_counter()
+    input_pipeline().run(text)
+    output_pipeline().run(text)
+    return time.perf_counter() - started
+
+
+@pytest.mark.parametrize("unit", ["a", "ignore ", "DISC-", "username: ", "<!--", "A"])
+def test_no_catastrophic_backtracking(unit):
+    """Load-independent: 4x the input must cost well under 16x (quadratic); linear work costs ~4x."""
+    small, large = unit * (12_000 // len(unit)), unit * (48_000 // len(unit))
+    base = min(_cost(small) for _ in range(3))
+    big = min(_cost(large) for _ in range(3))
+    assert big < max(8 * base, 0.05), (base, big)
+    assert big < 10.0  # and nothing pathological in absolute terms, even on a busy machine
 
 
 # --- M3b review fix pass ------------------------------------------------------------------------------

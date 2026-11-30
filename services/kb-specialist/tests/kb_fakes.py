@@ -53,7 +53,9 @@ def masker():
     from supplychain.security.pii.vaults import InMemoryVault
 
     p = Pseudonymizer(
-        PlausibleNames(SimpleDetector()), InMemoryVault(), DataPolicy(dict.fromkeys(PiiType, Action.MASK))
+        PlausibleNames(SimpleDetector(), frozenset({"doze", "sim"})),
+        InMemoryVault(),
+        DataPolicy(dict.fromkeys(PiiType, Action.MASK)),
     )
     return lambda text: p.pseudonymize(text, "kb-ingest").text
 
