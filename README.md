@@ -32,7 +32,7 @@
 <p align="center">
 <a href="https://github.com/Oseiasdfarias/secure-agentic-supply-chain/actions/workflows/ci.yml"><img src="https://github.com/Oseiasdfarias/secure-agentic-supply-chain/actions/workflows/ci.yml/badge.svg?branch=develop"></a>
 <img src="https://img.shields.io/badge/license-MIT-2BB0C0.svg?style=flat-square">
-<img src="https://img.shields.io/badge/status-M7_done_·_M8_next-F0B44C.svg?style=flat-square">
+<img src="https://img.shields.io/badge/status-all_milestones_done-2EA44F.svg?style=flat-square">
 <img src="https://img.shields.io/badge/data-100%25_synthetic-56D364.svg?style=flat-square">
 <img src="https://img.shields.io/badge/privacy-LGPD_by_design-3B6FE0.svg?style=flat-square">
 <img src="https://img.shields.io/badge/threat_model-OWASP_LLM_Top_10_(2025)-E0566B.svg?style=flat-square">
@@ -47,7 +47,7 @@
   • <a href="#getting-started">Getting started</a>
 </p>
 
-> **Status:** the system is complete (M0–M7); the documentation site (M8) is next. All six challenges of the AWS lab run locally, each with security added on top: Bedrock-style guardrails with a security trace, Brazilian personal data pseudonymized before the LLM, OAuth2 scopes per tool, memory that holds only pseudonyms, a knowledge base that quarantines poisoned documents, and containers with no route out except an allowlisting egress proxy. [`tests/attacks`](tests/attacks/) turns the threat table into tests.
+> **Status:** complete (M0–M8). **Documentation site: [oseiasdfarias.github.io/secure-agentic-supply-chain](https://oseiasdfarias.github.io/secure-agentic-supply-chain/)**, generated from the [implementation journal](docs/journal/) and the [ADRs](docs/adr/). All six challenges of the AWS lab run locally, each with security added on top: Bedrock-style guardrails with a security trace, Brazilian personal data pseudonymized before the LLM, OAuth2 scopes per tool, memory that holds only pseudonyms, a knowledge base that quarantines poisoned documents, and containers with no route out except an allowlisting egress proxy. [`tests/attacks`](tests/attacks/) turns the threat table into tests.
 
 <p align="center">
   <img src="docs/img/panel-demo.gif" alt="The panel: a prompt injection is blocked before the model; a CPF reaches the model as a pseudonym and the supervisor reveals it; the security trace lists what every layer did" width="900">
@@ -135,7 +135,7 @@ Each token's **TTL equals the memory's expiry**. While the token lives, the data
 | M5 | OpenSearch + ingestion + A2A knowledge-base specialist + poisoned docs | D | done |
 | M6 | Isolated networks + egress proxy | F | done |
 | M7 | React frontend + BFF, demo GIF, final diagrams | — | done |
-| M8 | Documentation site (Astro, GitHub Pages) built from the [implementation journal](docs/journal/) | — | next |
+| M8 | Documentation site (Astro, GitHub Pages) built from the [implementation journal](docs/journal/) | — | done |
 
 ## Getting started
 

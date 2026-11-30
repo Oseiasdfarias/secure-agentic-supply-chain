@@ -1,0 +1,43 @@
+---
+title: Secure Agentic Supply Chain
+description: A local-first, AgentCore-ready multi-agent system with security and LGPD privacy by design.
+template: splash
+hero:
+  tagline: The six challenges of the AWS Agentic AI lab, rebuilt locally with the security the lab left out, and documented step by step.
+  actions:
+    - text: How it works
+      link: /secure-agentic-supply-chain/architecture/
+      icon: right-arrow
+    - text: How it was built
+      link: /secure-agentic-supply-chain/journal/
+      variant: minimal
+    - text: GitHub
+      link: https://github.com/oseiasdfarias/secure-agentic-supply-chain
+      variant: minimal
+      icon: external
+---
+
+import { Card, CardGrid } from "@astrojs/starlight/components";
+
+<img src="/secure-agentic-supply-chain/img/panel-demo.gif" alt="The panel: a prompt injection is blocked; a CPF reaches the model only as a pseudonym and the supervisor reveals it; the security trace lists what every layer did" />
+
+<CardGrid>
+  <Card title="Guardrails with a trace" icon="approve-check">
+    The Bedrock Guardrail policy runs locally on every input and output, and each answer carries a security trace: what was blocked, masked or pseudonymized, never the values.
+  </Card>
+  <Card title="Personal data never reaches the model" icon="seti:lock">
+    Brazilian CPF, CNPJ, CNH and names become actor-scoped pseudonyms before the LLM, kept encrypted in a vault. Only the tools gateway, and a supervisor's audited reveal, can resolve them.
+  </Card>
+  <Card title="Least privilege end to end" icon="setting">
+    OAuth2 client credentials with per-tool scopes; the caller's token travels to the tools and to the knowledge-base specialist over A2A.
+  </Card>
+  <Card title="Untrusted documents and memory" icon="document">
+    Retrieved chunks pass the guardrail (poisoned documents are quarantined) and memory stores only pseudonyms.
+  </Card>
+  <Card title="No route out" icon="warning">
+    Every service runs on a network without NAT; the only exit is an allowlisting egress proxy, and DNS is closed.
+  </Card>
+  <Card title="Attacks are tests" icon="list-format">
+    The threat table is a test suite (`tests/attacks`), and every milestone ended with an independent review whose findings were fixed test-first.
+  </Card>
+</CardGrid>
