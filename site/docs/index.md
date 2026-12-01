@@ -21,7 +21,7 @@ hide:
 <span><b>6</b>lab challenges</span>
 <span><b>2</b>agents</span>
 <span><b>9</b>threats tested</span>
-<span><b>~580</b>tests</span>
+<span><b>~620</b>tests</span>
 </div>
 <div class="hm-cta">
 <a class="solid" href="how-it-works/">{{icon:material/arrow-right}} How it works</a>

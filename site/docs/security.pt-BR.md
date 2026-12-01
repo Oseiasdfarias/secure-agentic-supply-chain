@@ -106,6 +106,10 @@ flowchart TB
 !!! info "Pseudonimizado ainda é dado pessoal"
     Enquanto um token puder ser revertido, o dado está *pseudonimizado*, e continua sendo dado pessoal pela LGPD. A expiração **favorece** a anonimização (LGPD Art. 12), mas não a prova sozinha: os registros também precisam estar livres de quase-identificadores que o detector não pegou, e nenhum backup pode durar mais que a expiração.
 
+### A trilha de auditoria depois de uma exclusão
+
+As linhas de auditoria de uma exclusão ou de uma revelação guardam o cliente OAuth (uma persona, não uma pessoa), a ação, o *tipo* do pseudônimo e contagens. Nunca guardam o CPF, o HMAC dele, o id de sessão do navegador ou do agente, nem um número de token como `CPF_1`, e o recibo é aleatório, não um hash do CPF. Testes travam isso, porque um id num trace poderia ligar um evento ao cliente. O HMAC fica dentro do cofre.
+
 ### Logs
 
 Todo registro de log é anonimizado **no momento em que é criado**, por uma fábrica de registros que vale para o processo inteiro, então os handlers que os frameworks adicionam depois também ficam cobertos:

@@ -34,11 +34,13 @@ hide:
 - **Panel sessions live in memory,** and the personas are chosen, not logged in. A production deployment would use a session store and real user sign-in (Cognito user pools) on top of the persona clients.
 - **The host firewall rule** that blocks containers from services on the host's addresses needs root and doesn't survive a reboot.
 - **Erasure covers the CPF mapping only.** The same person's name, phone or e-mail tokens expire with their TTL. Erasing a whole subject needs a lookup in the system of record.
+- **Logs keep orphaned tokens, and audit events have no retention period yet.** An erased token in a log points at nothing, so it is left alone on purpose. The audit lines carry no customer reference today, so the retention question is still open.
 - **The AWS deployment is designed but not provisioned.** Four adapters (Bedrock models, AgentCore Memory, Bedrock `Retrieve`, `ApplyGuardrail`) still have to be written.
 
 ## Roadmap
 
 - A judge model behind the prompt-attack interface, and a held-out set of paraphrased attacks to measure it.
+- A retention period for audit events, with any customer reference in them pseudonymized from the start.
 - The four AWS adapters, and CDK or Terraform for the deployment described here.
 - Hybrid retrieval (keyword and vector) with a reranker.
 - Real user sign-in in the panel, mapped to personas by group.

@@ -106,6 +106,10 @@ flowchart TB
 !!! info "Pseudonymized is still personal data"
     While a token can be reversed, the data is *pseudonymized*, which is still personal data under the LGPD. Expiry **supports** anonymization (LGPD Art. 12) but doesn't prove it on its own: records must also be free of quasi-identifiers the detector missed, and no backup may outlive the expiry.
 
+### The audit trail after an erasure
+
+The audit lines of an erasure or a reveal hold the OAuth client (a persona, not a person), the action, the pseudonym *type* and counts. They never hold the CPF, its HMAC, the browser or agent session id, or a token number such as `CPF_1`, and the receipt is random, not a hash of the CPF. Tests lock this in, because an id in a trace could otherwise link an event back to the customer. The HMAC stays inside the vault.
+
 ### Logs
 
 Every log record is anonymized **when it is created**, by a process-wide record factory, so handlers that frameworks add later are covered as well:

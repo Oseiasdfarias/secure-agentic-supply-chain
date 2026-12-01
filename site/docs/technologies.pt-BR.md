@@ -49,7 +49,7 @@ Cada peça foi escolhida por um de dois motivos: ela se comporta como o serviço
 ## Qualidade
 
 <div class="mn-rows">
-<div>{{icon:simple/pytest}}<b>pytest</b><span>Cerca de 580 testes unitários, de contrato e de ataque, mais testes de integração contra o ambiente rodando.</span></div>
+<div>{{icon:simple/pytest}}<b>pytest</b><span>Cerca de 620 testes unitários, de contrato e de ataque, mais testes de integração contra o ambiente rodando.</span></div>
 <div>{{icon:material/check-decagram-outline}}<b>ruff · mypy --strict</b><span>Lint, formatação e tipagem estática em todo commit.</span></div>
 <div>{{icon:material/layers-triple-outline}}<b>import-linter</b><span>Arquitetura como teste: os casos de uso nunca importam um framework; os serviços nunca importam uns aos outros.</span></div>
 <div>{{icon:simple/githubactions}}<b>GitHub Actions</b><span>CI em todo push; este site é publicado com o GitHub Pages.</span></div>

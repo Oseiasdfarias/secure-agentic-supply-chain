@@ -65,6 +65,6 @@ Set `LLM_PROVIDER=openai` and `OPENAI_API_KEY` in `.env`. The call leaves throug
 ## Tests
 
 ```bash
-make check         # lint, format, architecture contracts, strict types, ~580 tests (what CI runs)
+make check         # lint, format, architecture contracts, strict types, ~620 tests (what CI runs)
 make integration   # end to end against the running stack and the real local model
 ```

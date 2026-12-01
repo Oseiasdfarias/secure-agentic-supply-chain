@@ -49,7 +49,7 @@ Each piece was chosen for one of two reasons: it behaves like the AWS service it
 ## Quality
 
 <div class="mn-rows">
-<div>{{icon:simple/pytest}}<b>pytest</b><span>About 580 unit, contract and attack tests, plus integration tests against the running stack.</span></div>
+<div>{{icon:simple/pytest}}<b>pytest</b><span>About 620 unit, contract and attack tests, plus integration tests against the running stack.</span></div>
 <div>{{icon:material/check-decagram-outline}}<b>ruff · mypy --strict</b><span>Lint, format and static types on every commit.</span></div>
 <div>{{icon:material/layers-triple-outline}}<b>import-linter</b><span>Architecture as tests: use cases never import a framework; services never import each other.</span></div>
 <div>{{icon:simple/githubactions}}<b>GitHub Actions</b><span>CI on every push; this site is published with GitHub Pages.</span></div>

@@ -34,11 +34,13 @@ hide:
 - **As sessões do painel ficam em memória,** e as personas são escolhidas, não há login. Uma implantação de produção usaria um armazenamento de sessões e login de usuário de verdade (user pools do Cognito) por cima dos clientes das personas.
 - **A regra de firewall da máquina,** que impede os contêineres de alcançar serviços nos endereços da máquina, precisa de root e não sobrevive a uma reinicialização.
 - **A exclusão cobre só o mapeamento do CPF.** Os tokens de nome, telefone ou e-mail da mesma pessoa expiram com o TTL. Apagar o titular inteiro exige uma busca no sistema de origem.
+- **Os logs mantêm tokens órfãos, e os eventos de auditoria ainda não têm período de retenção.** Um token apagado num log não aponta para nada, então é deixado de propósito. As linhas de auditoria não carregam nenhuma referência ao cliente hoje, então a questão da retenção continua em aberto.
 - **A implantação na AWS está desenhada, mas não provisionada.** Ainda faltam escrever quatro adaptadores (modelos do Bedrock, AgentCore Memory, `Retrieve` do Bedrock, `ApplyGuardrail`).
 
 ## Próximos passos
 
 - Um modelo juiz por trás da interface de ataques ao prompt, e um conjunto separado de ataques parafraseados para medi-lo.
+- Um período de retenção para os eventos de auditoria, com qualquer referência ao cliente pseudonimizada desde o início.
 - Os quatro adaptadores da AWS, e CDK ou Terraform para a implantação descrita aqui.
 - Recuperação híbrida (palavra-chave e vetor) com um reranker.
 - Login de usuário de verdade no painel, mapeado para personas por grupo.

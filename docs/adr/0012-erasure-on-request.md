@@ -10,7 +10,7 @@ A second problem showed up while designing this. The vault keyed a value by `HMA
 ## Decision
 **Delete the link; copies in logs become orphans.** (Memory is cleaned as well: see the amendment below.)
 - The vault gets an `erase(actor, kind, value)` operation behind a new port, `PseudonymEraser`. It finds the token through the same HMAC lookup used to create it, then deletes `fwd` and `rev` in **one `DEL`**.
-- Every copy of the token (memory, records, logs, traces) is now an orphan: nothing resolves it, and the reveal answers "not found".
+- Every copy of the token that is left (logs, traces) is now an orphan: nothing resolves it, and the reveal answers "not found". Memory is cleaned too (see the amendment).
 - **The number is never reused.** The `seq` counter is not touched, so if the same CPF shows up again it gets a new token, and an old `<CPF_3>` can never come to mean someone else. This is the same guarantee as in ADR 0006.
 
 **One canonical form per value.**
@@ -33,6 +33,8 @@ A second problem showed up while designing this. The vault keyed a value by `HMA
 - **Backups:** the local vault has no persistence. On AWS (ElastiCache), snapshots must not outlive the TTL, or erasure must reach them too. Per-subject data keys would make this a key deletion (crypto-shredding), and are the upgrade path.
 - **The count says whether a CPF was known.** That is acceptable for a supervisor who can already reveal values, and every call is audited and rate-limited.
 - **Mappings written before this change** were keyed by the raw text. Locally they disappear on the next Valkey restart; elsewhere they expire with the TTL.
+
+- **Audit events have no retention period yet.** They carry no customer reference today (journal M9 · 04), so the question is open; if a reference is ever added, it must be pseudonymized from the start and erased with the mapping.
 
 ## Consequences
 - The answer to "how do you handle deletion?" is now "on request, in one call, audited" instead of "wait for the TTL".

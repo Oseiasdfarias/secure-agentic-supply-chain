@@ -65,6 +65,6 @@ Defina `LLM_PROVIDER=openai` e `OPENAI_API_KEY` no `.env`. A chamada sai pelo pr
 ## Testes
 
 ```bash
-make check         # lint, formatação, contratos de arquitetura, tipagem estrita, ~580 testes (o que o CI roda)
+make check         # lint, formatação, contratos de arquitetura, tipagem estrita, ~620 testes (o que o CI roda)
 make integration   # de ponta a ponta, contra o ambiente rodando e o modelo local de verdade
 ```

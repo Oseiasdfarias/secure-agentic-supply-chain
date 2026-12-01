@@ -21,7 +21,7 @@ hide:
 <span><b>6</b>desafios do lab</span>
 <span><b>2</b>agentes</span>
 <span><b>9</b>ameaças testadas</span>
-<span><b>~580</b>testes</span>
+<span><b>~620</b>testes</span>
 </div>
 <div class="hm-cta">
 <a class="solid" href="how-it-works/">{{icon:material/arrow-right}} Como funciona</a>
