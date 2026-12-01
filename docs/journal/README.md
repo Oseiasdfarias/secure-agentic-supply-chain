@@ -36,3 +36,4 @@ A running record of **how** this project was built, written while each step is i
 | M9 | 01 | [Erasure on request](m9/01-erasure-on-request.md) | 2026-11-30 |
 | M9 | 02 | [The documentation site in Brazilian Portuguese](m9/02-docs-in-portuguese.md) | 2026-11-30 |
 | M9 | 03 | [One set of diagrams, compact for the README](m9/03-compact-readme-diagrams.md) | 2026-11-30 |
+| M9 | 04 | [Can the audit trail link an event back to the person?](m9/04-audit-linkability.md) | 2026-12-01 |

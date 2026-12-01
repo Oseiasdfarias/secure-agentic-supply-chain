@@ -167,3 +167,51 @@ def test_erase_fails_closed_when_identity_is_down():
             Sessions().start(Persona.SUPERVISOR), "529.982.247-25"
         )
     assert all(vault.resolve(a, t) is not None for a, t in tokens.items())
+
+
+# --- the audit trail after an erasure must not link events back to the person --------------------------
+# (raised by a reader on LinkedIn: "can a request ID in a trace still link an event to the customer?")
+
+
+def _audit_after_erasure_and_reveal(caplog):
+    """Erase a CPF, then try to reveal one of its now-orphaned tokens, and return the session and the log."""
+    from supplychain.bff.application.use_cases import EraseSubject
+
+    caplog.set_level("INFO", logger="supplychain.audit")
+    vault, tokens, _ = erase_setup()
+    session = Sessions().start(Persona.SUPERVISOR)
+    EraseSubject(FakeTokens(), FakeVerifier(), vault, ACTORS)(session, "529.982.247-25")
+    with pytest.raises(NotFoundError):
+        Reveal(FakeTokens(), FakeVerifier(), vault)(session, tokens["supervisor-client"])
+    return session, tokens, caplog.text
+
+
+def test_audit_never_carries_a_session_id_or_a_token_number(caplog):
+    session, tokens, audit_text = _audit_after_erasure_and_reveal(caplog)
+    assert "erasure" in audit_text
+    assert "reveal miss" in audit_text  # the failed reveal is audited too
+    assert session.id not in audit_text  # the browser cookie
+    assert session.agent_session_id not in audit_text  # the id the agent runtime logs
+    for token in tokens.values():
+        assert (
+            token.strip("<>") not in audit_text
+        )  # no <CPF_1> either: it would be a handle for "that person"
+
+
+def test_two_erasures_of_the_same_cpf_leave_unrelated_receipts():
+    from supplychain.bff.application.use_cases import EraseSubject
+
+    vault, _, _ = erase_setup()
+    erase = EraseSubject(FakeTokens(), FakeVerifier(), vault, ACTORS)
+    session = Sessions().start(Persona.SUPERVISOR)
+    first, second = erase(session, "529.982.247-25"), erase(session, "529.982.247-25")
+    assert first.receipt != second.receipt  # random: not a hash of the CPF, so it can't be recomputed
+    assert second.removed == 0  # idempotent; the second call finds nothing
+
+
+def test_the_vaults_lookup_key_never_reaches_the_audit(caplog):
+    _, _, audit_text = _audit_after_erasure_and_reveal(caplog)
+    assert "hmac" not in audit_text.lower()
+    assert not any(
+        len(w) >= 32 and set(w) <= set("0123456789abcdef") for w in audit_text.split()
+    )  # no digest
