@@ -83,6 +83,21 @@ class SqliteMemoryStore:
             )
             return cur.rowcount
 
+    def purge_token(self, actor_id: str, token: str) -> int:
+        # instr, not LIKE: '_' in a token is a LIKE wildcard. The actor's records live under its own prefix.
+        prefix = f"supplychain/user/{actor_id}/"
+        with self._connect() as db:
+            events = db.execute(
+                "DELETE FROM events WHERE memory_id = ? AND actor_id = ? AND instr(text, ?) > 0",
+                (self._id, actor_id, token),
+            ).rowcount
+            records = db.execute(
+                "DELETE FROM records WHERE memory_id = ? AND substr(namespace, 1, ?) = ?"
+                " AND instr(content, ?) > 0",
+                (self._id, len(prefix), prefix, token),
+            ).rowcount
+        return events + records
+
     def save_records(self, records: Sequence[MemoryRecord]) -> None:
         rows = [
             (self._id, r.namespace, r.strategy.value, r.content, r.created_at.isoformat()) for r in records

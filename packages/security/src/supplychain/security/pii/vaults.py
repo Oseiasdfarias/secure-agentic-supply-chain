@@ -38,6 +38,11 @@ class InMemoryVault:
             self._reverse[(actor, token)] = (value, expiry)
             return token
 
+    def lookup(self, actor: str, kind: PiiType, value: str) -> str | None:
+        with self._lock:
+            known = self._forward.get((actor, kind, canonical(kind, value)))
+            return known[0] if known is not None and known[1] > self._clock() else None
+
     def erase(self, actor: str, kind: PiiType, value: str) -> bool:
         with self._lock:
             known = self._forward.pop((actor, kind, canonical(kind, value)), None)

@@ -46,7 +46,7 @@ Erasing a customer's CPF (LGPD Art. 18, VI), as the supervisor:
 ```bash
 curl -s -c /tmp/sid -H 'Content-Type: application/json' -d '{"persona":"supervisor"}' http://localhost:8088/api/sessions
 curl -s -b /tmp/sid -H 'Content-Type: application/json' -d '{"cpf":"529.982.247-25"}' http://localhost:8088/api/erasures
-# {"receipt":"…","removed":2}: the token now reveals "not found"
+# {"receipt":"…","removed":2,"memory_removed":3}: the token now reveals "not found"
 ```
 
 On a laptop CPU, a 3B model takes from a few seconds to a couple of minutes per answer, depending on how many tool calls it makes.

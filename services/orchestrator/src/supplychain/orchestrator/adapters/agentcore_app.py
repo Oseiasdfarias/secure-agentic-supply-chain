@@ -13,7 +13,7 @@ from bedrock_agentcore.runtime import BedrockAgentCoreApp
 from bedrock_agentcore.runtime.context import RequestContext
 
 from supplychain.orchestrator.application.errors import AgentUnavailableError, InvalidPromptError
-from supplychain.orchestrator.application.memory import InvalidSessionError
+from supplychain.orchestrator.application.memory import InvalidPurgeError, InvalidSessionError, PurgeMemory
 from supplychain.orchestrator.application.use_cases import AnswerQuestion
 from supplychain.security.auth.errors import ForbiddenError
 from supplychain.security.auth.middleware import BearerAuthMiddleware
@@ -30,7 +30,7 @@ SECURITY_DOWN = {"error": "security layer unavailable"}
 
 def _error_payload(error: Exception) -> dict[str, Any] | None:
     """The safe answer for a known failure (never internal details, the prompt or the token)."""
-    if isinstance(error, (InvalidPromptError, PiiBlockedError, InvalidSessionError)):
+    if isinstance(error, (InvalidPromptError, PiiBlockedError, InvalidSessionError, InvalidPurgeError)):
         return {"error": str(error)}
     if isinstance(error, ForbiddenError):
         return FORBIDDEN
@@ -44,7 +44,22 @@ def _error_payload(error: Exception) -> dict[str, Any] | None:
     return None
 
 
-def build_app(answer: AnswerQuestion, verifier: TokenVerifier) -> BedrockAgentCoreApp:
+def _purge(purge: PurgeMemory, caller: Any, request: Any) -> dict[str, Any]:
+    """``{"purge": {"actor": …, "token": …}}``: erasure on request, memory side (write scope only)."""
+    if not isinstance(request, dict) or not all(isinstance(request.get(k), str) for k in ("actor", "token")):
+        return BAD_REQUEST
+    try:
+        return {"purged": purge(caller, request["actor"], request["token"])}
+    except Exception as e:
+        known = _error_payload(e)
+        if known is None:
+            raise
+        return known
+
+
+def build_app(
+    answer: AnswerQuestion, verifier: TokenVerifier, purge: PurgeMemory | None = None
+) -> BedrockAgentCoreApp:
     app = BedrockAgentCoreApp()
     app.add_middleware(BearerAuthMiddleware, verifier=verifier)
 
@@ -54,6 +69,8 @@ def build_app(answer: AnswerQuestion, verifier: TokenVerifier) -> BedrockAgentCo
         caller, credentials = getattr(state, "principal", None), getattr(state, "credentials", None)
         if caller is None or credentials is None:  # the middleware guarantees both; refuse if bypassed
             return FORBIDDEN
+        if purge is not None and isinstance(payload, dict) and "purge" in payload:
+            return _purge(purge, caller, payload["purge"])
         if not isinstance(payload, dict) or not isinstance(payload.get("prompt", ""), str):
             return BAD_REQUEST if not isinstance(payload, dict) else {"error": "empty prompt"}
         try:

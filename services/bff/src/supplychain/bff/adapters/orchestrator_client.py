@@ -24,3 +24,15 @@ class HttpOrchestrator:
         response.raise_for_status()
         body: dict[str, Any] = response.json()
         return body
+
+    def purge_memory(self, credentials: Credentials, actor: str, token: str, session_id: str) -> int:
+        response = self._client.post(
+            "/invocations",
+            json={"purge": {"actor": actor, "token": token}},
+            headers={**credentials.as_header(), SESSION_HEADER: session_id},
+        )
+        response.raise_for_status()
+        purged = response.json().get("purged")
+        if not isinstance(purged, int):  # an {"error": …} answer: the memory was NOT cleaned
+            raise RuntimeError("memory purge refused")
+        return purged

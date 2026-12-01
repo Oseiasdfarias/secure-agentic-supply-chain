@@ -46,7 +46,7 @@ Para apagar o CPF de um cliente (LGPD Art. 18, VI), como supervisor:
 ```bash
 curl -s -c /tmp/sid -H 'Content-Type: application/json' -d '{"persona":"supervisor"}' http://localhost:8088/api/sessions
 curl -s -b /tmp/sid -H 'Content-Type: application/json' -d '{"cpf":"529.982.247-25"}' http://localhost:8088/api/erasures
-# {"receipt":"…","removed":2}: revelar o token agora responde "not found"
+# {"receipt":"…","removed":2,"memory_removed":3}: revelar o token agora responde "not found"
 ```
 
 Na CPU de um notebook, um modelo de 3B leva de alguns segundos a uns dois minutos por resposta, dependendo de quantas ferramentas ele chama.

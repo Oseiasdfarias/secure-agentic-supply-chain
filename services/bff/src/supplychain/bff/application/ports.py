@@ -18,3 +18,7 @@ class Orchestrator(Protocol):
     def ask(self, prompt: str, credentials: Credentials, session_id: str) -> dict[str, Any]:
         """POST /invocations: ``{"result": …, "trace": […]}`` or ``{"error": …}``."""
         ...
+
+    def purge_memory(self, credentials: Credentials, actor: str, token: str, session_id: str) -> int:
+        """POST /invocations ``{"purge": …}``: the actor's memory forgets ``token``; how many items went."""
+        ...

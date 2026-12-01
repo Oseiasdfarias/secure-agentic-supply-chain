@@ -101,7 +101,7 @@ flowchart TB
     - O **BFF** só pode ler valores cifrados, para a revelação feita pelo supervisor.
     - O **eraser** pode apagar um mapeamento, mas nunca ler um valor.
 - **Retenção:** cada token expira junto com a memória que pode fazer referência a ele. Depois disso, nada consegue revertê-lo.
-- **Exclusão sob pedido (Art. 18, VI):** um supervisor envia um CPF, e o mapeamento dele é apagado para todos os atores, encontrado pela busca por HMAC. As cópias de `<CPF_n>` na memória e nos logs continuam, mas não apontam para nada, e o número nunca é reaproveitado. Antes, o CPF é colocado numa forma canônica, então `529.982.247-25` e `52998224725` são a mesma chave. Cada exclusão é auditada com um recibo, nunca com o CPF.
+- **Exclusão sob pedido (Art. 18, VI):** um supervisor envia um CPF. Para cada ator, o cofre acha o token pela busca por HMAC, a memória do ator esquece todo evento e registro que o cita, e só então o mapeamento é apagado. Se a memória não puder ser limpa, nada é apagado e o supervisor tenta de novo. As cópias que sobram nos logs não apontam para nada, e o número nunca é reaproveitado. Antes, o CPF é colocado numa forma canônica, então `529.982.247-25` e `52998224725` são a mesma chave. Cada exclusão é auditada com um recibo, nunca com o CPF.
 
 !!! info "Pseudonimizado ainda é dado pessoal"
     Enquanto um token puder ser revertido, o dado está *pseudonimizado*, e continua sendo dado pessoal pela LGPD. A expiração **favorece** a anonimização (LGPD Art. 12), mas não a prova sozinha: os registros também precisam estar livres de quase-identificadores que o detector não pegou, e nenhum backup pode durar mais que a expiração.

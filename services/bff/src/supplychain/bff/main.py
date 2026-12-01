@@ -78,5 +78,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         Chat(tokens, orchestrator),
         Reveal(tokens, verifier, vault),
         site,
-        erase=EraseSubject(tokens, verifier, eraser, actors),
+        erase=EraseSubject(tokens, verifier, eraser, orchestrator, actors),
     )

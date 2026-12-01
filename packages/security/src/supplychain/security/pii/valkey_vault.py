@@ -98,6 +98,14 @@ class ValkeyVault:
                 return candidate
         raise SecurityLayerUnavailableError
 
+    def lookup(self, actor: str, kind: PiiType, value: str) -> str | None:
+        try:
+            return self._decode(
+                self.client.get(f"pii:{actor}:fwd:{self._digest(kind, canonical(kind, value))}")
+            )
+        except redis.RedisError as e:
+            raise SecurityLayerUnavailableError from e
+
     def erase(self, actor: str, kind: PiiType, value: str) -> bool:
         fwd = f"pii:{actor}:fwd:{self._digest(kind, canonical(kind, value))}"
         try:

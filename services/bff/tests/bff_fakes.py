@@ -26,8 +26,10 @@ class FakeVerifier:
 
 
 class FakeOrchestrator:
-    def __init__(self, reply=None, error=None) -> None:
+    def __init__(self, reply=None, error=None, purge_error=None, purge_count=2) -> None:
         self.calls: list[tuple[str, str, str]] = []
+        self.purges: list[tuple[str, str, str]] = []
+        self.purge_error, self.purge_count = purge_error, purge_count
         self.reply = reply or {
             "result": "Pedido de <PERSON_1>",
             "trace": [{"layer": "pii", "action": "pseudonymized", "detail": "PERSON x1"}],
@@ -39,6 +41,12 @@ class FakeOrchestrator:
         if self.error:
             raise self.error
         return self.reply
+
+    def purge_memory(self, credentials, actor, token, session_id):
+        self.purges.append((credentials.token, actor, token))
+        if self.purge_error:
+            raise self.purge_error
+        return self.purge_count
 
 
 def vault_with(actor="supervisor-client", value="Júlia Vieira"):

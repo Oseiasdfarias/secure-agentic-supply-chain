@@ -100,3 +100,27 @@ def test_file_is_private(tmp_path):
 def test_namespace_rejects_actor_ids_that_could_reshape_it(actor):
     with pytest.raises(ValueError, match="actor id"):
         namespace(Strategy.SEMANTIC, actor, "s")
+
+
+def test_purge_token_forgets_only_that_actors_mentions_of_that_token(store):
+    ns = namespace(Strategy.SEMANTIC, "analyst-client", "s1")
+    other_ns = namespace(Strategy.SEMANTIC, "supervisor-client", "s1")
+    store.create_event("analyst-client", "s1", [Turn("user", "pedidos de <CPF_1>"), Turn("assistant", "ok")])
+    store.create_event("analyst-client", "s2", [Turn("user", "e o <CPF_12>?")])  # a different token
+    store.create_event("supervisor-client", "s1", [Turn("user", "pedidos de <CPF_1>")])  # another actor
+    store.save_records(
+        [record(ns, "o cliente <CPF_1> prefere frete aéreo"), record(ns, "<CPF_12> compra em lote")]
+    )
+    store.save_records([record(other_ns, "<CPF_1> é do Sul")])
+    assert store.purge_token("analyst-client", "<CPF_1>") == 2  # one event, one record
+    assert [t.text for t in store.list_events("analyst-client", "s1", 10)] == ["ok"]
+    assert [t.text for t in store.list_events("analyst-client", "s2", 10)] == ["e o <CPF_12>?"]
+    assert len(store.list_events("supervisor-client", "s1", 10)) == 1
+    assert [r.content for r in store.retrieve_records(ns, "cliente", 10)] == ["<CPF_12> compra em lote"]
+    assert len(store.retrieve_records(other_ns, "Sul", 10)) == 1
+
+
+def test_purge_token_treats_underscore_literally(store):
+    store.create_event("analyst-client", "s1", [Turn("user", "<CPF_1> e <CPFX1>")])
+    assert store.purge_token("analyst-client", "<CPF_1>") == 1
+    assert store.purge_token("analyst-client", "<CPF_1>") == 0  # idempotent

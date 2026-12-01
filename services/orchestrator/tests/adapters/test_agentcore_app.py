@@ -1,3 +1,4 @@
+import pytest
 from orchestrator_fakes import FakeChatAgent, FakeTokenVerifier, answer_question
 from starlette.testclient import TestClient
 
@@ -103,3 +104,42 @@ def test_invalid_session_header_is_refused():
     body = c.post("/invocations", json={"prompt": "oi"}, headers={SESSION_HEADER: "../../etc"}).json()
     assert body == {"error": "invalid session id"}
     assert store.events == []
+
+
+# --- erasure on request, memory side ------------------------------------------------------------------
+
+
+def purge_client(token: str):
+    from orchestrator_fakes import FakeMemoryStore
+
+    from supplychain.orchestrator.application.memory import PurgeMemory, Turn
+
+    store = FakeMemoryStore()
+    store.create_event("analyst-client", "s1", [Turn("user", "pedidos de <CPF_1>")])
+    app = build_app(answer_question(FakeChatAgent()), FakeTokenVerifier(), PurgeMemory(store))
+    return TestClient(app, headers={"Authorization": f"Bearer {token}"}), store
+
+
+def test_a_supervisor_makes_the_memory_forget_a_pseudonym():
+    c, store = purge_client("supervisor-token")
+    body = c.post("/invocations", json={"purge": {"actor": "analyst-client", "token": "<CPF_1>"}}).json()
+    assert body == {"purged": 1}
+    assert store.events == []
+
+
+def test_the_read_only_persona_cannot_purge():
+    c, store = purge_client("analyst-token")
+    body = c.post("/invocations", json={"purge": {"actor": "analyst-client", "token": "<CPF_1>"}}).json()
+    assert "purged" not in body
+    assert len(store.events) == 1
+
+
+@pytest.mark.parametrize(
+    "request_",
+    [{"actor": "../x", "token": "<CPF_1>"}, {"actor": "analyst-client", "token": "%"}, {"actor": "a"}, "x"],
+)
+def test_purge_is_not_a_wildcard_delete(request_):
+    c, store = purge_client("supervisor-token")
+    body = c.post("/invocations", json={"purge": request_}).json()
+    assert "purged" not in body
+    assert len(store.events) == 1

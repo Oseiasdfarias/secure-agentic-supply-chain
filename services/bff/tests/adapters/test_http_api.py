@@ -259,7 +259,9 @@ def erasure_client(vault=None):
         Chat(tokens, FakeOrchestrator()),
         Reveal(tokens, FakeVerifier(), vault),
         Site("ollama", allowed_hosts=TEST_HOSTS),
-        erase=EraseSubject(tokens, FakeVerifier(), vault, ("analyst-client", "supervisor-client")),
+        erase=EraseSubject(
+            tokens, FakeVerifier(), vault, FakeOrchestrator(), ("analyst-client", "supervisor-client")
+        ),
     )
     return TestClient(api, raise_server_exceptions=False)
 
@@ -270,7 +272,7 @@ def test_supervisor_erases_a_cpf_and_gets_a_receipt():
     response = c.post("/api/erasures", json={"cpf": "529.982.247-25"})
     assert response.status_code == 200
     body = response.json()
-    assert set(body) == {"receipt", "removed"}
+    assert set(body) == {"receipt", "removed", "memory_removed"}
     assert body["removed"] == 1
     assert "529" not in response.text
     assert c.post("/api/reveal", json={"token": "<CPF_1>"}).status_code == 404
@@ -298,6 +300,9 @@ def test_erasure_with_the_vault_down_is_503():
         def resolve(self, actor, token):
             raise SecurityLayerUnavailableError
 
+        def lookup(self, actor, kind, value):
+            raise SecurityLayerUnavailableError
+
         def erase(self, actor, kind, value):
             raise SecurityLayerUnavailableError
 
@@ -319,3 +324,32 @@ def test_erasure_is_not_served_when_not_configured():
     c, _ = client()
     start(c, "supervisor")
     assert c.post("/api/erasures", json={"cpf": "529.982.247-25"}).status_code in (404, 405)
+
+
+def test_erasure_with_the_memory_down_is_503_and_the_cpf_is_still_known():
+    from supplychain.bff.application.use_cases import EraseSubject
+    from supplychain.security.pii.model import PiiType
+    from supplychain.security.pii.vaults import InMemoryVault
+
+    vault = InMemoryVault()
+    token = vault.tokenize("supervisor-client", PiiType.CPF, "529.982.247-25")
+    tokens = FakeTokens()
+    api = build_api(
+        Sessions(),
+        Chat(tokens, FakeOrchestrator()),
+        Reveal(tokens, FakeVerifier(), vault),
+        Site("ollama", allowed_hosts=TEST_HOSTS),
+        erase=EraseSubject(
+            tokens,
+            FakeVerifier(),
+            vault,
+            FakeOrchestrator(purge_error=OSError("down")),
+            ("supervisor-client",),
+        ),
+    )
+    c = TestClient(api, raise_server_exceptions=False)
+    start(c, "supervisor")
+    response = c.post("/api/erasures", json={"cpf": "529.982.247-25"})
+    assert response.status_code == 503
+    assert "529" not in response.text
+    assert vault.resolve("supervisor-client", token) == "529.982.247-25"  # retry is possible

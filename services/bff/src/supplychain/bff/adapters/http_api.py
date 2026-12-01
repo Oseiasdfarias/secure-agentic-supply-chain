@@ -206,4 +206,10 @@ def _add_erasure(
             raise HTTPException(503, "identity provider unavailable") from e
         except SecurityLayerUnavailableError as e:
             raise HTTPException(503, "vault unavailable") from e
-        return {"receipt": erasure.receipt, "removed": erasure.removed}
+        except AgentUnavailableError as e:
+            raise HTTPException(503, "memory unavailable: nothing was erased for that actor, retry") from e
+        return {
+            "receipt": erasure.receipt,
+            "removed": erasure.removed,
+            "memory_removed": erasure.memory_removed,
+        }

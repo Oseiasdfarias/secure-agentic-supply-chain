@@ -24,6 +24,11 @@ class PseudonymVault(Protocol):
 
 
 class PseudonymEraser(Protocol):
+    def lookup(self, actor: str, kind: PiiType, value: str) -> str | None:
+        """The actor's token for ``value`` without creating one, or None. Lets the caller clean the copies
+        of the token (memory) *before* the mapping is deleted, so a failed cleanup can be retried."""
+        ...
+
     def erase(self, actor: str, kind: PiiType, value: str) -> bool:
         """Unlink ``value`` from the actor's token (LGPD Art. 18, VI): the token resolves to nothing from now
         on and its number is never given out again. False if the actor had no token for it."""

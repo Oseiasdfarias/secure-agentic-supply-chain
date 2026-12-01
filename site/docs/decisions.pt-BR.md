@@ -15,7 +15,7 @@ hide:
 | **Tokens com escopo de ator** | Tokens por requisição ou globais | A memória atravessa sessões, então a mesma pessoa precisa do mesmo token para aquele ator, e atores diferentes não podem compartilhar tokens. |
 | **Repassar o token de quem perguntou** | Uma conta de serviço para os agentes | O modelo nunca consegue fazer mais do que a pessoa que perguntou. Os escopos são exigidos onde cada ferramenta roda. |
 | **Revelar como ação humana** | Uma ferramenta de despseudonimização para o modelo | Um modelo nunca pode decidir expor dados pessoais. |
-| **Apagar o mapeamento, não as cópias** | Reescrever memória, logs e traces | Uma exclusão atômica deixa órfãs todas as cópias do token, inclusive as que ninguém conhece. |
+| **Apagar o mapeamento e a memória, não os logs** | Reescrever também logs e traces | A memória é onde um token ainda agrupa o que foi dito sobre uma pessoa, então ela é limpa primeiro e depois o mapeamento é apagado. Os logs só têm tokens, e uma exclusão atômica deixa órfãs todas as cópias, inclusive as que ninguém conhece. |
 | **Política de guardrails com os nomes de campo do Bedrock** | Um formato próprio | A mesma política vira uma requisição `CreateGuardrail` na AWS. |
 | **O especialista tem uma única ferramenta, somente leitura** | Dar a ele as ferramentas de negócio | Um documento que escape do guardrail pode mudar palavras, nunca ações. |
 | **Mascarar dados pessoais na ingestão** | Pseudonimizar na hora da resposta | A base de conhecimento responde sobre procedimentos e não tem motivo para guardar identificadores de ninguém. |

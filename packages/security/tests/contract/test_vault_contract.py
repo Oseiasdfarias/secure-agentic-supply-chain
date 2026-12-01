@@ -122,3 +122,14 @@ def test_erase_unlinks_the_token_and_its_number_is_never_reused(make_vault):
 def test_erasing_an_unknown_value_is_false(make_vault):
     vault, actor = make_vault(3600), unique_actor()
     assert eraser_for(vault).erase(actor, PiiType.CPF, "529.982.247-25") is False
+
+
+def test_lookup_finds_the_token_without_creating_one_and_never_after_erasure(make_vault):
+    vault, actor = make_vault(3600), unique_actor()
+    assert eraser_for(vault).lookup(actor, PiiType.CPF, "529.982.247-25") is None  # unknown: nothing created
+    assert eraser_for(vault).lookup(actor, PiiType.CPF, "529.982.247-25") is None
+    token = vault.tokenize(actor, PiiType.CPF, "529.982.247-25")
+    assert token == "<CPF_1>"  # lookup did not use up a number
+    assert eraser_for(vault).lookup(actor, PiiType.CPF, "52998224725") == token  # any surface form
+    eraser_for(vault).erase(actor, PiiType.CPF, "529.982.247-25")
+    assert eraser_for(vault).lookup(actor, PiiType.CPF, "529.982.247-25") is None

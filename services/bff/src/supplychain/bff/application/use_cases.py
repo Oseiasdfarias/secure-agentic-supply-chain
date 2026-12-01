@@ -70,21 +70,30 @@ class Reveal:
 class Erasure:
     receipt: str  # quoted back to the data subject and found in the audit log; holds nothing personal
     removed: int  # actors whose token for this CPF was unlinked
+    memory_removed: int  # memory events and records that mentioned those tokens, forgotten
 
 
 class EraseSubject:
     """LGPD Art. 18, VI: unlink a CPF from its pseudonyms, for every actor, on a supervisor's request.
 
-    The vault's HMAC lookup finds the token without scanning any plaintext. Deleting the mapping orphans
-    every copy of that token in memory, logs and traces: none of them leads back to the person any more,
-    and the token's number is never handed out again. The CPF itself is never logged or returned."""
+    The vault's HMAC lookup finds the token without scanning any plaintext. Per actor, the order is: find the
+    token, make the actor's memory forget it, and only then delete the mapping. A memory failure therefore
+    stops the erasure with the mapping intact, and the supervisor can simply retry. Copies in logs and traces
+    are orphaned by the deletion, and the token's number is never handed out again. The CPF itself is never
+    logged or returned."""
 
     def __init__(
-        self, tokens: TokenProvider, verifier: TokenVerifier, eraser: PseudonymEraser, actors: tuple[str, ...]
+        self,
+        tokens: TokenProvider,
+        verifier: TokenVerifier,
+        eraser: PseudonymEraser,
+        orchestrator: Orchestrator,
+        actors: tuple[str, ...],
     ) -> None:
         self._tokens = tokens
         self._verifier = verifier
         self._eraser = eraser
+        self._orchestrator = orchestrator
         self._actors = actors
 
     def __call__(self, session: Session, cpf: str) -> Erasure:
@@ -96,15 +105,31 @@ class EraseSubject:
         if not Cpf.is_valid(value):
             raise InvalidCpfError
         receipt = secrets.token_hex(12)
-        removed = sum(self._eraser.erase(actor, PiiType.CPF, value) for actor in self._actors)
+        credentials = self._tokens.credentials(session.persona)
+        removed = forgotten = 0
+        for actor in self._actors:
+            token = self._eraser.lookup(actor, PiiType.CPF, value)
+            if token is None:
+                continue
+            try:
+                forgotten += self._orchestrator.purge_memory(
+                    credentials, actor, token, session.agent_session_id
+                )
+            except Exception as e:  # nothing is erased yet for this actor, so a retry finds everything
+                audit.warning(
+                    "erasure %s by %s: memory purge failed, vault untouched", receipt, principal.client_id
+                )
+                raise AgentUnavailableError from e
+            removed += self._eraser.erase(actor, PiiType.CPF, value)
         audit.info(
-            "erasure %s by %s: CPF unlinked for %d of %d actors",
+            "erasure %s by %s: CPF unlinked for %d of %d actors, %d memory items forgotten",
             receipt,
             principal.client_id,
             removed,
             len(self._actors),
+            forgotten,
         )
-        return Erasure(receipt, removed)
+        return Erasure(receipt, removed, forgotten)
 
 
 def _principal(tokens: TokenProvider, verifier: TokenVerifier, session: Session) -> Principal:

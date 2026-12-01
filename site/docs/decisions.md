@@ -15,7 +15,7 @@ hide:
 | **Tokens scoped to the actor** | Tokens per request or global | Memory spans sessions, so the same person needs the same token for that actor, and different actors must not share tokens. |
 | **Forward the caller's token** | A service account for the agents | The model can never do more than the person asking. Scopes are enforced where each tool runs. |
 | **Reveal as a human action** | A de-pseudonymize tool for the model | A model must never decide to expose personal data. |
-| **Erase the mapping, not the copies** | Rewriting memory, logs and traces | One atomic delete orphans every copy of the token, including the ones nobody knows about. |
+| **Erase the mapping and the memory, not the logs** | Rewriting logs and traces too | Memory is where a token still groups what was said about a person, so it is cleaned first, then the mapping is deleted. Logs only hold tokens, and one atomic delete orphans every copy, including the ones nobody knows about. |
 | **Guardrail policy in Bedrock's field names** | A custom format | The same policy becomes a `CreateGuardrail` request on AWS. |
 | **The specialist has one read-only tool** | Giving it the business tools | A document that slips past the guardrail can change words, never actions. |
 | **Mask personal data at ingestion** | Pseudonymize at answer time | The knowledge base answers about procedures and has no reason to hold anyone's identifiers. |

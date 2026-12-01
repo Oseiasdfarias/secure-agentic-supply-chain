@@ -20,7 +20,7 @@ from supplychain.orchestrator.adapters.llm_extractor import LlmMemoryExtractor
 from supplychain.orchestrator.adapters.models import ModelSettings, make_model
 from supplychain.orchestrator.adapters.sqlite_memory import SqliteMemoryStore
 from supplychain.orchestrator.adapters.strands_agent import StrandsChatAgent
-from supplychain.orchestrator.application.memory import ConversationMemory, ExtractMemories
+from supplychain.orchestrator.application.memory import ConversationMemory, ExtractMemories, PurgeMemory
 from supplychain.orchestrator.application.use_cases import AnswerQuestion
 from supplychain.security.auth.jwks import JwksTokenVerifier
 from supplychain.security.auth.ports import TokenVerifier
@@ -104,14 +104,14 @@ def make_guardrails(s: Settings) -> tuple[GuardrailPipeline, GuardrailPipeline]:
 
 def make_memory(
     s: Settings, model: Model, pseudonymizer: Pseudonymizer, outbound: GuardrailPipeline
-) -> tuple[ConversationMemory | None, ThreadExtractionScheduler | None]:
+) -> tuple[ConversationMemory | None, ThreadExtractionScheduler | None, PurgeMemory | None]:
     if not s.memory_id:
-        return None, None
+        return None, None, None
     store = SqliteMemoryStore(s.memory_db_path, s.memory_id, timedelta(days=s.memory_event_expiry_days))
     store.purge_expired()
     extract = ExtractMemories(store, LlmMemoryExtractor(model), pseudonymizer, outbound)
     scheduler = ThreadExtractionScheduler(extract, s.memory_extraction_delay_seconds)
-    return ConversationMemory(store, scheduler), scheduler
+    return ConversationMemory(store, scheduler), scheduler, PurgeMemory(store)
 
 
 def create_app(
@@ -126,10 +126,10 @@ def create_app(
     model = make_model(model_settings(s))
     pseudonymizer = pseudonymizer or make_pseudonymizer(s)
     inbound, outbound = make_guardrails(s)
-    memory, scheduler = make_memory(s, model, pseudonymizer, outbound)
+    memory, scheduler, purge = make_memory(s, model, pseudonymizer, outbound)
     kb = A2AKnowledgeBase(s.kb_specialist_url, timeout=s.request_timeout) if s.kb_specialist_url else None
     agent = StrandsChatAgent(model, s.gateway_url, knowledge_base=kb)
     answer = AnswerQuestion(agent, pseudonymizer, (inbound, outbound), memory=memory)
-    app = build_app(answer, verifier)
+    app = build_app(answer, verifier, purge)
     app.state.memory_scheduler = scheduler  # tests flush pending extractions; shutdown could too
     return app

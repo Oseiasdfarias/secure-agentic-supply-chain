@@ -14,9 +14,12 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Literal, Protocol
 
+from supplychain.security.auth.model import WRITE, Principal
+from supplychain.security.auth.policy import authorize
 from supplychain.security.guardrails.model import TraceEvent
 from supplychain.security.guardrails.normalize import fold
 from supplychain.security.guardrails.pipeline import GuardrailPipeline
+from supplychain.security.pii.model import TOKEN
 from supplychain.security.pii.service import Pseudonymizer
 
 Role = Literal["user", "assistant"]
@@ -71,6 +74,10 @@ class MemoryStore(Protocol):
 
     def retrieve_records(self, namespace: str, query: str, top_k: int) -> list[MemoryRecord]:
         """Records of one namespace, most relevant to ``query`` first (newest first on ties)."""
+        ...
+
+    def purge_token(self, actor_id: str, token: str) -> int:
+        """Delete the actor's events and records that mention ``token``; how many were removed."""
         ...
 
 
@@ -138,6 +145,10 @@ class ExtractMemories:
 SESSION_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
 HISTORY_TURNS = 10
 TOP_K = 5
+
+
+class InvalidPurgeError(ValueError):
+    pass
 
 
 class InvalidSessionError(ValueError):
@@ -213,3 +224,19 @@ class ConversationMemory:
         except Exception as e:
             return [TraceEvent("memory", "unavailable", type(e).__name__)]
         return [TraceEvent("memory", "stored", "1 event")]
+
+
+class PurgeMemory:
+    """Erasure on request, memory side: forget everything the actor's memory says about one pseudonym.
+
+    Needs the write scope (a supervisor's token). The token is checked against the pseudonym format and the
+    actor against the client-id format, so the call can't be used as a wildcard delete."""
+
+    def __init__(self, store: MemoryStore) -> None:
+        self._store = store
+
+    def __call__(self, caller: Principal, actor_id: str, token: str) -> int:
+        authorize(caller, WRITE)
+        if not ACTOR_ID.fullmatch(actor_id) or not TOKEN.fullmatch(token):
+            raise InvalidPurgeError("invalid actor or pseudonym")
+        return self._store.purge_token(actor_id, token)

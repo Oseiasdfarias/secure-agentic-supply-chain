@@ -13,7 +13,7 @@ After erasure shipped, a reader asked whether a request ID in a trace could stil
 - **Orchestrator and gateway logs** record no session or actor id (the only session mention is "dropped one session").
 - **The HMAC** lives in the vault adapter and never reaches a log line.
 
-## What remains linkable (and why it is accepted)
+## What remained linkable (fixed in M9 · 05)
 - **Inside memory**, events are keyed by `(actor_id, session_id)` and long-term records by actor. A recalled turn can still contain the orphaned `<CPF_1>`, so everything about "that customer" stays *groupable* under one meaningless token. Nobody can say who it is, but it is not anonymous in the Art. 12 sense until the memory TTL expires or the text has no quasi-identifiers (name fragments, order numbers).
 - **The AgentCore runtime logs the agent session id.** It is random per browser session, not per person, and not tied to a CPF, but it is one more handle that groups one visitor's events.
 

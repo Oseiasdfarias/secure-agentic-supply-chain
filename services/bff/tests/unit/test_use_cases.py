@@ -102,7 +102,7 @@ def test_supervisor_erases_a_cpf_for_every_actor():
     from supplychain.bff.application.use_cases import EraseSubject
 
     vault, tokens, keep = erase_setup()
-    erasure = EraseSubject(FakeTokens(), FakeVerifier(), vault, ACTORS)(
+    erasure = EraseSubject(FakeTokens(), FakeVerifier(), vault, FakeOrchestrator(), ACTORS)(
         Sessions().start(Persona.SUPERVISOR), "529 982 247 25"
     )
     assert erasure.removed == 2
@@ -117,7 +117,7 @@ def test_analyst_cannot_erase_and_nothing_is_touched():
 
     vault, tokens, _ = erase_setup()
     with pytest.raises(ErasureForbiddenError):
-        EraseSubject(FakeTokens(), FakeVerifier(), vault, ACTORS)(
+        EraseSubject(FakeTokens(), FakeVerifier(), vault, FakeOrchestrator(), ACTORS)(
             Sessions().start(Persona.ANALYST), "529.982.247-25"
         )
     assert all(vault.resolve(a, t) == "529.982.247-25" for a, t in tokens.items())
@@ -135,7 +135,9 @@ def test_erase_accepts_only_a_valid_cpf(bad):
             Spy.calls += 1
 
     with pytest.raises(InvalidCpfError):
-        EraseSubject(FakeTokens(), FakeVerifier(), Spy(), ACTORS)(Sessions().start(Persona.SUPERVISOR), bad)
+        EraseSubject(FakeTokens(), FakeVerifier(), Spy(), FakeOrchestrator(), ACTORS)(
+            Sessions().start(Persona.SUPERVISOR), bad
+        )
     assert Spy.calls == 0
 
 
@@ -144,7 +146,7 @@ def test_erasure_is_audited_with_a_receipt_and_without_the_cpf(caplog):
 
     caplog.set_level("INFO", logger="supplychain.audit")
     vault, _, _ = erase_setup()
-    erasure = EraseSubject(FakeTokens(), FakeVerifier(), vault, ACTORS)(
+    erasure = EraseSubject(FakeTokens(), FakeVerifier(), vault, FakeOrchestrator(), ACTORS)(
         Sessions().start(Persona.SUPERVISOR), "529.982.247-25"
     )
     assert erasure.receipt in caplog.text
@@ -163,7 +165,7 @@ def test_erase_fails_closed_when_identity_is_down():
 
     vault, tokens, _ = erase_setup()
     with pytest.raises(IdentityUnavailableError):
-        EraseSubject(FakeTokens(), DownVerifier(), vault, ACTORS)(
+        EraseSubject(FakeTokens(), DownVerifier(), vault, FakeOrchestrator(), ACTORS)(
             Sessions().start(Persona.SUPERVISOR), "529.982.247-25"
         )
     assert all(vault.resolve(a, t) is not None for a, t in tokens.items())
@@ -180,7 +182,7 @@ def _audit_after_erasure_and_reveal(caplog):
     caplog.set_level("INFO", logger="supplychain.audit")
     vault, tokens, _ = erase_setup()
     session = Sessions().start(Persona.SUPERVISOR)
-    EraseSubject(FakeTokens(), FakeVerifier(), vault, ACTORS)(session, "529.982.247-25")
+    EraseSubject(FakeTokens(), FakeVerifier(), vault, FakeOrchestrator(), ACTORS)(session, "529.982.247-25")
     with pytest.raises(NotFoundError):
         Reveal(FakeTokens(), FakeVerifier(), vault)(session, tokens["supervisor-client"])
     return session, tokens, caplog.text
@@ -202,7 +204,7 @@ def test_two_erasures_of_the_same_cpf_leave_unrelated_receipts():
     from supplychain.bff.application.use_cases import EraseSubject
 
     vault, _, _ = erase_setup()
-    erase = EraseSubject(FakeTokens(), FakeVerifier(), vault, ACTORS)
+    erase = EraseSubject(FakeTokens(), FakeVerifier(), vault, FakeOrchestrator(), ACTORS)
     session = Sessions().start(Persona.SUPERVISOR)
     first, second = erase(session, "529.982.247-25"), erase(session, "529.982.247-25")
     assert first.receipt != second.receipt  # random: not a hash of the CPF, so it can't be recomputed
@@ -215,3 +217,54 @@ def test_the_vaults_lookup_key_never_reaches_the_audit(caplog):
     assert not any(
         len(w) >= 32 and set(w) <= set("0123456789abcdef") for w in audit_text.split()
     )  # no digest
+
+
+def test_memory_is_purged_before_the_mapping_and_with_the_supervisors_token():
+    from supplychain.bff.application.use_cases import EraseSubject
+
+    vault, tokens, _ = erase_setup()
+    orchestrator, order = FakeOrchestrator(), []
+
+    class Watching:
+        def lookup(self, *a):
+            return vault.lookup(*a)
+
+        def erase(self, *a):
+            order.append(("erase", len(orchestrator.purges)))
+            return vault.erase(*a)
+
+    EraseSubject(FakeTokens(), FakeVerifier(), Watching(), orchestrator, ACTORS)(
+        Sessions().start(Persona.SUPERVISOR), "529.982.247-25"
+    )
+    assert sorted(orchestrator.purges) == sorted(("supervisor-token", a, t) for a, t in tokens.items())
+    assert order == [("erase", 1), ("erase", 2)]  # each mapping is deleted only after its memory was purged
+
+
+def test_a_failed_memory_purge_leaves_the_vault_intact_so_a_retry_works(caplog):
+    from supplychain.bff.application.use_cases import EraseSubject
+
+    caplog.set_level("INFO", logger="supplychain.audit")
+    vault, tokens, _ = erase_setup()
+    session = Sessions().start(Persona.SUPERVISOR)
+    with pytest.raises(AgentUnavailableError):
+        EraseSubject(
+            FakeTokens(), FakeVerifier(), vault, FakeOrchestrator(purge_error=OSError("down")), ACTORS
+        )(session, "529.982.247-25")
+    assert all(vault.resolve(a, t) == "529.982.247-25" for a, t in tokens.items())  # nothing was erased
+    assert "memory purge failed" in caplog.text
+    retry = EraseSubject(FakeTokens(), FakeVerifier(), vault, FakeOrchestrator(), ACTORS)(
+        session, "529.982.247-25"
+    )
+    assert retry.removed == 2
+    assert all(vault.resolve(a, t) is None for a, t in tokens.items())
+
+
+def test_an_actor_without_a_token_for_the_cpf_costs_no_purge_call():
+    from supplychain.bff.application.use_cases import EraseSubject
+
+    vault, _, _ = erase_setup()
+    orchestrator = FakeOrchestrator()
+    EraseSubject(FakeTokens(), FakeVerifier(), vault, orchestrator, ("nobody-client",))(
+        Sessions().start(Persona.SUPERVISOR), "529.982.247-25"
+    )
+    assert orchestrator.purges == []

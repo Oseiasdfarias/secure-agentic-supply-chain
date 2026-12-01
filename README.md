@@ -169,7 +169,7 @@ The orchestrator replaces each personal value with a stable token such as `<CPF_
 
 Each token's **TTL equals the memory's expiry**. While the token lives, the data is *pseudonymized*: reversible by whoever holds the vault, and still personal data under the LGPD. When it expires, the token can no longer be reversed. That **supports** anonymization, but does not prove it: under LGPD Art. 12, data is anonymized only if the person cannot be re-identified by reasonable means, so records must also be free of quasi-identifiers the detector missed, and vault persistence files and backups must not outlive the TTL.
 
-**Erasure on request** (LGPD Art. 18, VI) does not wait for the TTL. A supervisor sends a CPF to `POST /api/erasures`, and the vault deletes that CPF's mapping for every actor through its HMAC lookup, using a Valkey user that can delete but never read a value. Every `<CPF_n>` left in memory or logs becomes an orphan, and its number is never reused. The call is audited with a receipt, never the CPF ([ADR 0012](docs/adr/0012-erasure-on-request.md)).
+**Erasure on request** (LGPD Art. 18, VI) does not wait for the TTL. A supervisor sends a CPF to `POST /api/erasures`. For every actor, the vault finds the CPF's token through its HMAC lookup (with a Valkey user that can delete but never read a value), the actor's memory forgets every event and record that mentions it, and only then is the mapping deleted. A memory failure stops the erasure with the vault intact, so a retry finds everything. Copies left in logs become orphans, and the number is never reused. The call is audited with a receipt, never the CPF ([ADR 0012](docs/adr/0012-erasure-on-request.md)).
 
 ## Tech stack
 

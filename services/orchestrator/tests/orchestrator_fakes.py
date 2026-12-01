@@ -119,6 +119,15 @@ class FakeMemoryStore:
             if all((k.namespace, k.content) != (r.namespace, r.content) for k in self.records):
                 self.records.append(r)
 
+    def purge_token(self, actor_id, token):
+        before = len(self.events) + len(self.records)
+        self.events = [(a, s, t) for a, s, t in self.events if not (a == actor_id and token in t.text)]
+        prefix = f"supplychain/user/{actor_id}/"
+        self.records = [
+            r for r in self.records if not (r.namespace.startswith(prefix) and token in r.content)
+        ]
+        return before - len(self.events) - len(self.records)
+
     def retrieve_records(self, namespace, query, top_k):
         return [r for r in reversed(self.records) if r.namespace == namespace][:top_k]
 
