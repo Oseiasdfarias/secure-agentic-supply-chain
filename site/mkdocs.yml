@@ -32,6 +32,11 @@ plugins:
             On AWS: Na AWS
             AWS services: Serviços da AWS
             Deploy to AWS: Implantar na AWS
+            For business: Para o negócio
+            The business problem: O problema de negócio
+            LGPD in practice: LGPD na prática
+            Scenarios: Cenários
+            Talking about it: Como falar disso
             Run locally: Rodar localmente
             Decisions and limitations: Decisões e limitações
 hooks:
@@ -76,6 +81,11 @@ nav:
   - Agentic AI techniques: agentic-ai.md
   - Security: security.md
   - Technologies: technologies.md
+  - For business:
+      - The business problem: business/index.md
+      - LGPD in practice: business/lgpd.md
+      - Scenarios: business/scenarios.md
+      - Talking about it: business/talking.md
   - On AWS:
       - AWS services: aws/services.md
       - Deploy to AWS: aws/deploy.md

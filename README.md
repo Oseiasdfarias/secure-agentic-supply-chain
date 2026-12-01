@@ -58,6 +58,8 @@
 
 This project started from the hands-on exam lab of the **AWS Agentic AI Demonstrated** microcredential, where a supply-chain assistant is built on Amazon Bedrock AgentCore. It has an orchestrator, specialist agents, MCP tools, RAG, memory, OAuth and guardrails. Here the same architecture is rebuilt from scratch, **locally and at zero cloud cost**, to study modern agentic system design in depth. The focus is on the part that usually gets the least attention: **security and personal-data protection** (guardrails, PII detection, pseudonymization vs anonymization, prompt injection, least privilege and network isolation). The agent code is written so it can later be deployed unchanged to AgentCore.
 
+**For a business reader:** the [business section of the site](https://oseiasdfarias.github.io/secure-agentic-supply-chain/business/) explains the problem this solves, maps each LGPD requirement to a control (and says what stays with the company), walks through six scenarios, and translates the technical terms into business language ([pt-BR](https://oseiasdfarias.github.io/secure-agentic-supply-chain/pt-BR/business/)).
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/img/glance-dark.png">
