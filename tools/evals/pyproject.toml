@@ -1,0 +1,22 @@
+[project]
+name = "supplychain-evals"
+version = "0.1.0"
+description = "Offline evaluation of the guardrails, the PII detector, the knowledge-base retrieval and the agent (dev tool)."
+requires-python = ">=3.12"
+dependencies = [
+  "supplychain-security[presidio]", "supplychain-orchestrator", "supplychain-tools-gateway",
+  "supplychain-kb-specialist", "pyyaml>=6",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/supplychain"]
+
+[tool.uv.sources]
+supplychain-security = { workspace = true }
+supplychain-orchestrator = { workspace = true }
+supplychain-tools-gateway = { workspace = true }
+supplychain-kb-specialist = { workspace = true }

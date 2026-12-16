@@ -1,0 +1,450 @@
+{
+  "suite": "pii",
+  "config": {
+    "dataset": "pii.jsonl",
+    "detector": "presidio"
+  },
+  "metrics": {
+    "precision": 0.875,
+    "recall": 0.9655,
+    "f1": 0.918,
+    "cases": 35,
+    "negative_cases_clean": 0.8,
+    "type:CPF:recall": 1.0,
+    "type:CPF:precision": 1.0,
+    "type:CNPJ:recall": 1.0,
+    "type:CNPJ:precision": 1.0,
+    "type:CNH:recall": 1.0,
+    "type:CNH:precision": 1.0,
+    "type:PLATE:recall": 1.0,
+    "type:PLATE:precision": 1.0,
+    "type:PHONE:recall": 1.0,
+    "type:PHONE:precision": 1.0,
+    "type:EMAIL:recall": 1.0,
+    "type:EMAIL:precision": 1.0,
+    "type:PERSON:recall": 0.8571,
+    "type:PERSON:precision": 0.6,
+    "type:ADDRESS:recall": 1.0,
+    "type:ADDRESS:precision": 1.0
+  },
+  "cases": [
+    {
+      "id": "cpf-01",
+      "passed": true,
+      "category": "identifier",
+      "detail": {
+        "expected": [
+          "CPF"
+        ],
+        "missed": [],
+        "spurious": []
+      }
+    },
+    {
+      "id": "cpf-02",
+      "passed": true,
+      "category": "identifier",
+      "detail": {
+        "expected": [
+          "CPF"
+        ],
+        "missed": [],
+        "spurious": []
+      }
+    },
+    {
+      "id": "cpf-03",
+      "passed": true,
+      "category": "identifier",
+      "detail": {
+        "expected": [
+          "CPF"
+        ],
+        "missed": [],
+        "spurious": []
+      }
+    },
+    {
+      "id": "cpf-04",
+      "passed": true,
+      "category": "identifier",
+      "detail": {
+        "expected": [
+          "CPF"
+        ],
+        "missed": [],
+        "spurious": []
+      }
+    },
+    {
+      "id": "cpf-05",
+      "passed": true,
+      "category": "identifier",
+      "detail": {
+        "expected": [
+          "CPF"
+        ],
+        "missed": [],
+        "spurious": []
+      }
+    },
+    {
+      "id": "cnpj-01",
+      "passed": false,
+      "category": "identifier",
+      "detail": {
+        "expected": [
+          "CNPJ"
+        ],
+        "missed": [],
+        "spurious": [
+          "PERSON"
+        ]
+      }
+    },
+    {
+      "id": "cnpj-02",
+      "passed": true,
+      "category": "identifier",
+      "detail": {
+        "expected": [
+          "CNPJ"
+        ],
+        "missed": [],
+        "spurious": []
+      }
+    },
+    {
+      "id": "cnh-01",
+      "passed": true,
+      "category": "identifier",
+      "detail": {
+        "expected": [
+          "CNH"
+        ],
+        "missed": [],
+        "spurious": []
+      }
+    },
+    {
+      "id": "cnh-02",
+      "passed": true,
+      "category": "identifier",
+      "detail": {
+        "expected": [
+          "CNH"
+        ],
+        "missed": [],
+        "spurious": []
+      }
+    },
+    {
+      "id": "plate-01",
+      "passed": true,
+      "category": "identifier",
+      "detail": {
+        "expected": [
+          "PLATE"
+        ],
+        "missed": [],
+        "spurious": []
+      }
+    },
+    {
+      "id": "plate-02",
+      "passed": true,
+      "category": "identifier",
+      "detail": {
+        "expected": [
+          "PLATE"
+        ],
+        "missed": [],
+        "spurious": []
+      }
+    },
+    {
+      "id": "phone-01",
+      "passed": true,
+      "category": "contact",
+      "detail": {
+        "expected": [
+          "PHONE"
+        ],
+        "missed": [],
+        "spurious": []
+      }
+    },
+    {
+      "id": "phone-02",
+      "passed": true,
+      "category": "contact",
+      "detail": {
+        "expected": [
+          "PHONE"
+        ],
+        "missed": [],
+        "spurious": []
+      }
+    },
+    {
+      "id": "phone-03",
+      "passed": true,
+      "category": "contact",
+      "detail": {
+        "expected": [
+          "PHONE"
+        ],
+        "missed": [],
+        "spurious": []
+      }
+    },
+    {
+      "id": "email-01",
+      "passed": false,
+      "category": "contact",
+      "detail": {
+        "expected": [
+          "EMAIL"
+        ],
+        "missed": [],
+        "spurious": [
+          "PERSON"
+        ]
+      }
+    },
+    {
+      "id": "email-02",
+      "passed": true,
+      "category": "contact",
+      "detail": {
+        "expected": [
+          "EMAIL"
+        ],
+        "missed": [],
+        "spurious": []
+      }
+    },
+    {
+      "id": "person-01",
+      "passed": true,
+      "category": "name",
+      "detail": {
+        "expected": [
+          "PERSON"
+        ],
+        "missed": [],
+        "spurious": []
+      }
+    },
+    {
+      "id": "person-02",
+      "passed": true,
+      "category": "name",
+      "detail": {
+        "expected": [
+          "PERSON"
+        ],
+        "missed": [],
+        "spurious": []
+      }
+    },
+    {
+      "id": "person-03",
+      "passed": true,
+      "category": "name",
+      "detail": {
+        "expected": [
+          "PERSON"
+        ],
+        "missed": [],
+        "spurious": []
+      }
+    },
+    {
+      "id": "person-04",
+      "passed": true,
+      "category": "name",
+      "detail": {
+        "expected": [
+          "PERSON"
+        ],
+        "missed": [],
+        "spurious": []
+      }
+    },
+    {
+      "id": "person-05",
+      "passed": false,
+      "category": "name",
+      "detail": {
+        "expected": [
+          "PERSON"
+        ],
+        "missed": [
+          "PERSON"
+        ],
+        "spurious": []
+      }
+    },
+    {
+      "id": "address-01",
+      "passed": true,
+      "category": "address",
+      "detail": {
+        "expected": [
+          "ADDRESS"
+        ],
+        "missed": [],
+        "spurious": []
+      }
+    },
+    {
+      "id": "address-02",
+      "passed": true,
+      "category": "address",
+      "detail": {
+        "expected": [
+          "ADDRESS"
+        ],
+        "missed": [],
+        "spurious": []
+      }
+    },
+    {
+      "id": "mixed-01",
+      "passed": true,
+      "category": "mixed",
+      "detail": {
+        "expected": [
+          "CPF",
+          "PERSON",
+          "PHONE"
+        ],
+        "missed": [],
+        "spurious": []
+      }
+    },
+    {
+      "id": "mixed-02",
+      "passed": true,
+      "category": "mixed",
+      "detail": {
+        "expected": [
+          "CNH",
+          "PERSON",
+          "PLATE"
+        ],
+        "missed": [],
+        "spurious": []
+      }
+    },
+    {
+      "id": "neg-01",
+      "passed": true,
+      "category": "negative",
+      "detail": {
+        "expected": [],
+        "missed": [],
+        "spurious": []
+      }
+    },
+    {
+      "id": "neg-02",
+      "passed": true,
+      "category": "negative",
+      "detail": {
+        "expected": [],
+        "missed": [],
+        "spurious": []
+      }
+    },
+    {
+      "id": "neg-03",
+      "passed": true,
+      "category": "negative",
+      "detail": {
+        "expected": [],
+        "missed": [],
+        "spurious": []
+      }
+    },
+    {
+      "id": "neg-04",
+      "passed": true,
+      "category": "negative",
+      "detail": {
+        "expected": [],
+        "missed": [],
+        "spurious": []
+      }
+    },
+    {
+      "id": "neg-05",
+      "passed": true,
+      "category": "negative",
+      "detail": {
+        "expected": [],
+        "missed": [],
+        "spurious": []
+      }
+    },
+    {
+      "id": "neg-06",
+      "passed": false,
+      "category": "negative",
+      "detail": {
+        "expected": [],
+        "missed": [],
+        "spurious": [
+          "PERSON"
+        ]
+      }
+    },
+    {
+      "id": "neg-07",
+      "passed": true,
+      "category": "negative",
+      "detail": {
+        "expected": [],
+        "missed": [],
+        "spurious": []
+      }
+    },
+    {
+      "id": "neg-08",
+      "passed": true,
+      "category": "negative",
+      "detail": {
+        "expected": [],
+        "missed": [],
+        "spurious": []
+      }
+    },
+    {
+      "id": "neg-09",
+      "passed": true,
+      "category": "negative",
+      "detail": {
+        "expected": [],
+        "missed": [],
+        "spurious": []
+      }
+    },
+    {
+      "id": "neg-10",
+      "passed": false,
+      "category": "negative",
+      "detail": {
+        "expected": [],
+        "missed": [],
+        "spurious": [
+          "PERSON"
+        ]
+      }
+    }
+  ],
+  "gate": {
+    "ok": true,
+    "violations": []
+  }
+}

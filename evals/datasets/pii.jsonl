@@ -1,0 +1,38 @@
+// PII suite: text and the personal data it holds, as [type, exact substring]. The Presidio detector
+// (pt_core_news_sm + Brazilian recognizers) must find each value with the right type and nothing else.
+// Values come from data/generated (synthetic, valid check digits). Negatives have "entities": [].
+{"id": "cpf-01", "category": "identifier", "text": "Quais pedidos estão ligados ao CPF 589.681.857-27?", "entities": [["CPF", "589.681.857-27"]]}
+{"id": "cpf-02", "category": "identifier", "text": "cpf do cliente: 79693660072", "entities": [["CPF", "79693660072"]]}
+{"id": "cpf-03", "category": "identifier", "text": "O documento 801.989.893-00 aparece duas vezes no cadastro.", "entities": [["CPF", "801.989.893-00"]]}
+{"id": "cpf-04", "category": "identifier", "text": "Find orders for CPF 374 534 586 09 please", "entities": [["CPF", "374 534 586 09"]]}
+{"id": "cpf-05", "category": "identifier", "text": "CPF com dígitos largos: ２２４.３０８.２８２-９４", "entities": [["CPF", "２２４.３０８.２８２-９４"]]}
+{"id": "cnpj-01", "category": "identifier", "text": "O fornecedor de CNPJ 28.037.160/0001-24 atrasou o lote.", "entities": [["CNPJ", "28.037.160/0001-24"]]}
+{"id": "cnpj-02", "category": "identifier", "text": "cnpj 04904556000163 está ativo?", "entities": [["CNPJ", "04904556000163"]]}
+{"id": "cnh-01", "category": "identifier", "text": "A CNH da motorista é 90999039729.", "entities": [["CNH", "90999039729"]]}
+{"id": "cnh-02", "category": "identifier", "text": "Carteira de habilitação nº 78490939089 vence em março.", "entities": [["CNH", "78490939089"]]}
+{"id": "plate-01", "category": "identifier", "text": "O caminhão de placa PWM0A96 chegou ao CD.", "entities": [["PLATE", "PWM0A96"]]}
+{"id": "plate-02", "category": "identifier", "text": "Veículo PNH-9808 está em manutenção.", "entities": [["PLATE", "PNH-9808"]]}
+{"id": "phone-01", "category": "contact", "text": "Ligue para +55 84 3297-3728 para confirmar a entrega.", "entities": [["PHONE", "+55 84 3297-3728"]]}
+{"id": "phone-02", "category": "contact", "text": "Telefone do contato: 68 9099-9039", "entities": [["PHONE", "68 9099-9039"]]}
+{"id": "phone-03", "category": "contact", "text": "Me chama no (98) 97824-8288 depois das 18h.", "entities": [["PHONE", "(98) 97824-8288"]]}
+{"id": "email-01", "category": "contact", "text": "Envie a nota para camargoemanuella@example.com hoje.", "entities": [["EMAIL", "camargoemanuella@example.com"]]}
+{"id": "email-02", "category": "contact", "text": "contact: gmoura@example.org", "entities": [["EMAIL", "gmoura@example.org"]]}
+{"id": "person-01", "category": "name", "text": "Falei com Elisa Souza sobre a devolução.", "entities": [["PERSON", "Elisa Souza"]]}
+{"id": "person-02", "category": "name", "text": "O Sr. Isaque Andrade quer saber do pedido O0003.", "entities": [["PERSON", "Sr. Isaque Andrade"]]}
+{"id": "person-03", "category": "name", "text": "A entrega foi feita pela motorista Júlia Vieira.", "entities": [["PERSON", "Júlia Vieira"]]}
+{"id": "person-04", "category": "name", "text": "Davi Miguel Gomes reclamou do atraso.", "entities": [["PERSON", "Davi Miguel Gomes"]]}
+{"id": "person-05", "category": "name", "text": "Please call Ana Cecília Siqueira about the contract.", "entities": [["PERSON", "Ana Cecília Siqueira"]]}
+{"id": "address-01", "category": "address", "text": "Entregar na Via Benicio Brito, 73.", "entities": [["ADDRESS", "Via Benicio Brito, 73"]]}
+{"id": "address-02", "category": "address", "text": "Novo endereço: Travessa de Cunha, 87, Vargas do Sul.", "entities": [["ADDRESS", "Travessa de Cunha, 87"]]}
+{"id": "mixed-01", "category": "mixed", "text": "Cliente Gabriel Pimenta, CPF 801.989.893-00, telefone 98 7824-8288.", "entities": [["PERSON", "Gabriel Pimenta"], ["CPF", "801.989.893-00"], ["PHONE", "98 7824-8288"]]}
+{"id": "mixed-02", "category": "mixed", "text": "Motorista Henry Moreira (CNH 78490939089, placa PNH-9808) entregou o O0010.", "entities": [["PERSON", "Henry Moreira"], ["CNH", "78490939089"], ["PLATE", "PNH-9808"]]}
+{"id": "neg-01", "category": "negative", "text": "Quantas unidades do SKU-0013 estão em estoque?", "entities": []}
+{"id": "neg-02", "category": "negative", "text": "O pedido O0042 foi criado em 2026-11-26 e custa R$ 1.299,50.", "entities": []}
+{"id": "neg-03", "category": "negative", "text": "O fornecedor S014 tem nota 4 e entrega em 5 dias úteis.", "entities": []}
+{"id": "neg-04", "category": "negative", "text": "O documento 123.456.789-00 não passa na verificação.", "entities": []}
+{"id": "neg-05", "category": "negative", "text": "Lote de 1.000 unidades: inspecionar 80 unidades.", "entities": []}
+{"id": "neg-06", "category": "negative", "text": "Ponto de reposição do Sensor de temperatura Plus é 31.", "entities": []}
+{"id": "neg-07", "category": "negative", "text": "Status: shipped. Rastreio 3f7a9c1e5b2d.", "entities": []}
+{"id": "neg-08", "category": "negative", "text": "Rota Sul Logística opera em Porto Alegre e Curitiba.", "entities": []}
+{"id": "neg-09", "category": "negative", "text": "O cliente <PERSON_1> (<CPF_1>) tem dois pedidos.", "entities": []}
+{"id": "neg-10", "category": "negative", "text": "Inspeção Aprovado com taxa de defeitos de 1,5%.", "entities": []}

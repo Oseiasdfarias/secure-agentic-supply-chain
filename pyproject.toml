@@ -6,6 +6,7 @@ requires-python = ">=3.12"
 dependencies = [
   "supplychain-domain", "supplychain-datagen", "supplychain-tools-gateway", "supplychain-orchestrator",
   "supplychain-kb-specialist", "supplychain-bff", "supplychain-security[presidio,valkey]",
+  "supplychain-evals",
 ]
 
 [dependency-groups]
@@ -29,6 +30,7 @@ supplychain-orchestrator = { workspace = true }
 supplychain-kb-specialist = { workspace = true }
 supplychain-bff = { workspace = true }
 supplychain-security = { workspace = true }
+supplychain-evals = { workspace = true }
 
 [tool.pytest.ini_options]
 testpaths = ["packages", "services", "tools", "tests"]
@@ -39,7 +41,7 @@ filterwarnings = [
   "ignore::DeprecationWarning:bedrock_agentcore.*",
   "ignore::pydantic.warnings.PydanticDeprecatedSince20:bedrock_agentcore.*",
 ]
-pythonpath = ["tests", "packages/security/tests", "services/tools-gateway/tests", "services/orchestrator/tests", "services/kb-specialist/tests", "services/bff/tests"]
+pythonpath = ["tests", "packages/security/tests", "services/tools-gateway/tests", "services/orchestrator/tests", "services/kb-specialist/tests", "services/bff/tests", "tools/evals/tests"]
 
 [tool.ruff]
 line-length = 110
@@ -55,6 +57,8 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "N", "S", "PL", "RUF", "PT"]
 # synthetic data generator: a seeded, non-cryptographic PRNG is the point (reproducible fake data)
 "tools/datagen/**" = ["S311"]
 "scripts/**" = ["S"]
+# eval CLI: each suite imports its heavy stack (Presidio, Strands, httpx) only when it is chosen
+"tools/evals/src/supplychain/evals/__main__.py" = ["PLC0415"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["supplychain"]
@@ -66,7 +70,7 @@ exclude = ["/tests/"]
 namespace_packages = true
 explicit_package_bases = true
 mypy_path = ["packages/domain/src", "packages/security/src", "services/orchestrator/src", "services/tools-gateway/src", "services/kb-specialist/src", "services/bff/src",
-  "tools/datagen/src",
+  "tools/datagen/src", "tools/evals/src",
 ]
 
 [[tool.mypy.overrides]]
@@ -151,6 +155,15 @@ type = "independence"
 modules = [
   "supplychain.tools_gateway", "supplychain.orchestrator", "supplychain.kb_specialist", "supplychain.bff",
 ]
+
+[[tool.importlinter.contracts]]
+name = "nothing in production depends on the evals"
+type = "forbidden"
+source_modules = [
+  "supplychain.domain", "supplychain.security", "supplychain.tools_gateway", "supplychain.orchestrator",
+  "supplychain.kb_specialist", "supplychain.bff",
+]
+forbidden_modules = ["supplychain.evals"]
 
 [[tool.importlinter.contracts]]
 name = "datagen does not depend on services"

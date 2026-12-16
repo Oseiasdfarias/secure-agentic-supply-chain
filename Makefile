@@ -36,6 +36,17 @@ diagrams-aws:
 data:
 	uv run python -m supplychain.datagen data/generated
 
+# evals (P01): make eval SUITE=offline|guardrails|pii|retrieval|agent [MODEL=qwen2.5:3b] [REPEATS=1]
+# offline needs nothing running; retrieval needs Ollama + bge-m3; agent needs Ollama + MODEL (or
+# LLM_PROVIDER=openai). Reports land in evals/reports/ (JSON + Markdown).
+SUITE ?= offline
+eval:
+	uv run python -m supplychain.evals $(SUITE) $(if $(MODEL),--model $(MODEL)) $(if $(REPEATS),--repeats $(REPEATS))
+
+# the regression gate (thresholds in evals/thresholds.yaml): deterministic suites, as in CI
+eval-check:
+	uv run python -m supplychain.evals offline --check
+
 run-tools:
 	uv run python -m supplychain.tools_gateway
 
@@ -74,4 +85,4 @@ logs:
 token:
 	@scripts/token.sh $(PERSONA)
 
-.PHONY: check lint fmt typecheck test diagrams diagrams-check diagrams-aws data run-tools run-kb ingest run-orchestrator ask integration up host-firewall down logs token
+.PHONY: check lint fmt typecheck test diagrams diagrams-check diagrams-aws data run-tools run-kb ingest run-orchestrator ask integration up host-firewall down logs token eval eval-check

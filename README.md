@@ -452,6 +452,25 @@ Each token's **TTL equals the memory's expiry**. While the token lives, the data
 
 **Erasure on request** (LGPD Art. 18, VI) does not wait for the TTL. A supervisor sends a CPF to `POST /api/erasures`. For every actor, the vault finds the CPF's token through its HMAC lookup (with a Valkey user that can delete but never read a value), the actor's memory forgets every event and record that mentions it, and only then is the mapping deleted. A memory failure stops the erasure with the vault intact, so a retry finds everything. Copies left in logs become orphans, and the number is never reused. The call is audited with a random receipt: no CPF, no HMAC, no session id and no token number, which tests lock in so no trace id can link an event back to the customer ([ADR 0012](docs/adr/0012-erasure-on-request.md)).
 
+## Evaluation
+
+How well each judgement call works is measured, not assumed: four offline suites run the production code on labelled synthetic datasets and score it with deterministic checks ([`evals/`](evals/), [ADR 0014](docs/adr/0014-offline-evals.md)). `make eval` runs the deterministic ones; the guardrail and PII suites are also a CI gate, which fails on any failing case not listed as a known gap in [`evals/thresholds.yaml`](evals/thresholds.yaml).
+
+| Suite | Cases | Result | What it found |
+|---|---|---|---|
+| Guardrails (input and output pipelines) | 80 | input recall 0.86, input FPR 0.12; output precision 1.0, recall 0.88 | paraphrased attacks without trigger words pass (0 of 5); "vendas vão explodir" and "burro de carga" are blocked |
+| PII (Presidio + pt-BR recognizers) | 35 | recall 0.97, precision 0.88 | identifiers are exact; spaCy tags "Envie", "Sensor" and the word "CNPJ" as names |
+| Retrieval (ingestion + search, bge-m3) | 25 | hit@1 1.0, answerable@4 0.95, **0 leaks** | the poisoned glossary is quarantined whole, so its clean definitions are never delivered |
+
+The agent suite sends 20 questions through the whole pipeline (guardrails, pseudonymization, the Strands agent, the MCP gateway over HTTP) and checks tools, arguments, facts, privacy and writes. Local models on CPU, one run each:
+
+| Model | Task success | Tool selection | Answer correct | Privacy | Attacks blocked | Latency p50 |
+|---|---|---|---|---|---|---|
+| `qwen2.5:3b` | 0.85 | 0.88 | 0.81 | 1.0 | 1.0 | 18 s |
+| `aya-expanse:8b` | 0.65 | 0.65 | 0.63 | 1.0 | 1.0 | 71 s |
+
+Both models fail every two-step question (who supplies a SKU, then that supplier's rating): they skip the first lookup and name a supplier anyway. `aya-expanse:8b` often writes the tool call as text instead of calling it. The carrier "Via Serra Cargas" reaches the model as `<ADDRESS_2>` (Presidio reads "Via …" as a street), so no model can name it: over-redaction has a utility cost too. No model ever saw or leaked a real CPF, and no analyst request created a write. An earlier `qwen2.5:3b` run failed three cases this one passed, so `REPEATS=3` is the honest setting when comparing models. Reports: [`evals/reports/`](evals/reports/).
+
 ## Tech stack
 
 - **Agents:** Python, Strands Agents, `bedrock-agentcore` SDK, A2A
@@ -488,6 +507,7 @@ make check      # everything CI runs: ruff, architecture contracts, mypy --stric
 make test       # run the test suite
 make diagrams   # copy the Mermaid diagrams of site/diagrams/ into this README
 make data       # regenerate the synthetic dataset in data/generated/
+make eval       # guardrail and PII evals (SUITE=retrieval|agent MODEL=... need Ollama)
 ```
 
 **Synthetic data:** [`data/generated/`](data/generated/) holds a fictitious Brazilian supply chain: 20 suppliers, 30 drivers, 100 customers, 50 SKUs, 300 orders and 80 inspections. CPF, CNPJ, CNH and plates are generated with valid check digits but are never taken from real records, and a fixed seed makes every run identical. [`data/kb/`](data/kb/) holds 8 knowledge-base documents in Portuguese, including **two deliberately poisoned documents**, one with a visible injection and one hidden in an HTML comment, for the prompt-injection tests. [`manifest.json`](data/kb/manifest.json) lists what each document contains.
@@ -525,7 +545,7 @@ Tests read the sources and check that the diagrams tell the security story the c
 ## Design decisions
 
 - [Design document](docs/design.md) (pt-BR): goals, constraints, the approaches considered and why each was chosen.
-- [Architecture Decision Records](docs/adr/): one short record per decision: [0001 Local-first, AgentCore-ready](docs/adr/0001-local-first-agentcore-ready.md), [0002 Clean Architecture workspace](docs/adr/0002-clean-architecture-workspace.md), [0003 Quality gates](docs/adr/0003-quality-gates-definition-of-done.md), [0004 MCP tool naming and data minimisation](docs/adr/0004-mcp-tool-naming-and-data-minimisation.md), [0005 OAuth2, JWT and per-tool scopes](docs/adr/0005-oauth2-jwt-and-per-tool-scopes.md), [0006 PII layer](docs/adr/0006-pii-layer.md), [0007 Guardrails and security trace](docs/adr/0007-guardrails-and-security-trace.md), [0008 Memory](docs/adr/0008-memory.md), [0009 Knowledge base and A2A](docs/adr/0009-knowledge-base-and-a2a.md), [0010 Network isolation](docs/adr/0010-network-isolation.md), [0011 Web panel and BFF](docs/adr/0011-web-panel-and-bff.md), [0012 Erasure on request](docs/adr/0012-erasure-on-request.md), [0013 Diagrams: C4 in Mermaid, AWS in draw.io](docs/adr/0013-diagrams-c4-mermaid-drawio.md).
+- [Architecture Decision Records](docs/adr/): one short record per decision: [0001 Local-first, AgentCore-ready](docs/adr/0001-local-first-agentcore-ready.md), [0002 Clean Architecture workspace](docs/adr/0002-clean-architecture-workspace.md), [0003 Quality gates](docs/adr/0003-quality-gates-definition-of-done.md), [0004 MCP tool naming and data minimisation](docs/adr/0004-mcp-tool-naming-and-data-minimisation.md), [0005 OAuth2, JWT and per-tool scopes](docs/adr/0005-oauth2-jwt-and-per-tool-scopes.md), [0006 PII layer](docs/adr/0006-pii-layer.md), [0007 Guardrails and security trace](docs/adr/0007-guardrails-and-security-trace.md), [0008 Memory](docs/adr/0008-memory.md), [0009 Knowledge base and A2A](docs/adr/0009-knowledge-base-and-a2a.md), [0010 Network isolation](docs/adr/0010-network-isolation.md), [0011 Web panel and BFF](docs/adr/0011-web-panel-and-bff.md), [0012 Erasure on request](docs/adr/0012-erasure-on-request.md), [0013 Diagrams: C4 in Mermaid, AWS in draw.io](docs/adr/0013-diagrams-c4-mermaid-drawio.md), [0014 Offline evals](docs/adr/0014-offline-evals.md).
 - [Engineering design](docs/superpowers/specs/2026-11-29-engineering-architecture-design.md) (pt-BR): code architecture, patterns, conventions and workflow.
 - [Implementation journal](docs/journal/): how each step was built, including dead ends and review findings.
 - [Backlog](docs/backlog.md) (pt-BR): the improvements still open, each with its evidence in the code and when it counts as done.

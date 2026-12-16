@@ -14,7 +14,7 @@ bem. As pendências abaixo atacam principalmente isso.
 
 | ID | Pendência | Área | Prioridade | Depende de |
 |---|---|---|---|---|
-| P01 | [Evals do agente, do RAG e dos guardrails](#p01-evals-do-agente-do-rag-e-dos-guardrails) | Qualidade | Alta | — |
+| P01 | [Evals do agente, do RAG e dos guardrails](#p01-evals-do-agente-do-rag-e-dos-guardrails) | Qualidade | **Feita** (2026-12-16) | — |
 | P02 | [Observabilidade com OpenTelemetry (GenAI)](#p02-observabilidade-com-opentelemetry-genai) | Operação | Alta | — |
 | P03 | [Guardrails com modelo, medidos contra a heurística](#p03-guardrails-com-modelo-medidos-contra-a-heurística) | Segurança | Média | P01 |
 | P04 | [Human-in-the-loop nas ações de escrita](#p04-human-in-the-loop-nas-ações-de-escrita) | Agência | Alta | — |
@@ -28,13 +28,15 @@ bem. As pendências abaixo atacam principalmente isso.
 | P12 | [Execução assíncrona e idempotência das ferramentas](#p12-execução-assíncrona-e-idempotência-das-ferramentas) | Arquitetura | Baixa | P04 |
 | P13 | [Diagramas em padrão profissional](#p13-diagramas-em-padrão-profissional) | Documentação | **Feita** (2026-12-16) | — |
 
-**Ordem sugerida.** P13 (feita) e P01 primeiro: os diagramas são a primeira impressão do repositório, e os
+**Ordem sugerida.** P13 e P01 (feitas) primeiro: os diagramas são a primeira impressão do repositório, e os
 evals dão a régua para medir tudo que vem depois. Depois P02 e P05, que juntos respondem "quanto custa e
 o que acontece quando dá errado". Em seguida P04. O resto, conforme o interesse.
 
 ---
 
 ## P01 Evals do agente, do RAG e dos guardrails
+
+> **Feita em 2026-12-16.** Decisão em [ADR 0014](adr/0014-offline-evals.md); como foi feito no [diário M10 · 02](journal/m10/02-offline-evals.md); resultados em [`evals/reports/`](../evals/reports/). O texto abaixo é o diagnóstico original. Os casos que falham hoje (paráfrases de ataque, falsos positivos do léxico, a quarentena do glossário) estão listados em [`evals/thresholds.yaml`](../evals/thresholds.yaml) e alimentam a P03.
 
 **Hoje.** Os testes usam fakes e são determinísticos (`*_fakes.py` em cada serviço). Os testes de
 integração com o modelo real (`make integration`) verificam que o fluxo funciona, não a qualidade da

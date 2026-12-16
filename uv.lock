@@ -13,6 +13,7 @@ members = [
     "supplychain-bff",
     "supplychain-datagen",
     "supplychain-domain",
+    "supplychain-evals",
     "supplychain-kb-specialist",
     "supplychain-orchestrator",
     "supplychain-security",
@@ -2818,6 +2819,7 @@ dependencies = [
     { name = "supplychain-bff" },
     { name = "supplychain-datagen" },
     { name = "supplychain-domain" },
+    { name = "supplychain-evals" },
     { name = "supplychain-kb-specialist" },
     { name = "supplychain-orchestrator" },
     { name = "supplychain-security", extra = ["presidio", "valkey"] },
@@ -2842,6 +2844,7 @@ requires-dist = [
     { name = "supplychain-bff", editable = "services/bff" },
     { name = "supplychain-datagen", editable = "tools/datagen" },
     { name = "supplychain-domain", editable = "packages/domain" },
+    { name = "supplychain-evals", editable = "tools/evals" },
     { name = "supplychain-kb-specialist", editable = "services/kb-specialist" },
     { name = "supplychain-orchestrator", editable = "services/orchestrator" },
     { name = "supplychain-security", extras = ["presidio", "valkey"], editable = "packages/security" },
@@ -3248,6 +3251,27 @@ requires-dist = [
 name = "supplychain-domain"
 version = "0.1.0"
 source = { editable = "packages/domain" }
+
+[[package]]
+name = "supplychain-evals"
+version = "0.1.0"
+source = { editable = "tools/evals" }
+dependencies = [
+    { name = "pyyaml" },
+    { name = "supplychain-kb-specialist" },
+    { name = "supplychain-orchestrator" },
+    { name = "supplychain-security", extra = ["presidio"] },
+    { name = "supplychain-tools-gateway" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "pyyaml", specifier = ">=6" },
+    { name = "supplychain-kb-specialist", editable = "services/kb-specialist" },
+    { name = "supplychain-orchestrator", editable = "services/orchestrator" },
+    { name = "supplychain-security", extras = ["presidio"], editable = "packages/security" },
+    { name = "supplychain-tools-gateway", editable = "services/tools-gateway" },
+]
 
 [[package]]
 name = "supplychain-kb-specialist"

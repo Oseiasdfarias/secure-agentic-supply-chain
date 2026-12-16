@@ -52,3 +52,38 @@ def test_a_note_cannot_close_the_memory_block_by_nesting(note):
     block = system_prompt_with((note,))[len(SYSTEM_PROMPT) :]
     assert block.count("</memory>") == 1
     assert block.rstrip().endswith("</memory>")
+
+
+def test_tool_calls_are_read_from_the_new_messages_in_order_with_their_status():
+    from supplychain.orchestrator.adapters.strands_agent import ToolCall, tool_calls_of
+
+    messages = [
+        {"role": "user", "content": [{"text": "SKU-0013 e S020?"}]},
+        {
+            "role": "assistant",
+            "content": [
+                {"text": "vou ver"},
+                {"toolUse": {"toolUseId": "a", "name": "inventory___get_item", "input": {"sku": "SKU-0013"}}},
+                {
+                    "toolUse": {
+                        "toolUseId": "b",
+                        "name": "suppliers___get_supplier",
+                        "input": {"supplier_id": "S"},
+                    }
+                },
+            ],
+        },
+        {
+            "role": "user",
+            "content": [
+                {"toolResult": {"toolUseId": "b", "status": "error", "content": []}},
+                {"toolResult": {"toolUseId": "a", "status": "success", "content": []}},
+            ],
+        },
+        {"role": "assistant", "content": [{"toolUse": {"toolUseId": "c", "name": "x", "input": None}}]},
+    ]
+    assert tool_calls_of(messages) == (
+        ToolCall("inventory___get_item", {"sku": "SKU-0013"}, "success"),
+        ToolCall("suppliers___get_supplier", {"supplier_id": "S"}, "error"),
+        ToolCall("x", {}, "unknown"),  # no result came back
+    )

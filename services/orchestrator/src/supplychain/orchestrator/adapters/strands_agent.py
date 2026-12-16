@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 from strands import Agent
@@ -66,6 +67,39 @@ def system_prompt_for(knowledge_base: bool, base: str = SYSTEM_PROMPT) -> str:
     return base.replace(marker, f"{KB_LINE}\n{marker}", 1)
 
 
+@dataclass(frozen=True, slots=True)
+class ToolCall:
+    name: str
+    input: Mapping[str, Any]
+    status: str  # success | error | unknown (no result came back)
+
+
+@dataclass(frozen=True, slots=True)
+class AgentRun:
+    """What one answer took: the trajectory (tool calls in order) and the model's token usage."""
+
+    text: str
+    tool_calls: tuple[ToolCall, ...]
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cycles: int = 0
+
+
+def tool_calls_of(messages: Sequence[Mapping[str, Any]]) -> tuple[ToolCall, ...]:
+    """The toolUse blocks of Strands messages, in order, each with the status of its toolResult."""
+    uses: list[tuple[str, str, Mapping[str, Any]]] = []
+    status: dict[str, str] = {}
+    for message in messages:
+        for block in message.get("content", []):
+            if "toolUse" in block:
+                use = block["toolUse"]
+                uses.append((use.get("toolUseId", ""), use.get("name", ""), use.get("input") or {}))
+            elif "toolResult" in block:
+                result = block["toolResult"]
+                status[result.get("toolUseId", "")] = result.get("status", "unknown")
+    return tuple(ToolCall(name, args, status.get(uid, "unknown")) for uid, name, args in uses)
+
+
 class StrandsChatAgent:
     """A fresh Strands agent per question; memory arrives as history (short-term) and notes (long-term)."""
 
@@ -75,12 +109,14 @@ class StrandsChatAgent:
         gateway_url: str,
         knowledge_base: KnowledgeBase | None = None,
         startup_timeout: int = 30,
+        on_run: Callable[[AgentRun], None] | None = None,
     ) -> None:
         self._model = model
         self._gateway_url = gateway_url
         self._knowledge_base = knowledge_base
         self._system_prompt = system_prompt_for(knowledge_base is not None)
         self._startup_timeout = startup_timeout
+        self._on_run = on_run  # an observer (evals, tracing); it gets pseudonymized text only
 
     def answer(self, prompt: str, credentials: Credentials, context: AgentContext | None = None) -> str:
         context = context or AgentContext()
@@ -99,4 +135,18 @@ class StrandsChatAgent:
                 messages=to_messages(context.history),  # type: ignore[arg-type]
                 callback_handler=None,
             )
-            return str(agent(prompt)).strip()
+            first_new = len(agent.messages)
+            result = agent(prompt)
+            text = str(result).strip()
+            if self._on_run is not None:
+                usage = result.metrics.accumulated_usage
+                self._on_run(
+                    AgentRun(
+                        text,
+                        tool_calls_of(agent.messages[first_new:]),
+                        int(usage.get("inputTokens", 0)),
+                        int(usage.get("outputTokens", 0)),
+                        result.metrics.cycle_count,
+                    )
+                )
+            return text
