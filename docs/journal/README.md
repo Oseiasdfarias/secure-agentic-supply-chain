@@ -39,3 +39,4 @@ A running record of **how** this project was built, written while each step is i
 | M9 | 04 | [Can the audit trail link an event back to the person?](m9/04-audit-linkability.md) | 2026-12-01 |
 | M9 | 05 | [Erasure cleans the memory too](m9/05-erasure-cleans-memory.md) | 2026-12-01 |
 | M9 | 06 | [A business section for the documentation site](m9/06-business-section.md) | 2026-12-01 |
+| M10 | 01 | [Diagrams that read like architecture](m10/01-professional-diagrams.md) | 2026-12-16 |

@@ -16,4 +16,4 @@ Logos and icons used in the architecture diagrams, for nominative use only. Each
 
 Amazon Bedrock AgentCore has no icon of its own here, so it uses the AWS Bedrock icon.
 
-The diagrams themselves are HTML/CSS in `site/diagrams/`; `scripts/render_diagrams.py` renders them to PNG for the README. No layout engine is vendored any more.
+These icons are used by the documentation site's pages (`{{logo:…}}`). The diagrams no longer use them: the Mermaid diagrams in `site/diagrams/` have no icons, and the AWS diagram (`docs/diagrams/aws-architecture.drawio`) uses draw.io's official AWS icon set. See ADR 0013.
