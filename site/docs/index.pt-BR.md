@@ -42,7 +42,7 @@ hide:
 <p class="kicker">Como as partes se encaixam</p>
 <h2>Camadas de segurança em volta de um agente.</h2>
 
-{{diagram:glance}}
+{{diagram:context}}
 
 </div>
 

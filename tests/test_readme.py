@@ -1,3 +1,4 @@
+import importlib.util
 import re
 from pathlib import Path
 
@@ -5,16 +6,31 @@ ROOT = Path(__file__).resolve().parent.parent
 README = ROOT / "README.md"
 
 
-DIAGRAMS = sorted(p.stem for p in (ROOT / "site" / "diagrams").glob("*.html") if "." not in p.stem)
+DIAGRAMS = sorted(p.stem for p in (ROOT / "site" / "diagrams").glob("*.mmd") if "." not in p.stem)
 
 
-def test_readme_shows_every_diagram_in_light_and_dark():
+def _sync_module():
+    spec = importlib.util.spec_from_file_location("sync_diagrams", ROOT / "scripts" / "sync_diagrams.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_readme_shows_every_mermaid_diagram():
     text = README.read_text()
     for name in DIAGRAMS:
-        assert f'srcset="docs/img/{name}-dark.png"' in text, name
-        assert f'src="docs/img/{name}.png"' in text, name
-        assert (ROOT / "docs" / "img" / f"{name}.png").is_file(), name
-        assert (ROOT / "docs" / "img" / f"{name}-dark.png").is_file(), name
+        assert f"<!-- diagram:{name} -->" in text, name
+
+
+def test_readme_diagrams_match_their_sources():
+    text = README.read_text()
+    assert _sync_module().synced(text) == text, "run make diagrams"
+
+
+def test_readme_shows_the_aws_diagram_in_light_and_dark():
+    text = README.read_text()
+    assert 'srcset="docs/img/aws-architecture-dark.svg"' in text
+    assert 'src="docs/img/aws-architecture.svg"' in text
 
 
 def test_readme_images_resolve():

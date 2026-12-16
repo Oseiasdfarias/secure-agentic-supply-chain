@@ -129,3 +129,4 @@
 .mn-rows b { font-weight: 600; }
 .mn-rows span { color: var(--mn-text-2); }
 @media (max-width: 640px) { .mn-rows > div { grid-template-columns: 1.6rem 1fr; } .mn-rows span { grid-column: 2; } }
+.md-typeset img.dg-image { width: 100%; height: auto; }  /* no display rule: Material hides the other theme's image */

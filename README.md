@@ -60,41 +60,163 @@ This project started from the hands-on exam lab of the **AWS Agentic AI Demonstr
 
 **For a business reader:** the [business section of the site](https://oseiasdfarias.github.io/secure-agentic-supply-chain/business/) explains the problem this solves, maps each LGPD requirement to a control (and says what stays with the company), walks through six scenarios, and translates the technical terms into business language ([pt-BR](https://oseiasdfarias.github.io/secure-agentic-supply-chain/pt-BR/business/)).
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/img/glance-dark.png">
-    <img alt="At a glance: people reach one orchestrator agent through the panel and OAuth2; guardrails and a pseudonymizer surround it; the LLM, the business tools, the knowledge-base specialist and memory only ever see pseudonyms; there is no route out except one egress proxy" src="docs/img/glance.png">
-  </picture>
-</p>
+<!-- diagram:context -->
+
+```mermaid
+%% C4 · Level 1 · System context
+flowchart LR
+    analyst(["<b>Analyst</b><br/>[Person]<br/>Asks about stock, orders,<br/>suppliers and policies"])
+    supervisor(["<b>Supervisor</b><br/>[Person]<br/>Also reorders stock, reveals<br/>pseudonyms and erases data"])
+    system["<b>Secure Agentic Supply Chain</b><br/>[Software system]<br/>Agents answer with tools and documents,<br/>behind guardrails and a pseudonymizer"]
+    llm["<b>LLM provider</b><br/>[External system]<br/>Ollama on the host, or the OpenAI API"]
+    erp[("<b>Business data</b><br/>[External system]<br/>Stock, orders, suppliers, customers")]
+    docs[("<b>Company documents</b><br/>[External system]<br/>Policies, procedures, contracts")]
+
+    analyst -->|"Asks questions<br/>HTTPS"| system
+    supervisor -->|"Asks, reveals, erases<br/>HTTPS"| system
+    system -->|"Pseudonymized text only<br/>HTTPS via the egress proxy"| llm
+    system -->|"Reads, requests reorders"| erp
+    system -->|"Indexes and searches<br/>masked, screened"| docs
+
+    classDef default fill:transparent,stroke:#8f8f8f,stroke-width:1.5px
+    classDef ext fill:transparent,stroke:#8f8f8f,stroke-width:1.5px,stroke-dasharray:5 4
+    class llm,erp,docs ext
+    style system stroke:#e0566b,stroke-width:2.5px
+```
+
+<!-- /diagram -->
 
 ## How it works
 
 One question, from the browser to the answer. The LLM sits **outside** the trust boundary: it only ever receives pseudonymized text, and tool and specialist results come back through the PII layer before it sees them. Each step adds an event to the **security trace** the panel shows, without values.
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/img/request-flow-dark.png">
-    <img alt="Ten steps of one question: panel and BFF, token check, input guardrail, pseudonymization, memory recall, the agent loop, the tools gateway, the output guardrail, remembering, and the answer with the supervisor's reveal" src="docs/img/request-flow.png">
-  </picture>
-</p>
+<!-- diagram:request-flow -->
+
+```mermaid
+%% One question, end to end: "Which orders does CPF 529.982.247-25 have?"
+%%{init: {"sequence": {"mirrorActors": false, "showSequenceNumbers": true}}}%%
+sequenceDiagram
+    autonumber
+    actor U as Analyst
+    box Trusted · real values
+        participant B as BFF
+        participant K as Keycloak
+    end
+    box Boundary · pseudonymizes
+        participant O as Orchestrator
+        participant M as Memory
+    end
+    box rgba(224,86,107,0.10) Untrusted · pseudonyms only
+        participant L as LLM
+    end
+    box Trusted · real values
+        participant G as Tools gateway
+        participant V as Vault
+    end
+
+    U->>B: question with the CPF (session cookie)
+    B->>K: client credentials (persona secret)
+    K-->>B: JWT, scope supplychain/read
+    B->>O: question + Bearer JWT
+    Note over O: verify the JWT (JWKS)<br/>actor from the token
+    Note over O: input guardrail
+    alt prompt attack
+        O-->>B: fixed policy message, the model is never called
+    end
+    O->>V: CPF, encrypted (write-only user)
+    Note over O: CPF becomes #lt;CPF_1#gt;
+    O->>M: recall (actor, session)
+    M-->>O: history and notes, delimited as data
+    O->>L: prompt with #lt;CPF_1#gt; only
+    L-->>O: call find_orders_by_cpf(#lt;CPF_1#gt;)
+    O->>G: MCP call + caller's JWT
+    Note over G: scope check per tool
+    G->>V: resolve #lt;CPF_1#gt;
+    V-->>G: the CPF
+    Note over G: query, then pseudonymize the result
+    G-->>O: orders, customer as #lt;PERSON_1#gt;
+    O->>L: tool result
+    L-->>O: answer
+    Note over O: output guardrail<br/>residual PII pseudonymized
+    O->>M: store the clean turn
+    O-->>B: answer + security trace (no values)
+    B-->>U: answer. Only a supervisor can reveal #lt;CPF_1#gt;
+```
+
+<!-- /diagram -->
 
 ## Architecture
 
 **Local (Docker Compose):** each AWS service gets an open-source stand-in chosen to stay close to its AWS behaviour, and the default LLM runs on the host with Ollama.
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/img/local-architecture-dark.png">
-    <img alt="Local architecture: the browser holds no secrets; panel, BFF, Keycloak, the two agents, the tools gateway, the vault, the vector index and memory sit on a private network with no route out; one egress proxy reaches the model endpoint and, optionally, OpenAI" src="docs/img/local-architecture.png">
-  </picture>
-</p>
+<!-- diagram:containers -->
+
+```mermaid
+%% C4 · Level 2 · Containers (local, Docker Compose)
+%%{init: {"flowchart": {"curve": "linear", "nodeSpacing": 40, "rankSpacing": 55}}}%%
+flowchart TB
+    user(["<b>Analyst · Supervisor</b><br/>[Person] browser, holds no secrets"])
+
+    subgraph private["Private network · no route out · no external DNS"]
+        bff["<b>Panel + BFF</b><br/>[React · FastAPI]<br/>sessions, persona secrets"]
+        kc["<b>Keycloak</b><br/>[OAuth2 server]<br/>read and write scopes"]
+        orch["<b>Orchestrator</b><br/>[Strands · AgentCore SDK]<br/>guardrails, pseudonymizer, agent loop"]
+        mem[("<b>Memory</b><br/>[SQLite]<br/>pseudonyms only")]
+        gw["<b>Tools gateway</b><br/>[FastMCP]<br/>scope per tool"]
+        kb["<b>KB specialist</b><br/>[Strands · A2A]<br/>one read-only tool"]
+        data[("<b>Business data</b><br/>[JSONL]<br/>synthetic")]
+        vault[("<b>Pseudonym vault</b><br/>[Valkey]<br/>AES-GCM, one ACL user per service")]
+        os[("<b>Vector index</b><br/>[OpenSearch k-NN]<br/>masked chunks")]
+    end
+
+    subgraph egress["Egress · deny by default"]
+        proxy["<b>Egress proxy</b><br/>[tinyproxy]<br/>2 allowed URLs, host and port pinned"]
+    end
+
+    subgraph host["Host machine"]
+        relay["<b>Model endpoint</b><br/>[socat relay :11435]"]
+        ollama["<b>Ollama</b><br/>qwen2.5:3b · bge-m3"]
+    end
+
+    openai["<b>OpenAI API</b><br/>[External, optional]"]
+
+    user -->|"HTTPS<br/>session cookie"| bff
+    bff -->|"client credentials"| kc
+    bff -->|"/invocations<br/>Bearer JWT"| orch
+    bff -->|"reveal: read<br/>erase: delete"| vault
+    orch -->|"tokenize<br/>write-only"| vault
+    orch -->|"store, recall"| mem
+    orch -->|"MCP<br/>caller's JWT"| gw
+    orch -->|"A2A<br/>caller's JWT"| kb
+    gw -->|"read, reorder"| data
+    gw -->|"resolve, tokenize"| vault
+    kb -->|"k-NN search"| os
+    orch -->|"HTTP proxy"| proxy
+    kb -->|"HTTP proxy"| proxy
+    proxy -->|":11435 only"| relay
+    relay --> ollama
+    proxy -.->|":443 only, optional"| openai
+
+    classDef default fill:transparent,stroke:#8f8f8f,stroke-width:1.5px
+    classDef sec fill:transparent,stroke:#e0566b,stroke-width:2px
+    classDef ext fill:transparent,stroke:#8f8f8f,stroke-width:1.5px,stroke-dasharray:5 4
+    class kc,vault,proxy sec
+    class ollama,openai,relay ext
+    style private fill:transparent,stroke:#8f8f8f,stroke-width:1px
+    style egress fill:transparent,stroke:#e0566b,stroke-width:1.5px,stroke-dasharray:6 4
+    style host fill:transparent,stroke:#8f8f8f,stroke-width:1px,stroke-dasharray:3 3
+```
+
+<!-- /diagram -->
+
+<sub>Legend: red outline = security control or trust boundary · dashed outline = external or optional · cylinder = data store · dotted arrow = optional or asynchronous.</sub>
 
 **AWS target (Amazon Bedrock AgentCore):** the same components mapped to managed services, mirroring the original lab. It is designed, not provisioned ([deployment guide](https://oseiasdfarias.github.io/secure-agentic-supply-chain/aws/deploy/)).
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/img/aws-architecture-dark.png">
-    <img alt="AWS target: CloudFront, API Gateway with a Lambda BFF and Cognito at the edge; AgentCore Runtime, Gateway and Memory, ElastiCache for Valkey and KMS inside a VPC with private subnets and endpoints; Bedrock models, Guardrails, Knowledge Base and CloudWatch as managed services" src="docs/img/aws-architecture.png">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/aws-architecture-dark.svg">
+    <img alt="AWS target: CloudFront and API Gateway at the edge; a VPC-attached Lambda BFF, two AgentCore Runtimes and ElastiCache for Valkey in private subnets; AgentCore Gateway and Memory, Bedrock models, Guardrails and Knowledge Bases, KMS and CloudWatch reached through VPC endpoints" src="docs/img/aws-architecture.svg">
   </picture>
 </p>
 
@@ -115,41 +237,198 @@ One question, from the browser to the answer. The LLM sits **outside** the trust
 
 **Two agents, each with its own tools and permissions.** The orchestrator owns the conversation and the business tools; the knowledge-base specialist answers from company documents with one read-only tool. Both act with the **caller's** token, so the model can never do more than the person asking.
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/img/agents-dark.png">
-    <img alt="The orchestrator calls the tools gateway over MCP and the knowledge-base specialist over A2A, forwarding the caller's token; the specialist's only tool is a read-only search" src="docs/img/agents.png">
-  </picture>
-</p>
+<!-- diagram:agents -->
+
+```mermaid
+%% C4 · Level 3 · Agents and their tools: each agent acts with the caller's token
+%%{init: {"flowchart": {"curve": "linear", "nodeSpacing": 30, "rankSpacing": 50}}}%%
+flowchart TB
+    q(["<b>Question</b><br/>with the persona's JWT"])
+
+    subgraph orchestrator["Orchestrator · Strands agent loop"]
+        agent["<b>Orchestrator agent</b><br/>plans, calls tools, answers"]
+        kbtool["<b>ask_knowledge_base</b><br/>A2A client, same-origin check"]
+    end
+
+    subgraph gateway["Tools gateway · MCP · scope checked per tool"]
+        read["<b>supplychain/read</b><br/>inventory · suppliers · orders<br/>quality · customers"]
+        write["<b>supplychain/write</b><br/>inventory___request_reorder"]
+    end
+
+    subgraph specialist["KB specialist · A2A server"]
+        kbagent["<b>Specialist agent</b><br/>answers from documents"]
+        search["<b>search_knowledge_base</b><br/>its only tool, read-only"]
+    end
+
+    index[("<b>Vector index</b>")]
+    data[("<b>Business data</b>")]
+
+    q -->|"Bearer JWT"| agent
+    agent -->|"MCP · caller's JWT"| read
+    agent -->|"MCP · caller's JWT"| write
+    agent --> kbtool
+    kbtool -->|"A2A · caller's JWT"| kbagent
+    kbagent --> search
+    search --> index
+    read --> data
+    write --> data
+
+    classDef default fill:transparent,stroke:#8f8f8f,stroke-width:1.5px
+    classDef sec fill:transparent,stroke:#e0566b,stroke-width:2px
+    class write sec
+    style orchestrator fill:transparent,stroke:#8f8f8f,stroke-width:1px
+    style gateway fill:transparent,stroke:#8f8f8f,stroke-width:1px
+    style specialist fill:transparent,stroke:#8f8f8f,stroke-width:1px
+```
+
+<!-- /diagram -->
 
 **Retrieval treats documents as untrusted input, twice:** at ingestion (secrets are not indexed, injections are flagged, personal data is masked) and again on every retrieved chunk (flagged chunks are quarantined, the rest is delimited as data).
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/img/rag-dark.png">
-    <img alt="Ingestion: documents are chunked by section, screened by the guardrail, masked, embedded and indexed. Retrieval: the question is embedded, the nearest chunks are screened again, quarantined or withheld when needed, and passed as delimited data" src="docs/img/rag.png">
-  </picture>
-</p>
+<!-- diagram:rag -->
+
+```mermaid
+%% Retrieval: documents are untrusted input, screened twice
+%%{init: {"flowchart": {"curve": "linear", "nodeSpacing": 25, "rankSpacing": 40}}}%%
+flowchart LR
+    subgraph ingestion["Ingestion · once per sync"]
+        direction LR
+        docs[("<b>Documents</b><br/>policies, contracts")]
+        chunk["<b>Chunk</b><br/>by section"]
+        gi{"<b>Guardrail</b><br/>raw section"}
+        mask["<b>Mask</b><br/>personal data"]
+        embed["<b>Embed</b><br/>bge-m3 · 1,024 dims"]
+        drop(["secret: not indexed"])
+        docs --> chunk --> gi
+        gi -->|"clean"| mask
+        gi -->|"attack: indexed, flagged"| mask
+        gi -->|"credential"| drop
+        mask --> embed
+    end
+
+    index[("<b>k-NN index</b><br/>OpenSearch · HNSW")]
+    embed -->|"upsert"| index
+
+    subgraph retrieval["Retrieval · every question"]
+        direction LR
+        q(["<b>Question</b><br/>over A2A"])
+        top["<b>Top 4 chunks</b><br/>title, heading, text"]
+        gr{"<b>Guardrail</b><br/>per chunk"}
+        out["<b>#lt;document#gt;</b><br/>delimited as data"]
+        quar(["quarantined"])
+        held(["withheld"])
+        gr -->|"clean"| out
+        gr -->|"flagged"| quar
+        gr -->|"blocked"| held
+        top --> gr
+    end
+
+    q -->|"embed, nearest"| index
+    index --> top
+
+    classDef default fill:transparent,stroke:#8f8f8f,stroke-width:1.5px
+    classDef sec fill:transparent,stroke:#e0566b,stroke-width:2px
+    classDef stop fill:transparent,stroke:#e0566b,stroke-width:1.5px,stroke-dasharray:4 3
+    class gi,gr sec
+    class drop,quar,held stop
+    style ingestion fill:transparent,stroke:#8f8f8f,stroke-width:1px
+    style retrieval fill:transparent,stroke:#8f8f8f,stroke-width:1px
+```
+
+<!-- /diagram -->
 
 **Memory follows AgentCore Memory and holds only pseudonyms.** Blocked or flagged turns are never stored, extracted records pass the guardrail and the pseudonymizer, and recalled memory enters the prompt as a block of data that cannot be closed from inside.
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/img/memory-dark.png">
-    <img alt="Write path: the released, pseudonymized turn becomes a short-term event, and a background LLM extractor turns it into long-term records. Read path: the actor comes from the token, history and notes are recalled into a memory block declared as data" src="docs/img/memory.png">
-  </picture>
-</p>
+<!-- diagram:memory -->
+
+```mermaid
+%% Memory, on the AgentCore Memory model: pseudonyms only
+%%{init: {"flowchart": {"curve": "linear", "nodeSpacing": 30, "rankSpacing": 45}}}%%
+flowchart LR
+    subgraph write["Write · after each answer"]
+        turn["<b>Released turn</b><br/>pseudonymized, not flagged"]
+        extractor["<b>LLM extractor</b><br/>one worker, bounded queue"]
+        check["<b>Guardrail + pseudonymizer</b>"]
+    end
+
+    events[("<b>Short-term events</b><br/>actor + session · 30 days")]
+    records[("<b>Long-term records</b><br/>facts · preferences · summary")]
+
+    subgraph read["Read · before each answer"]
+        actor(["<b>Actor from the token</b><br/>never from the request body"])
+        recall["<b>Recall</b><br/>recent turns + top records"]
+        block["<b>#lt;memory#gt; block</b><br/>declared as data, cannot<br/>be closed from inside"]
+    end
+
+    turn -->|"event"| events
+    events -.->|"later"| extractor
+    extractor --> check
+    check --> records
+    actor --> recall
+    events --> recall
+    records --> recall
+    recall --> block
+
+    classDef default fill:transparent,stroke:#8f8f8f,stroke-width:1.5px
+    classDef sec fill:transparent,stroke:#e0566b,stroke-width:2px
+    class check,block sec
+    style write fill:transparent,stroke:#8f8f8f,stroke-width:1px
+    style read fill:transparent,stroke:#8f8f8f,stroke-width:1px
+```
+
+<!-- /diagram -->
 
 ## Security by design
 
-Real personal data is confined to the trusted zone, plus the orchestrator's input *until step 4* (pseudonymization), where it is replaced by pseudonyms and written to the vault through an account that cannot read values back. Everything downstream handles pseudonyms or masked data.
+Real personal data is confined to the trusted zone, plus the orchestrator's input until the pseudonymizer replaces it with pseudonyms and written to the vault through an account that cannot read values back. Everything downstream handles pseudonyms or masked data.
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/img/trust-zones-dark.png">
-    <img alt="Trust zones: the LLM and documents are untrusted and see pseudonyms only; the orchestrator, memory and logs are the boundary; the vault, the tools gateway with the data, and the supervisor's reveal are the only places with real values" src="docs/img/trust-zones.png">
-  </picture>
-</p>
+<!-- diagram:data-flow -->
+
+```mermaid
+%% Data flow with trust boundaries: where real personal data may exist
+%%{init: {"flowchart": {"curve": "linear", "nodeSpacing": 35, "rankSpacing": 60}}}%%
+flowchart LR
+    person(["<b>Person</b><br/>types a CPF"])
+
+    subgraph trusted["Trusted · real values"]
+        bff["<b>BFF</b><br/>supervisor's reveal, audited"]
+        vault[("<b>Vault</b><br/>encrypted values, TTL")]
+        gw["<b>Tools gateway</b><br/>resolves, then re-pseudonymizes"]
+        data[("<b>Business data</b>")]
+    end
+
+    subgraph boundary["Boundary · pseudonymizes"]
+        orch["<b>Orchestrator</b><br/>guardrails + pseudonymizer"]
+        mem[("<b>Memory · logs</b>")]
+        kb["<b>KB specialist</b><br/>screens every chunk"]
+    end
+
+    subgraph untrusted["Untrusted · pseudonyms only"]
+        llm["<b>LLM</b>"]
+        docs[("<b>Documents</b><br/>may carry injections")]
+    end
+
+    person -->|"question with the CPF"| bff
+    bff -->|"question with the CPF"| orch
+    orch -->|"CPF, encrypted<br/>write-only"| vault
+    orch -->|"prompt with #lt;CPF_1#gt;"| llm
+    orch -->|"tool call with #lt;CPF_1#gt;"| gw
+    gw -->|"resolve #lt;CPF_1#gt;"| vault
+    gw -->|"query with the CPF"| data
+    orch -->|"pseudonymized turns and logs"| mem
+    docs -->|"masked at ingestion"| kb
+    kb -->|"#lt;document#gt; blocks as data"| orch
+    bff -->|"reveal #lt;CPF_1#gt;<br/>supervisor only"| vault
+
+    classDef default fill:transparent,stroke:#8f8f8f,stroke-width:1.5px
+    style trusted fill:transparent,stroke:#8f8f8f,stroke-width:1.5px
+    style boundary fill:transparent,stroke:#e0566b,stroke-width:2px,stroke-dasharray:6 4
+    style untrusted fill:transparent,stroke:#e0566b,stroke-width:1.5px,stroke-dasharray:2 3
+```
+
+<!-- /diagram -->
+
+<sub>Legend: red outline = security control or trust boundary · dashed outline = external or optional · cylinder = data store · dotted arrow = optional or asynchronous.</sub>
 
 Threat model based on the OWASP Top 10 for LLM Applications (2025). Each control is planned together with an automated attack-scenario test; [`tests/attacks/test_threat_table.py`](tests/attacks/test_threat_table.py) has one test per row, and rows owned by later milestones are strict `xfail`s ([ADR 0007](docs/adr/0007-guardrails-and-security-trace.md)):
 
@@ -183,7 +462,7 @@ Each token's **TTL equals the memory's expiry**. While the token lives, the data
 - **Frontend:** React 19, Vite, TypeScript, plain CSS; FastAPI BFF
 - **Infrastructure:** Docker Compose (now); CDK or Terraform for the AWS phase (planned)
 - **Code quality:** uv workspace (Clean Architecture per service), ruff, mypy `--strict`, import-linter (architecture rules as tests), pre-commit + gitleaks, GitHub Actions
-- **Docs and diagrams:** MkDocs Material (English and Brazilian Portuguese), HTML/CSS diagrams shared by the site and this README
+- **Docs and diagrams:** MkDocs Material (English and Brazilian Portuguese); C4 and sequence diagrams in Mermaid, shared by the site and this README; the AWS diagram in draw.io with the official AWS icons
 
 ## Roadmap
 
@@ -202,12 +481,12 @@ Each token's **TTL equals the memory's expiry**. While the token lives, the data
 
 ## Getting started
 
-Prerequisites: [uv](https://docs.astral.sh/uv/), and Google Chrome or Chromium to render the diagrams (headless; set `CHROME=/path/to/chrome` if it is not on `PATH`).
+Prerequisites: [uv](https://docs.astral.sh/uv/). Checking the Mermaid diagrams needs Node.js, and exporting the AWS diagram needs [draw.io desktop](https://github.com/jgraph/drawio-desktop) (see [Diagrams](#diagrams)).
 
 ```bash
 make check      # everything CI runs: ruff, architecture contracts, mypy --strict, tests
 make test       # run the test suite
-make diagrams   # regenerate docs/img/*.png (light and dark) from site/diagrams/
+make diagrams   # copy the Mermaid diagrams of site/diagrams/ into this README
 make data       # regenerate the synthetic dataset in data/generated/
 ```
 
@@ -235,14 +514,21 @@ make down
 
 ## Diagrams
 
-The diagrams are HTML/CSS, one file each in [`site/diagrams/`](site/diagrams/), with a `.pt-BR.html` translation next to it. The documentation site embeds them directly, at full size. For this README, [`scripts/render_diagrams.py`](scripts/render_diagrams.py) renders them with headless Chrome into **compact** PNGs, wider and shorter, in a light and a dark version that GitHub picks from your theme. Icons and logos are resolved by the site's own hook, so the site and the README always show the same diagram. Tests check that every diagram has a translation with the same components, that the README shows each one in both themes, and that the diagrams tell the security story the code implements (for example, that pseudonymization happens before the agent loop, and that the LLM sits in the untrusted zone). Icon sources and licenses are listed in [`docs/diagrams/icons/README.md`](docs/diagrams/icons/README.md).
+The diagrams follow the [C4 model](https://c4model.com/): system context (level 1), containers (level 2) and the agents (level 3), plus a sequence diagram for one request and a data-flow diagram with the trust boundaries. Every arrow is a real call, labelled with its protocol and credential.
+
+- **Mermaid** sources, one file each in [`site/diagrams/`](site/diagrams/), with a `.pt-BR.mmd` translation next to it. GitHub and the documentation site render them in the reader's light or dark theme. `make diagrams` copies them into this README between `<!-- diagram:… -->` markers, and a test fails if the README is out of date. `make diagrams-check` parses every file with the Mermaid CLI, as CI does.
+- **The AWS diagram** is a [draw.io](https://www.drawio.com/) file, [`docs/diagrams/aws-architecture.drawio`](docs/diagrams/aws-architecture.drawio), with the official AWS Architecture Icons and groups (AWS Cloud, Region, VPC, private subnet): page 1 in English, page 2 in Portuguese. `make diagrams-aws` exports it to SVG in a light and a dark version.
+- **One visual language:** neutral outlines, red only for security controls and trust boundaries, dashed for what is external or optional, cylinders for data stores.
+
+Tests read the sources and check that the diagrams tell the security story the code implements: pseudonymization happens before the model sees the question, the LLM sits in the untrusted zone and the vault in the trusted one, the egress proxy is the only way out, the specialist's only tool is read-only, and every translation has the same nodes and arrows as the English diagram.
 
 ## Design decisions
 
 - [Design document](docs/design.md) (pt-BR): goals, constraints, the approaches considered and why each was chosen.
-- [Architecture Decision Records](docs/adr/): one short record per decision: [0001 Local-first, AgentCore-ready](docs/adr/0001-local-first-agentcore-ready.md), [0002 Clean Architecture workspace](docs/adr/0002-clean-architecture-workspace.md), [0003 Quality gates](docs/adr/0003-quality-gates-definition-of-done.md), [0004 MCP tool naming and data minimisation](docs/adr/0004-mcp-tool-naming-and-data-minimisation.md), [0005 OAuth2, JWT and per-tool scopes](docs/adr/0005-oauth2-jwt-and-per-tool-scopes.md), [0006 PII layer](docs/adr/0006-pii-layer.md), [0007 Guardrails and security trace](docs/adr/0007-guardrails-and-security-trace.md), [0008 Memory](docs/adr/0008-memory.md), [0009 Knowledge base and A2A](docs/adr/0009-knowledge-base-and-a2a.md), [0010 Network isolation](docs/adr/0010-network-isolation.md), [0011 Web panel and BFF](docs/adr/0011-web-panel-and-bff.md), [0012 Erasure on request](docs/adr/0012-erasure-on-request.md).
+- [Architecture Decision Records](docs/adr/): one short record per decision: [0001 Local-first, AgentCore-ready](docs/adr/0001-local-first-agentcore-ready.md), [0002 Clean Architecture workspace](docs/adr/0002-clean-architecture-workspace.md), [0003 Quality gates](docs/adr/0003-quality-gates-definition-of-done.md), [0004 MCP tool naming and data minimisation](docs/adr/0004-mcp-tool-naming-and-data-minimisation.md), [0005 OAuth2, JWT and per-tool scopes](docs/adr/0005-oauth2-jwt-and-per-tool-scopes.md), [0006 PII layer](docs/adr/0006-pii-layer.md), [0007 Guardrails and security trace](docs/adr/0007-guardrails-and-security-trace.md), [0008 Memory](docs/adr/0008-memory.md), [0009 Knowledge base and A2A](docs/adr/0009-knowledge-base-and-a2a.md), [0010 Network isolation](docs/adr/0010-network-isolation.md), [0011 Web panel and BFF](docs/adr/0011-web-panel-and-bff.md), [0012 Erasure on request](docs/adr/0012-erasure-on-request.md), [0013 Diagrams: C4 in Mermaid, AWS in draw.io](docs/adr/0013-diagrams-c4-mermaid-drawio.md).
 - [Engineering design](docs/superpowers/specs/2026-11-29-engineering-architecture-design.md) (pt-BR): code architecture, patterns, conventions and workflow.
 - [Implementation journal](docs/journal/): how each step was built, including dead ends and review findings.
+- [Backlog](docs/backlog.md) (pt-BR): the improvements still open, each with its evidence in the code and when it counts as done.
 
 ## Disclaimer
 

@@ -1,0 +1,19 @@
+%% C4 · Nível 1 · Contexto do sistema
+flowchart LR
+    analyst(["<b>Analista</b><br/>[Pessoa]<br/>Pergunta sobre estoque, pedidos,<br/>fornecedores e políticas"])
+    supervisor(["<b>Supervisor</b><br/>[Pessoa]<br/>Também repõe estoque, revela<br/>pseudônimos e apaga dados"])
+    system["<b>Secure Agentic Supply Chain</b><br/>[Sistema de software]<br/>Agentes respondem com ferramentas e documentos,<br/>atrás de guardrails e de um pseudonimizador"]
+    llm["<b>Provedor de LLM</b><br/>[Sistema externo]<br/>Ollama no host, ou a API da OpenAI"]
+    erp[("<b>Dados do negócio</b><br/>[Sistema externo]<br/>Estoque, pedidos, fornecedores, clientes")]
+    docs[("<b>Documentos da empresa</b><br/>[Sistema externo]<br/>Políticas, procedimentos, contratos")]
+
+    analyst -->|"Faz perguntas<br/>HTTPS"| system
+    supervisor -->|"Pergunta, revela, apaga<br/>HTTPS"| system
+    system -->|"Só texto pseudonimizado<br/>HTTPS pelo proxy de saída"| llm
+    system -->|"Lê, pede reposição"| erp
+    system -->|"Indexa e busca<br/>mascarados, filtrados"| docs
+
+    classDef default fill:transparent,stroke:#8f8f8f,stroke-width:1.5px
+    classDef ext fill:transparent,stroke:#8f8f8f,stroke-width:1.5px,stroke-dasharray:5 4
+    class llm,erp,docs ext
+    style system stroke:#e0566b,stroke-width:2.5px

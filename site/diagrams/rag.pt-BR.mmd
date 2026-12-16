@@ -1,0 +1,45 @@
+%% Recuperação: documentos são entrada não confiável, filtrados duas vezes
+%%{init: {"flowchart": {"curve": "linear", "nodeSpacing": 25, "rankSpacing": 40}}}%%
+flowchart LR
+    subgraph ingestion["Ingestão · uma vez por sincronização"]
+        direction LR
+        docs[("<b>Documentos</b><br/>políticas, contratos")]
+        chunk["<b>Dividir</b><br/>por seção"]
+        gi{"<b>Guardrail</b><br/>seção bruta"}
+        mask["<b>Mascarar</b><br/>dados pessoais"]
+        embed["<b>Embedding</b><br/>bge-m3 · 1.024 dims"]
+        drop(["segredo: não indexado"])
+        docs --> chunk --> gi
+        gi -->|"limpo"| mask
+        gi -->|"ataque: indexado, marcado"| mask
+        gi -->|"credencial"| drop
+        mask --> embed
+    end
+
+    index[("<b>Índice k-NN</b><br/>OpenSearch · HNSW")]
+    embed -->|"upsert"| index
+
+    subgraph retrieval["Recuperação · a cada pergunta"]
+        direction LR
+        q(["<b>Pergunta</b><br/>via A2A"])
+        top["<b>4 trechos mais próximos</b><br/>título, seção, texto"]
+        gr{"<b>Guardrail</b><br/>por trecho"}
+        out["<b>#lt;document#gt;</b><br/>delimitado como dado"]
+        quar(["em quarentena"])
+        held(["retido"])
+        gr -->|"limpo"| out
+        gr -->|"marcado"| quar
+        gr -->|"bloqueado"| held
+        top --> gr
+    end
+
+    q -->|"embedding, mais próximos"| index
+    index --> top
+
+    classDef default fill:transparent,stroke:#8f8f8f,stroke-width:1.5px
+    classDef sec fill:transparent,stroke:#e0566b,stroke-width:2px
+    classDef stop fill:transparent,stroke:#e0566b,stroke-width:1.5px,stroke-dasharray:4 3
+    class gi,gr sec
+    class drop,quar,held stop
+    style ingestion fill:transparent,stroke:#8f8f8f,stroke-width:1px
+    style retrieval fill:transparent,stroke:#8f8f8f,stroke-width:1px

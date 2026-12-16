@@ -42,7 +42,7 @@ hide:
 <p class="kicker">How it fits together</p>
 <h2>Security layers around one agent.</h2>
 
-{{diagram:glance}}
+{{diagram:context}}
 
 </div>
 

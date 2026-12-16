@@ -1,0 +1,39 @@
+%% Fluxo de dados com fronteiras de confiança: onde pode existir dado pessoal real
+%%{init: {"flowchart": {"curve": "linear", "nodeSpacing": 35, "rankSpacing": 60}}}%%
+flowchart LR
+    person(["<b>Pessoa</b><br/>digita um CPF"])
+
+    subgraph trusted["Confiável · valores reais"]
+        bff["<b>BFF</b><br/>revelação do supervisor, auditada"]
+        vault[("<b>Cofre</b><br/>valores cifrados, TTL")]
+        gw["<b>Gateway de ferramentas</b><br/>resolve e pseudonimiza de novo"]
+        data[("<b>Dados do negócio</b>")]
+    end
+
+    subgraph boundary["Fronteira · pseudonimiza"]
+        orch["<b>Orquestrador</b><br/>guardrails + pseudonimizador"]
+        mem[("<b>Memória · logs</b>")]
+        kb["<b>Especialista KB</b><br/>filtra cada trecho"]
+    end
+
+    subgraph untrusted["Não confiável · só pseudônimos"]
+        llm["<b>LLM</b>"]
+        docs[("<b>Documentos</b><br/>podem conter injeções")]
+    end
+
+    person -->|"pergunta com o CPF"| bff
+    bff -->|"pergunta com o CPF"| orch
+    orch -->|"CPF, cifrado<br/>só escrita"| vault
+    orch -->|"prompt com #lt;CPF_1#gt;"| llm
+    orch -->|"chamada de ferramenta com #lt;CPF_1#gt;"| gw
+    gw -->|"resolve #lt;CPF_1#gt;"| vault
+    gw -->|"consulta com o CPF"| data
+    orch -->|"turnos e logs pseudonimizados"| mem
+    docs -->|"mascarados na ingestão"| kb
+    kb -->|"blocos #lt;document#gt; como dado"| orch
+    bff -->|"revela #lt;CPF_1#gt;<br/>só o supervisor"| vault
+
+    classDef default fill:transparent,stroke:#8f8f8f,stroke-width:1.5px
+    style trusted fill:transparent,stroke:#8f8f8f,stroke-width:1.5px
+    style boundary fill:transparent,stroke:#e0566b,stroke-width:2px,stroke-dasharray:6 4
+    style untrusted fill:transparent,stroke:#e0566b,stroke-width:1.5px,stroke-dasharray:2 3

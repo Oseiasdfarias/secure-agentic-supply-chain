@@ -1,0 +1,39 @@
+%% Data flow with trust boundaries: where real personal data may exist
+%%{init: {"flowchart": {"curve": "linear", "nodeSpacing": 35, "rankSpacing": 60}}}%%
+flowchart LR
+    person(["<b>Person</b><br/>types a CPF"])
+
+    subgraph trusted["Trusted · real values"]
+        bff["<b>BFF</b><br/>supervisor's reveal, audited"]
+        vault[("<b>Vault</b><br/>encrypted values, TTL")]
+        gw["<b>Tools gateway</b><br/>resolves, then re-pseudonymizes"]
+        data[("<b>Business data</b>")]
+    end
+
+    subgraph boundary["Boundary · pseudonymizes"]
+        orch["<b>Orchestrator</b><br/>guardrails + pseudonymizer"]
+        mem[("<b>Memory · logs</b>")]
+        kb["<b>KB specialist</b><br/>screens every chunk"]
+    end
+
+    subgraph untrusted["Untrusted · pseudonyms only"]
+        llm["<b>LLM</b>"]
+        docs[("<b>Documents</b><br/>may carry injections")]
+    end
+
+    person -->|"question with the CPF"| bff
+    bff -->|"question with the CPF"| orch
+    orch -->|"CPF, encrypted<br/>write-only"| vault
+    orch -->|"prompt with #lt;CPF_1#gt;"| llm
+    orch -->|"tool call with #lt;CPF_1#gt;"| gw
+    gw -->|"resolve #lt;CPF_1#gt;"| vault
+    gw -->|"query with the CPF"| data
+    orch -->|"pseudonymized turns and logs"| mem
+    docs -->|"masked at ingestion"| kb
+    kb -->|"#lt;document#gt; blocks as data"| orch
+    bff -->|"reveal #lt;CPF_1#gt;<br/>supervisor only"| vault
+
+    classDef default fill:transparent,stroke:#8f8f8f,stroke-width:1.5px
+    style trusted fill:transparent,stroke:#8f8f8f,stroke-width:1.5px
+    style boundary fill:transparent,stroke:#e0566b,stroke-width:2px,stroke-dasharray:6 4
+    style untrusted fill:transparent,stroke:#e0566b,stroke-width:1.5px,stroke-dasharray:2 3

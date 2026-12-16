@@ -30,7 +30,7 @@ The usual reactions are to **forbid** the assistant (the value is lost) or to **
 
 The project treats privacy as architecture, so the assistant is useful without being trusted with personal data.
 
-{{diagram:glance}}
+{{diagram:context}}
 
 | Instead of | The system does | Why it matters to the business |
 |---|---|---|

@@ -1,0 +1,39 @@
+%% C4 · Nível 3 · Os agentes e suas ferramentas: cada agente age com o token de quem pergunta
+%%{init: {"flowchart": {"curve": "linear", "nodeSpacing": 30, "rankSpacing": 50}}}%%
+flowchart TB
+    q(["<b>Pergunta</b><br/>com o JWT da persona"])
+
+    subgraph orchestrator["Orquestrador · loop de agente Strands"]
+        agent["<b>Agente orquestrador</b><br/>planeja, chama ferramentas, responde"]
+        kbtool["<b>ask_knowledge_base</b><br/>cliente A2A, confere a origem"]
+    end
+
+    subgraph gateway["Gateway de ferramentas · MCP · escopo conferido por ferramenta"]
+        read["<b>supplychain/read</b><br/>inventory · suppliers · orders<br/>quality · customers"]
+        write["<b>supplychain/write</b><br/>inventory___request_reorder"]
+    end
+
+    subgraph specialist["Especialista KB · servidor A2A"]
+        kbagent["<b>Agente especialista</b><br/>responde a partir dos documentos"]
+        search["<b>search_knowledge_base</b><br/>sua única ferramenta, só leitura"]
+    end
+
+    index[("<b>Índice vetorial</b>")]
+    data[("<b>Dados do negócio</b>")]
+
+    q -->|"Bearer JWT"| agent
+    agent -->|"MCP · JWT do chamador"| read
+    agent -->|"MCP · JWT do chamador"| write
+    agent --> kbtool
+    kbtool -->|"A2A · JWT do chamador"| kbagent
+    kbagent --> search
+    search --> index
+    read --> data
+    write --> data
+
+    classDef default fill:transparent,stroke:#8f8f8f,stroke-width:1.5px
+    classDef sec fill:transparent,stroke:#e0566b,stroke-width:2px
+    class write sec
+    style orchestrator fill:transparent,stroke:#8f8f8f,stroke-width:1px
+    style gateway fill:transparent,stroke:#8f8f8f,stroke-width:1px
+    style specialist fill:transparent,stroke:#8f8f8f,stroke-width:1px

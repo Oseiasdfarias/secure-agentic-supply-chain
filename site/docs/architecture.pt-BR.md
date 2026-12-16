@@ -7,11 +7,19 @@ hide:
 
 O sistema é dividido em serviços seguindo as fronteiras de confiança: um serviço que vê dados pessoais reais nunca conversa também com o modelo, e vice-versa. Cada serviço é uma aplicação pequena, construída do mesmo jeito. Os seus casos de uso dependem só de interfaces (portas), e os adaptadores conectam os frameworks (Strands, MCP, FastAPI, OpenSearch, Valkey). Isso mantém a lógica de segurança testável sem nenhum deles, e faz da ida para a AWS uma questão de trocar adaptadores.
 
+## Contexto do sistema
+
+Quem usa o sistema e de quais sistemas externos ele depende (C4, nível 1). Os diagramas seguintes aproximam o zoom: contêineres (nível 2) e depois os agentes (nível 3, na página [IA agêntica](agentic-ai.md)).
+
+{{diagram:context}}
+
 ## Arquitetura local
 
 Cada serviço da AWS usado no lab tem um substituto open source que se comporta do mesmo jeito. O modelo roda na máquina com o Ollama, ou numa API hospedada, passando pelo proxy de saída.
 
-{{diagram:local-architecture}}
+{{diagram:containers}}
+
+<small>Legenda: contorno vermelho = controle de segurança ou fronteira de confiança · contorno tracejado = externo ou opcional · cilindro = armazenamento de dados · seta pontilhada = opcional ou assíncrona. Orquestrador, gateway e especialista também verificam cada JWT com as chaves publicadas pelo Keycloak (JWKS); essas setas foram omitidas.</small>
 
 ## Componentes
 
@@ -32,7 +40,9 @@ Cada serviço da AWS usado no lab tem um substituto open source que se comporta 
 
 Dados pessoais reais existem em poucos lugares: na pergunta do usuário até o pseudonimizador trocá-los, no cofre (cifrados), nos dados de negócio por trás do gateway de ferramentas e na tela do supervisor depois de uma revelação. Tudo o que fica do lado do modelo lida com pseudônimos ou texto mascarado.
 
-{{diagram:trust-zones}}
+{{diagram:data-flow}}
+
+<small>Legenda: contorno vermelho = controle de segurança ou fronteira de confiança · contorno tracejado = externo ou opcional · cilindro = armazenamento de dados · seta pontilhada = opcional ou assíncrona. Orquestrador, gateway e especialista também verificam cada JWT com as chaves publicadas pelo Keycloak (JWKS); essas setas foram omitidas.</small>
 
 ## O fluxo de uma requisição pelas camadas de segurança
 

@@ -1,0 +1,19 @@
+%% C4 · Level 1 · System context
+flowchart LR
+    analyst(["<b>Analyst</b><br/>[Person]<br/>Asks about stock, orders,<br/>suppliers and policies"])
+    supervisor(["<b>Supervisor</b><br/>[Person]<br/>Also reorders stock, reveals<br/>pseudonyms and erases data"])
+    system["<b>Secure Agentic Supply Chain</b><br/>[Software system]<br/>Agents answer with tools and documents,<br/>behind guardrails and a pseudonymizer"]
+    llm["<b>LLM provider</b><br/>[External system]<br/>Ollama on the host, or the OpenAI API"]
+    erp[("<b>Business data</b><br/>[External system]<br/>Stock, orders, suppliers, customers")]
+    docs[("<b>Company documents</b><br/>[External system]<br/>Policies, procedures, contracts")]
+
+    analyst -->|"Asks questions<br/>HTTPS"| system
+    supervisor -->|"Asks, reveals, erases<br/>HTTPS"| system
+    system -->|"Pseudonymized text only<br/>HTTPS via the egress proxy"| llm
+    system -->|"Reads, requests reorders"| erp
+    system -->|"Indexes and searches<br/>masked, screened"| docs
+
+    classDef default fill:transparent,stroke:#8f8f8f,stroke-width:1.5px
+    classDef ext fill:transparent,stroke:#8f8f8f,stroke-width:1.5px,stroke-dasharray:5 4
+    class llm,erp,docs ext
+    style system stroke:#e0566b,stroke-width:2.5px

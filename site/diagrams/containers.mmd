@@ -1,0 +1,53 @@
+%% C4 · Level 2 · Containers (local, Docker Compose)
+%%{init: {"flowchart": {"curve": "linear", "nodeSpacing": 40, "rankSpacing": 55}}}%%
+flowchart TB
+    user(["<b>Analyst · Supervisor</b><br/>[Person] browser, holds no secrets"])
+
+    subgraph private["Private network · no route out · no external DNS"]
+        bff["<b>Panel + BFF</b><br/>[React · FastAPI]<br/>sessions, persona secrets"]
+        kc["<b>Keycloak</b><br/>[OAuth2 server]<br/>read and write scopes"]
+        orch["<b>Orchestrator</b><br/>[Strands · AgentCore SDK]<br/>guardrails, pseudonymizer, agent loop"]
+        mem[("<b>Memory</b><br/>[SQLite]<br/>pseudonyms only")]
+        gw["<b>Tools gateway</b><br/>[FastMCP]<br/>scope per tool"]
+        kb["<b>KB specialist</b><br/>[Strands · A2A]<br/>one read-only tool"]
+        data[("<b>Business data</b><br/>[JSONL]<br/>synthetic")]
+        vault[("<b>Pseudonym vault</b><br/>[Valkey]<br/>AES-GCM, one ACL user per service")]
+        os[("<b>Vector index</b><br/>[OpenSearch k-NN]<br/>masked chunks")]
+    end
+
+    subgraph egress["Egress · deny by default"]
+        proxy["<b>Egress proxy</b><br/>[tinyproxy]<br/>2 allowed URLs, host and port pinned"]
+    end
+
+    subgraph host["Host machine"]
+        relay["<b>Model endpoint</b><br/>[socat relay :11435]"]
+        ollama["<b>Ollama</b><br/>qwen2.5:3b · bge-m3"]
+    end
+
+    openai["<b>OpenAI API</b><br/>[External, optional]"]
+
+    user -->|"HTTPS<br/>session cookie"| bff
+    bff -->|"client credentials"| kc
+    bff -->|"/invocations<br/>Bearer JWT"| orch
+    bff -->|"reveal: read<br/>erase: delete"| vault
+    orch -->|"tokenize<br/>write-only"| vault
+    orch -->|"store, recall"| mem
+    orch -->|"MCP<br/>caller's JWT"| gw
+    orch -->|"A2A<br/>caller's JWT"| kb
+    gw -->|"read, reorder"| data
+    gw -->|"resolve, tokenize"| vault
+    kb -->|"k-NN search"| os
+    orch -->|"HTTP proxy"| proxy
+    kb -->|"HTTP proxy"| proxy
+    proxy -->|":11435 only"| relay
+    relay --> ollama
+    proxy -.->|":443 only, optional"| openai
+
+    classDef default fill:transparent,stroke:#8f8f8f,stroke-width:1.5px
+    classDef sec fill:transparent,stroke:#e0566b,stroke-width:2px
+    classDef ext fill:transparent,stroke:#8f8f8f,stroke-width:1.5px,stroke-dasharray:5 4
+    class kc,vault,proxy sec
+    class ollama,openai,relay ext
+    style private fill:transparent,stroke:#8f8f8f,stroke-width:1px
+    style egress fill:transparent,stroke:#e0566b,stroke-width:1.5px,stroke-dasharray:6 4
+    style host fill:transparent,stroke:#8f8f8f,stroke-width:1px,stroke-dasharray:3 3

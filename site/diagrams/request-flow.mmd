@@ -1,0 +1,48 @@
+%% One question, end to end: "Which orders does CPF 529.982.247-25 have?"
+%%{init: {"sequence": {"mirrorActors": false, "showSequenceNumbers": true}}}%%
+sequenceDiagram
+    autonumber
+    actor U as Analyst
+    box Trusted · real values
+        participant B as BFF
+        participant K as Keycloak
+    end
+    box Boundary · pseudonymizes
+        participant O as Orchestrator
+        participant M as Memory
+    end
+    box rgba(224,86,107,0.10) Untrusted · pseudonyms only
+        participant L as LLM
+    end
+    box Trusted · real values
+        participant G as Tools gateway
+        participant V as Vault
+    end
+
+    U->>B: question with the CPF (session cookie)
+    B->>K: client credentials (persona secret)
+    K-->>B: JWT, scope supplychain/read
+    B->>O: question + Bearer JWT
+    Note over O: verify the JWT (JWKS)<br/>actor from the token
+    Note over O: input guardrail
+    alt prompt attack
+        O-->>B: fixed policy message, the model is never called
+    end
+    O->>V: CPF, encrypted (write-only user)
+    Note over O: CPF becomes #lt;CPF_1#gt;
+    O->>M: recall (actor, session)
+    M-->>O: history and notes, delimited as data
+    O->>L: prompt with #lt;CPF_1#gt; only
+    L-->>O: call find_orders_by_cpf(#lt;CPF_1#gt;)
+    O->>G: MCP call + caller's JWT
+    Note over G: scope check per tool
+    G->>V: resolve #lt;CPF_1#gt;
+    V-->>G: the CPF
+    Note over G: query, then pseudonymize the result
+    G-->>O: orders, customer as #lt;PERSON_1#gt;
+    O->>L: tool result
+    L-->>O: answer
+    Note over O: output guardrail<br/>residual PII pseudonymized
+    O->>M: store the clean turn
+    O-->>B: answer + security trace (no values)
+    B-->>U: answer. Only a supervisor can reveal #lt;CPF_1#gt;

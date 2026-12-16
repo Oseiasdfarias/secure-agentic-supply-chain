@@ -1,0 +1,48 @@
+%% Uma pergunta, de ponta a ponta: "Quais pedidos tem o CPF 529.982.247-25?"
+%%{init: {"sequence": {"mirrorActors": false, "showSequenceNumbers": true}}}%%
+sequenceDiagram
+    autonumber
+    actor U as Analista
+    box Confiável · valores reais
+        participant B as BFF
+        participant K as Keycloak
+    end
+    box Fronteira · pseudonimiza
+        participant O as Orquestrador
+        participant M as Memória
+    end
+    box rgba(224,86,107,0.10) Não confiável · só pseudônimos
+        participant L as LLM
+    end
+    box Confiável · valores reais
+        participant G as Gateway de ferramentas
+        participant V as Cofre
+    end
+
+    U->>B: pergunta com o CPF (cookie de sessão)
+    B->>K: client credentials (segredo da persona)
+    K-->>B: JWT, escopo supplychain/read
+    B->>O: pergunta + Bearer JWT
+    Note over O: verifica o JWT (JWKS)<br/>ator vem do token
+    Note over O: guardrail de entrada
+    alt ataque de prompt
+        O-->>B: mensagem fixa da política, o modelo nunca é chamado
+    end
+    O->>V: CPF, cifrado (usuário só de escrita)
+    Note over O: o CPF vira #lt;CPF_1#gt;
+    O->>M: recupera (ator, sessão)
+    M-->>O: histórico e notas, delimitados como dado
+    O->>L: prompt só com #lt;CPF_1#gt;
+    L-->>O: chama find_orders_by_cpf(#lt;CPF_1#gt;)
+    O->>G: chamada MCP + JWT do chamador
+    Note over G: escopo conferido por ferramenta
+    G->>V: resolve #lt;CPF_1#gt;
+    V-->>G: o CPF
+    Note over G: consulta e pseudonimiza o resultado
+    G-->>O: pedidos, cliente como #lt;PERSON_1#gt;
+    O->>L: resultado da ferramenta
+    L-->>O: resposta
+    Note over O: guardrail de saída<br/>PII residual pseudonimizada
+    O->>M: grava o turno limpo
+    O-->>B: resposta + trace de segurança (sem valores)
+    B-->>U: resposta. Só um supervisor revela #lt;CPF_1#gt;

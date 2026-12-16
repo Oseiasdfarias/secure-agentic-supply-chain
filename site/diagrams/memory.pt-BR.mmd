@@ -1,0 +1,32 @@
+%% Memória, no modelo do AgentCore Memory: só pseudônimos
+%%{init: {"flowchart": {"curve": "linear", "nodeSpacing": 30, "rankSpacing": 45}}}%%
+flowchart LR
+    subgraph write["Escrita · depois de cada resposta"]
+        turn["<b>Turno liberado</b><br/>pseudonimizado, não marcado"]
+        extractor["<b>Extrator LLM</b><br/>um worker, fila limitada"]
+        check["<b>Guardrail + pseudonimizador</b>"]
+    end
+
+    events[("<b>Eventos de curto prazo</b><br/>ator + sessão · 30 dias")]
+    records[("<b>Registros de longo prazo</b><br/>fatos · preferências · resumo")]
+
+    subgraph read["Leitura · antes de cada resposta"]
+        actor(["<b>Ator vem do token</b><br/>nunca do corpo da requisição"])
+        recall["<b>Recuperar</b><br/>turnos recentes + melhores registros"]
+        block["<b>Bloco #lt;memory#gt;</b><br/>declarado como dado, não pode<br/>ser fechado por dentro"]
+    end
+
+    turn -->|"evento"| events
+    events -.->|"depois"| extractor
+    extractor --> check
+    check --> records
+    actor --> recall
+    events --> recall
+    records --> recall
+    recall --> block
+
+    classDef default fill:transparent,stroke:#8f8f8f,stroke-width:1.5px
+    classDef sec fill:transparent,stroke:#e0566b,stroke-width:2px
+    class check,block sec
+    style write fill:transparent,stroke:#8f8f8f,stroke-width:1px
+    style read fill:transparent,stroke:#8f8f8f,stroke-width:1px

@@ -44,7 +44,6 @@ hooks:
   - hooks/diagrams.py
 extra_css:
   - stylesheets/minimal.css
-  - stylesheets/diagrams.css
 
 theme:
   name: material

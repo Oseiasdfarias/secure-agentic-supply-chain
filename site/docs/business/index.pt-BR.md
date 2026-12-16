@@ -30,7 +30,7 @@ As reações de sempre são **proibir** o assistente (o valor se perde) ou **con
 
 O projeto trata a privacidade como arquitetura, de modo que o assistente seja útil sem receber dados pessoais.
 
-{{diagram:glance}}
+{{diagram:context}}
 
 | Em vez de | O sistema faz | Por que importa para o negócio |
 |---|---|---|

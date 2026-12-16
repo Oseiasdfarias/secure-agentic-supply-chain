@@ -15,9 +15,23 @@ typecheck:
 test:
 	uv run pytest -q
 
-# compact light and dark PNGs of site/diagrams/ for the README (needs Chrome)
+# copy the Mermaid diagrams of site/diagrams/ into the README
 diagrams:
-	uv run --group docs python scripts/render_diagrams.py docs/img
+	uv run python scripts/sync_diagrams.py
+
+# parse every Mermaid diagram with the Mermaid CLI (needs Node.js; CHROME=/path/to/chrome is optional)
+diagrams-check:
+	scripts/check_diagrams.sh
+
+# export the AWS diagram (draw.io, page 1 English, page 2 Portuguese) to light and dark SVGs
+# headless Linux: make diagrams-aws DRAWIO="xvfb-run -a drawio --no-sandbox"
+DRAWIO ?= drawio
+AWS_DRAWIO = docs/diagrams/aws-architecture.drawio
+diagrams-aws:
+	$(DRAWIO) -x -f svg --theme light --embed-svg-fonts false -b 10 -p 1 -o docs/img/aws-architecture.svg $(AWS_DRAWIO)
+	$(DRAWIO) -x -f svg --theme dark --embed-svg-fonts false -b 10 -p 1 -o docs/img/aws-architecture-dark.svg $(AWS_DRAWIO)
+	$(DRAWIO) -x -f svg --theme light --embed-svg-fonts false -b 10 -p 2 -o docs/img/aws-architecture-pt-BR.svg $(AWS_DRAWIO)
+	$(DRAWIO) -x -f svg --theme dark --embed-svg-fonts false -b 10 -p 2 -o docs/img/aws-architecture-pt-BR-dark.svg $(AWS_DRAWIO)
 
 data:
 	uv run python -m supplychain.datagen data/generated
@@ -60,4 +74,4 @@ logs:
 token:
 	@scripts/token.sh $(PERSONA)
 
-.PHONY: check lint fmt typecheck test diagrams data run-tools run-kb ingest run-orchestrator ask integration up host-firewall down logs token
+.PHONY: check lint fmt typecheck test diagrams diagrams-check diagrams-aws data run-tools run-kb ingest run-orchestrator ask integration up host-firewall down logs token

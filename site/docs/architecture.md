@@ -7,11 +7,19 @@ hide:
 
 The system is split into services along trust boundaries: a service that sees real personal data never also talks to the model, and the reverse. Each service is a small application built the same way. Its use cases depend only on interfaces (ports), and adapters plug in the frameworks (Strands, MCP, FastAPI, OpenSearch, Valkey). That keeps the security logic testable without any of them, and makes the AWS move a matter of swapping adapters.
 
+## System context
+
+Who uses the system and which outside systems it depends on (C4, level 1). The diagrams below zoom in: containers (level 2), then the agents (level 3, on the [Agentic AI](agentic-ai.md) page).
+
+{{diagram:context}}
+
 ## Local architecture
 
 Each AWS service from the lab has an open-source stand-in that behaves the same way. The model runs on the host with Ollama, or on a hosted API through the egress proxy.
 
-{{diagram:local-architecture}}
+{{diagram:containers}}
+
+<small>Legend: red outline = security control or trust boundary · dashed outline = external or optional · cylinder = data store · dotted arrow = optional or asynchronous. Orchestrator, gateway and specialist also verify every JWT against Keycloak's published keys (JWKS); those arrows are left out.</small>
 
 ## Components
 
@@ -32,7 +40,9 @@ Each AWS service from the lab has an open-source stand-in that behaves the same 
 
 Real personal data exists in only a few places: the user's question until the pseudonymizer replaces it, the vault (encrypted), the business data behind the tools gateway, and the supervisor's screen after a reveal. Everything on the model's side of the boundary handles pseudonyms or masked text.
 
-{{diagram:trust-zones}}
+{{diagram:data-flow}}
+
+<small>Legend: red outline = security control or trust boundary · dashed outline = external or optional · cylinder = data store · dotted arrow = optional or asynchronous. Orchestrator, gateway and specialist also verify every JWT against Keycloak's published keys (JWKS); those arrows are left out.</small>
 
 ## Request flow with the security layers
 

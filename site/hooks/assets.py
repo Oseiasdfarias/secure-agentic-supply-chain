@@ -8,7 +8,8 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def on_pre_build(config, **kwargs):
     docs = Path(config["docs_dir"])
-    shutil.copytree(ROOT / "docs/img", docs / "assets/img", dirs_exist_ok=True)
+    shutil.rmtree(docs / "assets/img", ignore_errors=True)  # a copy: images removed from docs/img go too
+    shutil.copytree(ROOT / "docs/img", docs / "assets/img")
     shutil.copytree(ROOT / "docs/brand", docs / "assets/brand", dirs_exist_ok=True)
     icons = ROOT / "docs/diagrams/icons"
     shutil.copytree(icons, docs / "assets/icons", dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.md"))

@@ -1,0 +1,53 @@
+%% C4 · Nível 2 · Contêineres (local, Docker Compose)
+%%{init: {"flowchart": {"curve": "linear", "nodeSpacing": 40, "rankSpacing": 55}}}%%
+flowchart TB
+    user(["<b>Analista · Supervisor</b><br/>[Pessoa] navegador, sem segredos"])
+
+    subgraph private["Rede privada · sem rota de saída · sem DNS externo"]
+        bff["<b>Painel + BFF</b><br/>[React · FastAPI]<br/>sessões, segredos das personas"]
+        kc["<b>Keycloak</b><br/>[Servidor OAuth2]<br/>escopos read e write"]
+        orch["<b>Orquestrador</b><br/>[Strands · AgentCore SDK]<br/>guardrails, pseudonimizador, loop do agente"]
+        mem[("<b>Memória</b><br/>[SQLite]<br/>só pseudônimos")]
+        gw["<b>Gateway de ferramentas</b><br/>[FastMCP]<br/>escopo por ferramenta"]
+        kb["<b>Especialista KB</b><br/>[Strands · A2A]<br/>uma ferramenta, só leitura"]
+        data[("<b>Dados do negócio</b><br/>[JSONL]<br/>sintéticos")]
+        vault[("<b>Cofre de pseudônimos</b><br/>[Valkey]<br/>AES-GCM, um usuário ACL por serviço")]
+        os[("<b>Índice vetorial</b><br/>[OpenSearch k-NN]<br/>trechos mascarados")]
+    end
+
+    subgraph egress["Saída · bloqueada por padrão"]
+        proxy["<b>Proxy de saída</b><br/>[tinyproxy]<br/>2 URLs permitidas, host e porta fixos"]
+    end
+
+    subgraph host["Máquina host"]
+        relay["<b>Endpoint do modelo</b><br/>[relay socat :11435]"]
+        ollama["<b>Ollama</b><br/>qwen2.5:3b · bge-m3"]
+    end
+
+    openai["<b>API da OpenAI</b><br/>[Externa, opcional]"]
+
+    user -->|"HTTPS<br/>cookie de sessão"| bff
+    bff -->|"client credentials"| kc
+    bff -->|"/invocations<br/>Bearer JWT"| orch
+    bff -->|"revelar: lê<br/>apagar: remove"| vault
+    orch -->|"tokeniza<br/>só escrita"| vault
+    orch -->|"grava, recupera"| mem
+    orch -->|"MCP<br/>JWT do chamador"| gw
+    orch -->|"A2A<br/>JWT do chamador"| kb
+    gw -->|"lê, pede reposição"| data
+    gw -->|"resolve, tokeniza"| vault
+    kb -->|"busca k-NN"| os
+    orch -->|"proxy HTTP"| proxy
+    kb -->|"proxy HTTP"| proxy
+    proxy -->|"só :11435"| relay
+    relay --> ollama
+    proxy -.->|"só :443, opcional"| openai
+
+    classDef default fill:transparent,stroke:#8f8f8f,stroke-width:1.5px
+    classDef sec fill:transparent,stroke:#e0566b,stroke-width:2px
+    classDef ext fill:transparent,stroke:#8f8f8f,stroke-width:1.5px,stroke-dasharray:5 4
+    class kc,vault,proxy sec
+    class ollama,openai,relay ext
+    style private fill:transparent,stroke:#8f8f8f,stroke-width:1px
+    style egress fill:transparent,stroke:#e0566b,stroke-width:1.5px,stroke-dasharray:6 4
+    style host fill:transparent,stroke:#8f8f8f,stroke-width:1px,stroke-dasharray:3 3
