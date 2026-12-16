@@ -151,8 +151,9 @@ def test_erasure_is_audited_with_a_receipt_and_without_the_cpf(caplog):
     )
     assert erasure.receipt in caplog.text
     assert "supervisor-client" in caplog.text
+    logged = caplog.text.replace(erasure.receipt, "")  # a random hex receipt can contain "529" by chance
     for fragment in ("529", "982", "247", "52998224725"):
-        assert fragment not in caplog.text
+        assert fragment not in logged
 
 
 def test_erase_fails_closed_when_identity_is_down():
