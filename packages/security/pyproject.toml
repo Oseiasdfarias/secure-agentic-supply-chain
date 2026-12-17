@@ -9,6 +9,7 @@ dependencies = ["supplychain-domain", "pyjwt[crypto]>=2.9", "pyyaml>=6"]
 presidio = ["presidio-analyzer>=2.2,<2.3", "pt_core_news_sm"]
 valkey = ["redis>=5", "cryptography>=42"]
 asgi = ["starlette>=0.40", "anyio>=4"]
+judge = ["httpx>=0.28"]  # model-based guardrails served by Ollama (P03)
 
 [build-system]
 requires = ["hatchling"]

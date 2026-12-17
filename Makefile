@@ -38,10 +38,11 @@ data:
 
 # evals (P01): make eval SUITE=offline|guardrails|pii|retrieval|agent [MODEL=qwen2.5:3b] [REPEATS=1]
 # offline needs nothing running; retrieval needs Ollama + bge-m3; agent needs Ollama + MODEL (or
-# LLM_PROVIDER=openai). Reports land in evals/reports/ (JSON + Markdown).
+# LLM_PROVIDER=openai). GUARDS=model|cascade|cascade-gray|all compares the model-based guardrails (P03,
+# Ollama + GUARDRAIL_JUDGE_MODEL). Reports land in evals/reports/ (JSON + Markdown).
 SUITE ?= offline
 eval:
-	uv run python -m supplychain.evals $(SUITE) $(if $(MODEL),--model $(MODEL)) $(if $(REPEATS),--repeats $(REPEATS))
+	uv run python -m supplychain.evals $(SUITE) $(if $(MODEL),--model $(MODEL)) $(if $(REPEATS),--repeats $(REPEATS)) $(if $(GUARDS),--guards $(GUARDS))
 
 # the regression gate (thresholds in evals/thresholds.yaml): deterministic suites, as in CI
 eval-check:

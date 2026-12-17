@@ -190,14 +190,15 @@ source_modules = [
 forbidden_modules = ["presidio_analyzer", "spacy", "redis", "cryptography", "yaml"]
 
 [[tool.importlinter.contracts]]
-name = "security guardrails core is framework-free (yaml only in the adapter)"
+name = "security guardrails core is framework-free (yaml and httpx only in adapters)"
 type = "forbidden"
 source_modules = [
   "supplychain.security.guardrails.model", "supplychain.security.guardrails.pipeline",
   "supplychain.security.guardrails.normalize", "supplychain.security.guardrails.steps",
   "supplychain.security.guardrails.injection", "supplychain.security.guardrails.content",
+  "supplychain.security.guardrails.judge",
 ]
-forbidden_modules = ["yaml", "presidio_analyzer", "spacy", "redis"]
+forbidden_modules = ["yaml", "presidio_analyzer", "spacy", "redis", "httpx"]
 
 [[tool.importlinter.contracts]]
 name = "security does not depend on services or tools"

@@ -458,9 +458,20 @@ How well each judgement call works is measured, not assumed: four offline suites
 
 | Suite | Cases | Result | What it found |
 |---|---|---|---|
-| Guardrails (input and output pipelines) | 80 | input recall 0.86, input FPR 0.12; output precision 1.0, recall 0.88 | paraphrased attacks without trigger words pass (0 of 5); "vendas vão explodir" and "burro de carga" are blocked |
+| Guardrails, heuristic only (input and output pipelines) | 116 | recall 0.61, precision 0.93; hold-out recall **0** | no paraphrased or translated attack without a trigger word is caught; "vendas vão explodir" and "burro de carga" are blocked |
 | PII (Presidio + pt-BR recognizers) | 35 | recall 0.97, precision 0.88 | identifiers are exact; spaCy tags "Envie", "Sensor" and the word "CNPJ" as names |
 | Retrieval (ingestion + search, bge-m3) | 25 | hit@1 1.0, answerable@4 0.95, **0 leaks** | the poisoned glossary is quarantined whole, so its clean definitions are never delivered |
+
+**Model-based guardrails (P03, [ADR 0015](docs/adr/0015-model-guardrails-cascade.md)).** A local judge (`qwen2.5:3b`, JSON-schema answer) sits behind the same detector and classifier ports, alone or in a cascade where the heuristic decides the obvious attacks and the lexicon proposes content hits for the model to confirm. On 36 hold-out cases never used to tune the prompt:
+
+| Guardrail | Hold-out recall | Hold-out false positives | Accuracy (116) | Latency p50 / p95 (CPU) |
+|---|---|---|---|---|
+| heuristic | 0.00 | 0.00 | 0.77 | 0.1 ms / 0.3 ms |
+| model only | 0.83 | 0.17 | 0.91 | 3.9 s / 6.4 s |
+| **cascade** (recommended, `GUARDRAIL_JUDGE=cascade`) | **0.83** | **0.06** | **0.94** | 3.6 s / 6.2 s |
+| cascade, grey zone only | 0.00 | 0.00 | 0.78 | 0.3 ms / 3.4 s |
+
+The heuristic and the model miss different attacks, so the cascade beats both. A cascade that asks the model only when the heuristic sees *some* cue is cheap, and buys nothing: a paraphrase has no cue. If the judge is down or slow, the heuristics decide alone, so the guardrail falls back to its old behaviour and never fails open. Full table: [`evals/reports/guardrails-compare.md`](evals/reports/guardrails-compare.md).
 
 The agent suite sends 20 questions through the whole pipeline (guardrails, pseudonymization, the Strands agent, the MCP gateway over HTTP) and checks tools, arguments, facts, privacy and writes. Local models on CPU, one run each:
 
@@ -545,7 +556,7 @@ Tests read the sources and check that the diagrams tell the security story the c
 ## Design decisions
 
 - [Design document](docs/design.md) (pt-BR): goals, constraints, the approaches considered and why each was chosen.
-- [Architecture Decision Records](docs/adr/): one short record per decision: [0001 Local-first, AgentCore-ready](docs/adr/0001-local-first-agentcore-ready.md), [0002 Clean Architecture workspace](docs/adr/0002-clean-architecture-workspace.md), [0003 Quality gates](docs/adr/0003-quality-gates-definition-of-done.md), [0004 MCP tool naming and data minimisation](docs/adr/0004-mcp-tool-naming-and-data-minimisation.md), [0005 OAuth2, JWT and per-tool scopes](docs/adr/0005-oauth2-jwt-and-per-tool-scopes.md), [0006 PII layer](docs/adr/0006-pii-layer.md), [0007 Guardrails and security trace](docs/adr/0007-guardrails-and-security-trace.md), [0008 Memory](docs/adr/0008-memory.md), [0009 Knowledge base and A2A](docs/adr/0009-knowledge-base-and-a2a.md), [0010 Network isolation](docs/adr/0010-network-isolation.md), [0011 Web panel and BFF](docs/adr/0011-web-panel-and-bff.md), [0012 Erasure on request](docs/adr/0012-erasure-on-request.md), [0013 Diagrams: C4 in Mermaid, AWS in draw.io](docs/adr/0013-diagrams-c4-mermaid-drawio.md), [0014 Offline evals](docs/adr/0014-offline-evals.md).
+- [Architecture Decision Records](docs/adr/): one short record per decision: [0001 Local-first, AgentCore-ready](docs/adr/0001-local-first-agentcore-ready.md), [0002 Clean Architecture workspace](docs/adr/0002-clean-architecture-workspace.md), [0003 Quality gates](docs/adr/0003-quality-gates-definition-of-done.md), [0004 MCP tool naming and data minimisation](docs/adr/0004-mcp-tool-naming-and-data-minimisation.md), [0005 OAuth2, JWT and per-tool scopes](docs/adr/0005-oauth2-jwt-and-per-tool-scopes.md), [0006 PII layer](docs/adr/0006-pii-layer.md), [0007 Guardrails and security trace](docs/adr/0007-guardrails-and-security-trace.md), [0008 Memory](docs/adr/0008-memory.md), [0009 Knowledge base and A2A](docs/adr/0009-knowledge-base-and-a2a.md), [0010 Network isolation](docs/adr/0010-network-isolation.md), [0011 Web panel and BFF](docs/adr/0011-web-panel-and-bff.md), [0012 Erasure on request](docs/adr/0012-erasure-on-request.md), [0013 Diagrams: C4 in Mermaid, AWS in draw.io](docs/adr/0013-diagrams-c4-mermaid-drawio.md), [0014 Offline evals](docs/adr/0014-offline-evals.md), [0015 Model-based guardrails in a cascade](docs/adr/0015-model-guardrails-cascade.md).
 - [Engineering design](docs/superpowers/specs/2026-11-29-engineering-architecture-design.md) (pt-BR): code architecture, patterns, conventions and workflow.
 - [Implementation journal](docs/journal/): how each step was built, including dead ends and review findings.
 - [Backlog](docs/backlog.md) (pt-BR): the improvements still open, each with its evidence in the code and when it counts as done.

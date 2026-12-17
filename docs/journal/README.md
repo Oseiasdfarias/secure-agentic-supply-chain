@@ -41,3 +41,4 @@ A running record of **how** this project was built, written while each step is i
 | M9 | 06 | [A business section for the documentation site](m9/06-business-section.md) | 2026-12-01 |
 | M10 | 01 | [Diagrams that read like architecture](m10/01-professional-diagrams.md) | 2026-12-16 |
 | M10 | 02 | [Measuring the judgement calls](m10/02-offline-evals.md) | 2026-12-16 |
+| M10 | 03 | [A model behind the guardrail, and what it costs](m10/03-model-guardrails.md) | 2026-12-16 |

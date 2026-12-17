@@ -8,6 +8,7 @@ from __future__ import annotations
 from datetime import timedelta
 from pathlib import Path
 
+import httpx
 from bedrock_agentcore.runtime import BedrockAgentCoreApp
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -26,9 +27,11 @@ from supplychain.security.auth.jwks import JwksTokenVerifier
 from supplychain.security.auth.ports import TokenVerifier
 from supplychain.security.guardrails.content import LexiconContentClassifier
 from supplychain.security.guardrails.injection import HeuristicInjectionDetector
+from supplychain.security.guardrails.judge import compose
 from supplychain.security.guardrails.model import Direction
+from supplychain.security.guardrails.ollama_judge import OllamaJudge
 from supplychain.security.guardrails.pipeline import GuardrailPipeline
-from supplychain.security.guardrails.steps import build_steps
+from supplychain.security.guardrails.steps import THRESHOLDS, build_steps
 from supplychain.security.guardrails.yaml_policy import load_guardrail_policy
 from supplychain.security.logging_filter import install_for_service
 from supplychain.security.pii.presidio_detector import PresidioDetector
@@ -61,6 +64,10 @@ class Settings(BaseSettings):
     pseudonym_ttl_seconds: int = 2_592_000
     policy_path: Path = Path("policy/data-classification.yaml")
     guardrail_policy_path: Path = Path("policy/guardrail.yaml")
+    # model-based guardrails (P03, ADR 0015): off | model | cascade | cascade-gray, judged by a local model
+    guardrail_judge: str = "off"
+    guardrail_judge_model: str = "qwen2.5:3b"
+    guardrail_judge_timeout: float = 30.0  # past it the heuristics decide alone (never fail open)
     # Memory (lab challenge E): an empty MEMORY_ID turns it off, like an orchestrator without one
     memory_id: str = "supply_chain_memory"
     memory_db_path: Path = Path(".data/memory.sqlite3")
@@ -93,7 +100,21 @@ def make_pseudonymizer(s: Settings) -> Pseudonymizer:
 
 def make_guardrails(s: Settings) -> tuple[GuardrailPipeline, GuardrailPipeline]:
     policy = load_guardrail_policy(s.guardrail_policy_path)
-    detector, classifier = HeuristicInjectionDetector(), LexiconContentClassifier()
+    judge = (
+        None
+        if s.guardrail_judge == "off"
+        else OllamaJudge(
+            httpx.Client(base_url=s.ollama_base_url, timeout=s.guardrail_judge_timeout),
+            s.guardrail_judge_model,
+        )
+    )
+    detector, classifier = compose(
+        s.guardrail_judge,
+        judge,
+        HeuristicInjectionDetector(),
+        LexiconContentClassifier(),
+        THRESHOLDS[policy.prompt_attack_strength],
+    )
     inbound = build_steps(policy, Direction.INPUT, detector, classifier)
     outbound = build_steps(policy, Direction.OUTPUT, detector, classifier)
     return (

@@ -16,7 +16,7 @@ bem. As pendências abaixo atacam principalmente isso.
 |---|---|---|---|---|
 | P01 | [Evals do agente, do RAG e dos guardrails](#p01-evals-do-agente-do-rag-e-dos-guardrails) | Qualidade | **Feita** (2026-12-16) | — |
 | P02 | [Observabilidade com OpenTelemetry (GenAI)](#p02-observabilidade-com-opentelemetry-genai) | Operação | Alta | — |
-| P03 | [Guardrails com modelo, medidos contra a heurística](#p03-guardrails-com-modelo-medidos-contra-a-heurística) | Segurança | Média | P01 |
+| P03 | [Guardrails com modelo, medidos contra a heurística](#p03-guardrails-com-modelo-medidos-contra-a-heurística) | Segurança | **Feita** (2026-12-16) | P01 |
 | P04 | [Human-in-the-loop nas ações de escrita](#p04-human-in-the-loop-nas-ações-de-escrita) | Agência | Alta | — |
 | P05 | [Limites de consumo por requisição (OWASP LLM10)](#p05-limites-de-consumo-por-requisição-owasp-llm10) | Segurança / custo | Alta | P02 ajuda |
 | P06 | [Resiliência: retry, circuit breaker e fallback de modelo](#p06-resiliência-retry-circuit-breaker-e-fallback-de-modelo) | Operação | Média | P11 ajuda |
@@ -99,6 +99,8 @@ AgentCore Observability usa OpenTelemetry, e o Strands já emite spans OTel nati
 ferramenta e do especialista, com tokens e latência; e um teste prova que nenhum span contém CPF.
 
 ## P03 Guardrails com modelo, medidos contra a heurística
+
+> **Feita em 2026-12-16.** Decisão em [ADR 0015](adr/0015-model-guardrails-cascade.md); como foi feito no [diário M10 · 03](journal/m10/03-model-guardrails.md); tabela em [`evals/reports/guardrails-compare.md`](../evals/reports/guardrails-compare.md). A cascata (heurística + `qwen2.5:3b`) levou o recall nos casos novos de 0 para 0,83, com 6% de falsos positivos e cerca de 3,6 s por texto no CPU. O texto abaixo é o diagnóstico original.
 
 **Hoje.** O detector de injeção e o filtro de conteúdo são regex e léxico
 ([injection.py](../packages/security/src/supplychain/security/guardrails/injection.py),

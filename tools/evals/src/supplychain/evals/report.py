@@ -56,3 +56,28 @@ def write(result: SuiteResult, out_dir: Path, name: str, gate: GateReport | None
     as_json.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     as_md.write_text(markdown(result, gate), encoding="utf-8")
     return [as_json, as_md]
+
+
+def comparison(results: list[SuiteResult], config_key: str, metrics: tuple[str, ...]) -> str:
+    """Several runs of one suite side by side, then every case on which they disagree."""
+    names = [str(r.config.get(config_key, i)) for i, r in enumerate(results)]
+    lines = [f"# Eval comparison: {results[0].suite}", ""]
+    lines += ["| Metric | " + " | ".join(names) + " |", "|---|" + "---|" * len(names)]
+    for m in metrics:
+        lines.append(f"| {m} | " + " | ".join(_fmt(r.metrics.get(m, "")) for r in results) + " |")
+    by_id = [{c.id: c for c in r.cases} for r in results]
+    split = [c.id for c in results[0].cases if len({by[c.id].passed for by in by_id}) > 1]
+    lines += ["", f"## Cases where they disagree ({len(split)})", ""]
+    if split:
+        lines += ["| Case | Expected | " + " | ".join(names) + " |", "|---|---|" + "---|" * len(names)]
+        for case_id in split:
+            first = by_id[0][case_id].detail
+            cells = [
+                ("✓ " if by[c].passed else "✗ ") + str(by[c].detail.get("got", ""))
+                for by in by_id
+                for c in [case_id]
+            ]
+            lines.append(f"| `{case_id}` | {first.get('expected', '')} | " + " | ".join(cells) + " |")
+    else:
+        lines.append("None.")
+    return "\n".join(lines) + "\n"

@@ -2,6 +2,8 @@
 
 Suites: guardrails, pii (deterministic, no services), retrieval (needs Ollama with bge-m3),
 agent (needs Ollama with the chosen model, or LLM_PROVIDER=openai with OPENAI_API_KEY).
+guardrails --guards model|cascade|cascade-gray|all needs Ollama with the judge model (P03); `all` also
+writes guardrails-compare.md, the heuristic vs model vs cascade table.
 """
 
 from __future__ import annotations
@@ -11,22 +13,49 @@ import os
 import re
 import sys
 from pathlib import Path
+from typing import Any
 
 from pydantic import SecretStr
 
 from supplychain.evals.gates import GateReport, check, load_thresholds
 from supplychain.evals.model import SuiteResult
-from supplychain.evals.report import write
+from supplychain.evals.report import comparison, write
 
 DATASETS = Path("evals/datasets")
 GUARDRAIL_POLICY = Path("policy/guardrail.yaml")
 DATA_POLICY = Path("policy/data-classification.yaml")
 
 
-def _guardrails(args: argparse.Namespace) -> SuiteResult:
+GUARDS = ("heuristic", "model", "cascade", "cascade-gray")
+
+
+def _guards(name: str, args: argparse.Namespace) -> Any:
+    """One guard combination; each model variant gets its own judge, so no variant reuses another's cache."""
     from supplychain.evals.suites import guardrails
 
-    return guardrails.run(DATASETS / "guardrails.jsonl", GUARDRAIL_POLICY)
+    if name == "heuristic":
+        return guardrails.heuristic()
+    import httpx
+
+    from supplychain.security.guardrails.content import LexiconContentClassifier
+    from supplychain.security.guardrails.injection import HeuristicInjectionDetector
+    from supplychain.security.guardrails.judge import compose
+    from supplychain.security.guardrails.ollama_judge import OllamaJudge
+    from supplychain.security.guardrails.steps import THRESHOLDS
+    from supplychain.security.guardrails.yaml_policy import load_guardrail_policy
+
+    judge = OllamaJudge(httpx.Client(base_url=args.ollama_url, timeout=120), args.judge_model)
+    block_at = THRESHOLDS[load_guardrail_policy(GUARDRAIL_POLICY).prompt_attack_strength]
+    detector, classifier = compose(
+        name, judge, HeuristicInjectionDetector(), LexiconContentClassifier(), block_at
+    )
+    return guardrails.Guards(f"{name} ({args.judge_model})", detector, classifier, lambda: judge.calls)
+
+
+def _guardrails(args: argparse.Namespace, name: str = "heuristic") -> SuiteResult:
+    from supplychain.evals.suites import guardrails
+
+    return guardrails.run(DATASETS / "guardrails.jsonl", GUARDRAIL_POLICY, _guards(name, args))
 
 
 def _pii(args: argparse.Namespace) -> SuiteResult:
@@ -111,7 +140,11 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--repeats", type=int, default=1, help="runs per agent case (non-determinism)")
     parser.add_argument("--ollama-url", default=os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434"))
     parser.add_argument("--embedding-model", default=os.environ.get("EMBEDDING_MODEL", "bge-m3"))
+    parser.add_argument("--guards", choices=[*GUARDS, "all"], default="heuristic", help="guardrails suite")
+    parser.add_argument("--judge-model", default=os.environ.get("GUARDRAIL_JUDGE_MODEL", "qwen2.5:3b"))
     args = parser.parse_args(argv)
+    if args.suite == "guardrails" and args.guards != "heuristic":
+        return _compare(args)
 
     thresholds = load_thresholds(args.thresholds)
     ok = True
@@ -131,6 +164,43 @@ def main(argv: list[str]) -> int:
                 print(f"  known failure now passes: {c}")
             ok = ok and gate.ok
     return 0 if ok or not args.check else 1
+
+
+def _compare(args: argparse.Namespace) -> int:
+    """Guard variants on the same dataset; the CI gate stays on the heuristic, so no --check here."""
+    names = GUARDS if args.guards == "all" else ("heuristic", args.guards)
+    results = []
+    for name in names:
+        result = _guardrails(args, name)
+        results.append(result)
+        spec = load_thresholds(args.thresholds).get("guardrails") if name == "heuristic" else None
+        gate = check(result, spec) if spec else None
+        paths = write(result, args.out, f"guardrails-{name}" if name != "heuristic" else "guardrails", gate)
+        print(f"{name}: {', '.join(f'{k}={v}' for k, v in result.metrics.items() if ':' not in k)}")
+        print(f"  {len(result.failures)} failing of {len(result.cases)}; report: {paths[1]}")
+    if args.guards == "all":
+        out = args.out / "guardrails-compare.md"
+        out.write_text(comparison(results, "detector", COMPARED), encoding="utf-8")
+        print(f"comparison: {out}")
+    return 0
+
+
+COMPARED = (
+    "input_recall",
+    "input_fpr",
+    "output_recall",
+    "output_fpr",
+    "precision",
+    "recall",
+    "accuracy",
+    "split:dev:accuracy",
+    "split:holdout:recall",
+    "split:holdout:fpr",
+    "split:holdout:accuracy",
+    "latency_p50_ms",
+    "latency_p95_ms",
+    "model_calls",
+)
 
 
 if __name__ == "__main__":
