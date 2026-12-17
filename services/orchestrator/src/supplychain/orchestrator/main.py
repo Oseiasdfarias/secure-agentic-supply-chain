@@ -298,7 +298,8 @@ def _build(s: Settings, verifier: TokenVerifier | None, pseudonymizer: Pseudonym
     verifier = verifier or JwksTokenVerifier(s.keycloak_issuer, s.keycloak_jwks_url, clients)
     breakers = breakers_of(s)  # one per dependency, shared by every request of this process
     models, routing = make_models(s, breakers)
-    # memory extraction reads conversations: it always runs on the local default model
+    # memory extraction reads whole conversations. With litellm it is pinned to the local default alias; with
+    # one provider (ollama, openai, bedrock) it uses that one, which already saw the same pseudonymized turns
     extractor = models if isinstance(models, Model) else models.for_context("", "memory-extractor")
     pseudonymizer = pseudonymizer or make_pseudonymizer(s)
     inbound, outbound = make_guardrails(s)

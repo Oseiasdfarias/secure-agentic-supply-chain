@@ -7,7 +7,7 @@ from supplychain.bff.application.errors import (
     ApprovalForbiddenError,
     LoginFailedError,
 )
-from supplychain.bff.application.login import Login
+from supplychain.bff.application.login import Login, StepUp
 from supplychain.bff.application.model import Persona
 from supplychain.bff.application.sessions import Sessions
 
@@ -30,7 +30,34 @@ def make():
 
 def sign_in(login, code):
     state, _ = login.begin()
-    return login.complete(state, code)
+    result = login.complete(state, code)
+    if isinstance(result, StepUp):  # a supervisor: one silent hop more, for the approve scope
+        result = login.complete(result.state, f"{code}-2")
+    return result
+
+
+def test_only_a_supervisor_is_asked_for_the_approve_scope():
+    login, idp, _, _ = make()
+    state, _ = login.begin()
+    ana = login.complete(state, "ana-code")
+    assert not isinstance(ana, StepUp)
+    assert login.credentials(ana).token == "ana-openid"  # the analyst's token never carries approve
+    assert not any(idp.approve.values())
+    state, _ = login.begin()
+    hop = login.complete(state, "sergio-code")
+    assert isinstance(hop, StepUp)
+    assert idp.approve[hop.state] is True
+    assert hop.state in hop.url
+    sergio = login.complete(hop.state, "sergio-code-2")
+    assert login.credentials(sergio).token == "sergio-access"
+
+
+def test_the_step_up_must_still_be_a_supervisor():
+    login, _, _, _ = make()
+    state, _ = login.begin()
+    hop = login.complete(state, "sergio-code")
+    with pytest.raises(LoginFailedError):
+        login.complete(hop.state, "ana-code-2")  # someone else finished the silent hop
 
 
 def test_begin_uses_pkce_s256_and_an_unguessable_state():
@@ -151,3 +178,48 @@ def test_tokens_of_expired_sessions_are_dropped_at_the_next_sign_in():
     sign_in(login, "ana-code")
     with pytest.raises(LoginExpiredError):
         login.credentials(old)
+
+
+def test_a_refresh_without_a_new_refresh_token_keeps_the_old_one():
+    login, idp, _, clock = make()
+    session = sign_in(login, "sergio-code")
+    real = idp.refresh
+
+    def without_rotation(token):
+        fresh = real(token)
+        return type(fresh)(fresh.access, "", fresh.expires_in)  # Keycloak may omit refresh_token
+
+    idp.refresh = without_rotation
+    clock.now += 290
+    login.credentials(session)
+    clock.now += 290
+    login.credentials(session)
+    assert idp.refreshed == ["sergio-refresh", "sergio-refresh"]  # never an empty refresh token
+
+
+def test_concurrent_requests_near_expiry_refresh_once():
+    import threading
+    import time
+
+    login, idp, _, clock = make()
+    session = sign_in(login, "sergio-code")
+    real = idp.refresh
+
+    def slow(token):
+        time.sleep(0.05)  # both requests arrive while the first refresh is on the wire
+        return real(token)
+
+    idp.refresh = slow
+    clock.now += 290
+    barrier = threading.Barrier(4)
+
+    def go() -> None:
+        barrier.wait()
+        login.credentials(session)
+
+    threads = [threading.Thread(target=go) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert idp.refreshed == ["sergio-refresh"]  # a rotated refresh token is used once

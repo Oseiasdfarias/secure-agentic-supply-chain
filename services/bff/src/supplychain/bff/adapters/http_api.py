@@ -44,7 +44,7 @@ from supplychain.bff.application.errors import (
     NotFoundError,
     RevealForbiddenError,
 )
-from supplychain.bff.application.login import STATE_TTL_SECONDS, Login
+from supplychain.bff.application.login import STATE_TTL_SECONDS, Login, StepUp
 from supplychain.bff.application.model import Persona, Session
 from supplychain.bff.application.sessions import Sessions
 from supplychain.bff.application.use_cases import Chat, EraseSubject, Reveal
@@ -311,9 +311,7 @@ def _set_session_cookie(response: Response, session: Session) -> None:
 def _add_people(api: FastAPI, people: People, current: Callable[[str | None], Session]) -> None:
     """Sign-in, sign-out and the supervisor's decisions on pending writes."""
 
-    @api.get("/api/login")
-    def login() -> RedirectResponse:
-        state, url = people.login.begin()
+    def to_idp(state: str, url: str) -> RedirectResponse:
         response = RedirectResponse(url, status_code=302)
         response.set_cookie(
             LOGIN_COOKIE,
@@ -325,6 +323,10 @@ def _add_people(api: FastAPI, people: People, current: Callable[[str | None], Se
             max_age=STATE_TTL_SECONDS,
         )
         return response
+
+    @api.get("/api/login")
+    def login() -> RedirectResponse:
+        return to_idp(*people.login.begin())
 
     @api.get("/api/callback", response_model=None)
     def callback(
@@ -338,6 +340,8 @@ def _add_people(api: FastAPI, people: People, current: Callable[[str | None], Se
             session = people.login.complete(state, code)
         except LoginFailedError:
             return failed
+        if isinstance(session, StepUp):  # a supervisor: one silent hop more, for the approve scope
+            return to_idp(session.state, session.url)
         response = RedirectResponse("/", status_code=303)
         response.delete_cookie(LOGIN_COOKIE, path="/api")
         _set_session_cookie(response, session)

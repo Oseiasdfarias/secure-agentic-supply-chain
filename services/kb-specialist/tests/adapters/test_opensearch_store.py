@@ -5,7 +5,10 @@ import pytest
 
 from supplychain.kb_specialist.adapters.ollama_embedder import OllamaEmbedder
 from supplychain.kb_specialist.adapters.opensearch_store import INDEX_BODY, OpenSearchVectorStore
-from supplychain.kb_specialist.application.errors import KnowledgeBaseUnavailableError
+from supplychain.kb_specialist.application.errors import (
+    KeywordIndexMissingError,
+    KnowledgeBaseUnavailableError,
+)
 from supplychain.kb_specialist.application.model import Chunk
 
 
@@ -143,13 +146,37 @@ def test_keyword_search_is_bm25_on_the_searchable_field():
             "AMAZON_BEDROCK_METADATA": {"source": "p.md", "title": "P", "heading": "Cupons", "position": 2},
         }
     }
-    calls, client = recorder(lambda r: httpx.Response(200, json={"hits": {"hits": [hit]}}))
-    [found] = OpenSearchVectorStore(client, "idx").keyword_search("cupom DISC", 20)
-    method, path, body = calls[0]
+    calls, client = recorder(
+        lambda r: httpx.Response(200, json=MAPPED if r.method == "GET" else {"hits": {"hits": [hit]}})
+    )
+    store = OpenSearchVectorStore(client, "idx")
+    [found] = store.keyword_search("cupom DISC", 20)
+    assert calls[0][:2] == ("GET", "/idx/_mapping/field/kb_search_text")
+    method, path, body = calls[1]
     assert (method, path) == ("POST", "/idx/_search")
     assert body["size"] == 20
     assert body["query"] == {"match": {"kb_search_text": {"query": "cupom DISC"}}}
     assert (found.source, found.heading, found.text) == ("p.md", "Cupons", "formato DISC-XXX-0000")
+
+
+MAPPED = {"idx": {"mappings": {"kb_search_text": {"full_name": "kb_search_text", "mapping": {}}}}}
+
+
+def test_the_field_is_checked_once_then_trusted():
+    calls, client = recorder(
+        lambda r: httpx.Response(200, json=MAPPED if r.method == "GET" else {"hits": {"hits": []}})
+    )
+    store = OpenSearchVectorStore(client, "idx")
+    store.keyword_search("a", 5)
+    store.keyword_search("b", 5)
+    assert [c[0] for c in calls] == ["GET", "POST", "POST"]
+
+
+def test_an_index_built_before_hybrid_search_says_so_instead_of_matching_nothing():
+    calls, client = recorder(lambda r: httpx.Response(200, json={"idx": {"mappings": {}}}))
+    with pytest.raises(KeywordIndexMissingError):
+        OpenSearchVectorStore(client, "idx").keyword_search("SKU-0013", 5)
+    assert [c[0] for c in calls] == ["GET"]  # no BM25 query on a field that is not there
 
 
 def test_keyword_search_failure_is_unavailable():

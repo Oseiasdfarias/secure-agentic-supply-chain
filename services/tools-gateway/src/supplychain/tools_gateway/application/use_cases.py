@@ -271,6 +271,9 @@ class ListPending:
         return [PendingView.of(a) for a in self._actions.pending()]
 
 
+PAST = {Decision.APPROVE: "approved", Decision.REJECT: "rejected"}
+
+
 class DecideAction:
     """A human's decision on a pending action. Not a tool: reachable only through the approval routes.
 
@@ -297,7 +300,7 @@ class DecideAction:
             except Exception:
                 self._actions.undecide(action_id)  # nothing was written: the human can press Approve again
                 raise
-        audit.info("approval %s %sd by %s", action.id, decision.value, decided_by)
+        audit.info("approval %s %s by %s", action.id, PAST[decision], decided_by)
         return DecisionView(action.id, decision.value, decided_by, sku, qty)
 
 

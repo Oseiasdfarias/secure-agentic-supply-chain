@@ -91,3 +91,22 @@ def test_unknown_id(world):
     r = client.post("/approvals/nope", json={"decision": "approve"}, headers=auth("sergio"))
     assert r.status_code == 404
     assert log.all() == []
+
+
+class StoreThatChokes(InMemoryPendingActions):
+    """Valkey keys ``approval:<id>``: an id like ``x:decision`` reads a key that is not an action."""
+
+    def get(self, action_id):
+        raise RuntimeError(f"WRONGTYPE for {action_id}")
+
+
+@pytest.mark.parametrize("action_id", ["abc:decision", "a.b", "x" * 65, "a%20b"])
+def test_an_id_that_is_not_an_approval_id_is_404_without_touching_the_store(action_id):
+    actions = StoreThatChokes(lambda: NOW)
+    app = Starlette(
+        routes=approval_routes(
+            ListPending(actions), DecideAction(actions, InMemoryReorderLog(), lambda: NOW), Verifier()
+        )
+    )
+    r = TestClient(app).post(f"/approvals/{action_id}", json={"decision": "approve"}, headers=auth("sergio"))
+    assert r.status_code == 404

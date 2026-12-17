@@ -225,3 +225,14 @@ def test_a_failed_write_releases_the_decision_so_a_retry_can_approve():
     assert [p.approval_id for p in ListPending(actions)()] == [approval_id]  # still waiting for a human
     decide(approval_id, Decision.APPROVE, decided_by="sergio")
     assert len(log.all()) == 1
+
+
+@pytest.mark.parametrize(
+    ("decision", "word"), [(Decision.APPROVE, "approved"), (Decision.REJECT, "rejected")]
+)
+def test_the_audit_line_names_the_decision(caplog, decision, word):
+    request, decide, _, _, _ = make()
+    approval_id = request("SKU-0001", 50, requested_by="supervisor-client").approval_id
+    with caplog.at_level("INFO", logger="supplychain.audit"):
+        decide(approval_id, decision, decided_by="sergio")
+    assert f"approval {approval_id} {word} by sergio" in caplog.text

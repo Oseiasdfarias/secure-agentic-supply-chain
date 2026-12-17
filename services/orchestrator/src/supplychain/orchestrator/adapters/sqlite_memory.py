@@ -182,11 +182,19 @@ class SqliteMemoryStore:
         values = (record.strategy.value, record.content, record.created_at.isoformat())
         if best is not None and consolidates(best[0], record.content, best[2]):
             record_id = best[1]
+            twin = db.execute(  # the same text already stored in a row that was no candidate (no vector yet)
+                "SELECT id FROM records WHERE memory_id = ? AND namespace = ? AND content = ? AND id != ?",
+                (self._id, record.namespace, record.content, record_id),
+            ).fetchone()
+            if twin is not None:  # merge: the twin keeps the text, the matched row goes
+                db.execute("DELETE FROM record_vectors WHERE record_id = ?", (record_id,))
+                db.execute("DELETE FROM records WHERE id = ?", (record_id,))
+                record_id = int(twin[0])
             db.execute(
                 "UPDATE records SET strategy = ?, content = ?, created_at = ? WHERE id = ?",
                 (*values, record_id),
             )
-            rows[:] = [row for row in rows if row[0] != record_id]
+            rows[:] = [row for row in rows if row[0] not in (best[1], record_id)]
         else:
             cur = db.execute(
                 "INSERT OR IGNORE INTO records (memory_id, namespace, strategy, content, created_at)"

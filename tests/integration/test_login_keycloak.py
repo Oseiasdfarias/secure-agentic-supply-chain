@@ -11,8 +11,8 @@ import httpx
 import pytest
 
 from supplychain.bff.adapters.keycloak_login import KeycloakLogin, PanelClient
-from supplychain.bff.application.login import Login
-from supplychain.bff.application.model import Persona
+from supplychain.bff.application.login import Login, StepUp
+from supplychain.bff.application.model import Persona, Session
 from supplychain.bff.application.sessions import Sessions
 from supplychain.security.auth.jwks import JwksTokenVerifier
 from supplychain.security.auth.model import APPROVE
@@ -40,42 +40,75 @@ def login() -> Login:
     return Login(idp, JwksTokenVerifier(ISSUER, JWKS, frozenset({"panel"})), Sessions())
 
 
-def post_form(url: str, username: str, password: str) -> httpx.Response:
-    """What the person's browser does: open the login page and post the form. Keycloak's cookies are Secure,
-    which browsers honour on http://localhost (a secure context) and httpx doesn't: forward them by hand."""
-    with httpx.Client(follow_redirects=False, timeout=10) as browser:
-        page = browser.get(url)
-        cookies = "; ".join(c.split(";", 1)[0] for c in page.headers.get_list("set-cookie"))
+class Browser:
+    """What the person's browser does. Keycloak's cookies are Secure, which browsers honour on
+    http://localhost (a secure context) and httpx doesn't: they are carried by hand."""
+
+    def __init__(self) -> None:
+        self.cookies: dict[str, str] = {}
+
+    def _keep(self, response: httpx.Response) -> httpx.Response:
+        for c in response.headers.get_list("set-cookie"):
+            name, _, value = c.split(";", 1)[0].partition("=")
+            self.cookies[name] = value
+        return response
+
+    def _header(self) -> dict[str, str]:
+        return {"Cookie": "; ".join(f"{k}={v}" for k, v in self.cookies.items())}
+
+    def get(self, url: str) -> httpx.Response:
+        with httpx.Client(follow_redirects=False, timeout=10) as c:
+            return self._keep(c.get(url, headers=self._header()))
+
+    def post_form(self, url: str, username: str, password: str) -> httpx.Response:
+        page = self.get(url)
         action = html.unescape(re.search(r'id="kc-form-login"[^>]*action="([^"]+)"', page.text).group(1))
-        return browser.post(
-            action, data={"username": username, "password": password}, headers={"Cookie": cookies}
-        )
+        with httpx.Client(follow_redirects=False, timeout=10) as c:
+            return self._keep(
+                c.post(action, data={"username": username, "password": password}, headers=self._header())
+            )
 
 
-def browser_sign_in(flow: Login, username: str, password: str) -> tuple[str, str]:
-    state, url = flow.begin()
-    done = post_form(url, username, password)
+def post_form(url: str, username: str, password: str) -> httpx.Response:
+    return Browser().post_form(url, username, password)
+
+
+def code_of(done: httpx.Response, state: str) -> str:
     assert done.status_code == 302, done.text[:300]
     query = parse_qs(urlsplit(done.headers["location"]).query)
-    assert query["state"] == [state]
-    return state, query["code"][0]
+    assert query["state"] == [state], query
+    return query["code"][0]
+
+
+def browser_sign_in(flow: Login, username: str, password: str) -> Session:
+    """The whole sign-in, following a supervisor's silent step-up for the approve scope."""
+    browser = Browser()
+    state, url = flow.begin()
+    result = flow.complete(state, code_of(browser.post_form(url, username, password), state))
+    if isinstance(result, StepUp):
+        result = flow.complete(result.state, code_of(browser.get(result.url), result.state))
+    assert isinstance(result, Session)
+    return result
+
+
+def principal_of(flow: Login, session: Session):
+    return JwksTokenVerifier(ISSUER, JWKS, frozenset({"panel"})).verify(flow.credentials(session).token)
 
 
 def test_supervisor_signs_in_and_the_session_knows_the_person():
     flow = login()
-    session = flow.complete(
-        *browser_sign_in(flow, "sergio.supervisor", env_value("DEMO_SUPERVISOR_PASSWORD"))
-    )
+    session = browser_sign_in(flow, "sergio.supervisor", env_value("DEMO_SUPERVISOR_PASSWORD"))
     assert (session.persona, session.username) == (Persona.SUPERVISOR, "sergio.supervisor")
-    principal = JwksTokenVerifier(ISSUER, JWKS, frozenset({"panel"})).verify(flow.credentials(session).token)
+    principal = principal_of(flow, session)
     assert principal.has(APPROVE)
     assert "supervisor" in principal.roles
 
 
-def test_analyst_signs_in_as_analyst():
+def test_analyst_signs_in_as_analyst_and_never_holds_the_approve_scope():
     flow = login()
-    session = flow.complete(*browser_sign_in(flow, "ana.analista", env_value("DEMO_ANALYST_PASSWORD")))
+    session = browser_sign_in(flow, "ana.analista", env_value("DEMO_ANALYST_PASSWORD"))
     assert (session.persona, session.username) == (Persona.ANALYST, "ana.analista")
+    assert not principal_of(flow, session).has(APPROVE)
 
 
 def test_a_wrong_password_never_reaches_the_callback():

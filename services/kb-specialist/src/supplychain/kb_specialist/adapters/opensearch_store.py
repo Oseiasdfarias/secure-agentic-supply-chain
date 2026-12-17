@@ -11,7 +11,10 @@ from typing import Any
 
 import httpx
 
-from supplychain.kb_specialist.application.errors import KnowledgeBaseUnavailableError
+from supplychain.kb_specialist.application.errors import (
+    KeywordIndexMissingError,
+    KnowledgeBaseUnavailableError,
+)
 from supplychain.kb_specialist.application.model import Chunk
 
 VECTOR_FIELD = "bedrock-kb-vector"
@@ -43,6 +46,7 @@ class OpenSearchVectorStore:
     def __init__(self, client: httpx.Client, index: str) -> None:
         self._client = client
         self._index = index
+        self._keyword_field_seen = False  # checked until found; an old index gains it only by re-ingesting
 
     def _call(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
         try:
@@ -95,7 +99,17 @@ class OpenSearchVectorStore:
         return self._query({"knn": {VECTOR_FIELD: {"vector": vector, "k": k}}}, k)
 
     def keyword_search(self, query: str, k: int) -> list[Chunk]:
-        """BM25 (P09): codes, names and numbers that an embedding represents poorly."""
+        """BM25 (P09): codes, names and numbers that an embedding represents poorly.
+
+        An index built before P09 has no keyword field, and a match on it finds nothing without an error:
+        that would turn hybrid search into vector search unnoticed, so it is reported instead."""
+        if not self._keyword_field_seen:
+            mapping = self._call("GET", f"/{self._index}/_mapping/field/{KEYWORD_FIELD}")
+            if mapping.is_error:
+                raise KnowledgeBaseUnavailableError
+            if not any(KEYWORD_FIELD in v.get("mappings", {}) for v in mapping.json().values()):
+                raise KeywordIndexMissingError
+            self._keyword_field_seen = True
         return self._query({"match": {KEYWORD_FIELD: {"query": query}}}, k)
 
     def _query(self, query: dict[str, Any], k: int) -> list[Chunk]:

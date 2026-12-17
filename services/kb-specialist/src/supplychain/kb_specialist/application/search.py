@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from supplychain.kb_specialist.application.errors import KeywordIndexMissingError
 from supplychain.kb_specialist.application.fusion import reciprocal_rank_fusion
 from supplychain.kb_specialist.application.model import Chunk
 from supplychain.kb_specialist.application.ports import Embedder, KeywordSearch, Reranker, VectorStore
@@ -67,11 +68,14 @@ class SearchKnowledgeBase:
         widen = self._keywords is not None or self._reranker is not None
         depth = max(CANDIDATES, self._k) if widen else self._k
         ranked = self._store.search(vector, depth)
+        trace: list[TraceEvent] = []
         if self._keywords is not None:
-            ranked = reciprocal_rank_fusion([ranked, self._keywords.keyword_search(text, depth)])
+            try:
+                ranked = reciprocal_rank_fusion([ranked, self._keywords.keyword_search(text, depth)])
+            except KeywordIndexMissingError:  # an index from before P09: vectors only, and said so
+                trace.append(TraceEvent("kb", "degraded", "keyword index missing: run make ingest"))
         if self._reranker is None:
             ranked = ranked[: self._k]  # screen only what will be delivered
-        trace: list[TraceEvent] = []
         clean = [(chunk, body) for chunk in ranked if (body := self._screen(chunk, trace)) is not None]
         if self._reranker is not None and clean:
             clean = self._rerank(self._reranker, text, clean, trace)

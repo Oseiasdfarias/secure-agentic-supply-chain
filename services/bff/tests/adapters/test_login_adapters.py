@@ -23,7 +23,13 @@ def login(handler):
     return KeycloakLogin(client, ISSUER, BACKCHANNEL, panel)
 
 
-def test_authorize_url_asks_for_code_pkce_and_the_approve_scope():
+def test_a_supervisors_step_up_asks_for_the_approve_scope_silently():
+    url = login(lambda r: httpx.Response(500)).authorize_url("st", "ch", approve=True)
+    q = {k: v[0] for k, v in parse_qs(urlsplit(url).query).items()}
+    assert (q["scope"], q["prompt"]) == ("openid supplychain/approve", "none")
+
+
+def test_authorize_url_asks_for_code_pkce_and_openid_only():
     url = login(lambda r: httpx.Response(500)).authorize_url("st", "ch")
     parts = urlsplit(url)
     assert url.startswith(f"{ISSUER}/protocol/openid-connect/auth?")  # the browser's view of Keycloak
@@ -32,7 +38,7 @@ def test_authorize_url_asks_for_code_pkce_and_the_approve_scope():
         "response_type": "code",
         "client_id": "panel",
         "redirect_uri": "http://localhost:8088/api/callback",
-        "scope": "openid supplychain/approve",
+        "scope": "openid",
         "state": "st",
         "code_challenge": "ch",
         "code_challenge_method": "S256",

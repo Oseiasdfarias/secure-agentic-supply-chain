@@ -109,3 +109,18 @@ def test_a_reranker_answer_with_bad_indices_is_repaired():
     )
     assert len(result.documents) == 3
     assert len(set(result.documents)) == 3
+
+
+class StaleIndex:
+    def keyword_search(self, query, k):
+        from supplychain.kb_specialist.application.errors import KeywordIndexMissingError
+
+        raise KeywordIndexMissingError
+
+
+def test_a_stale_index_falls_back_to_vectors_and_says_so():
+    store = store_with(A, B)
+    result = SearchKnowledgeBase(FakeEmbedder(), store, guardrails()[1], k=2, keywords=StaleIndex())("texto")
+    assert sorted(sources(result)) == ["a.md", "b.md"]
+    events = [(e.layer, e.action, e.detail) for e in result.trace]
+    assert ("kb", "degraded", "keyword index missing: run make ingest") in events

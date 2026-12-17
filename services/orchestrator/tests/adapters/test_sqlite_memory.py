@@ -276,3 +276,13 @@ def test_a_store_from_before_p08_gets_its_vectors_at_recall(tmp_path, clock, emb
     store = SqliteMemoryStore(path, "m", timedelta(days=30), clock, embedder=embedder, embedder_name="bge-m3")
     assert contents(store, QUESTION) == [DELAY]
     assert vector_rows(tmp_path) == 1
+
+
+def test_consolidating_into_text_a_vectorless_record_already_holds_merges_them(semantic, embedder):
+    embedder.down = True
+    semantic.save_records([record(NS, DELAY_AGAIN)])  # stored without a vector
+    embedder.down = False
+    semantic.save_records([record(NS, DELAY)])  # vectorized; the vectorless row is not a candidate
+    semantic.save_records([record(NS, DELAY_AGAIN)])  # consolidates with DELAY: the text the other row holds
+    assert contents(semantic) == [DELAY_AGAIN]
+    assert vector_rows(semantic._path.parent) == 1

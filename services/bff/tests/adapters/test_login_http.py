@@ -46,7 +46,12 @@ def sign_in(c, code):
     assert "httponly" in cookie
     assert "samesite=lax" in cookie
     assert "path=/api" in cookie
-    return c.get(f"/api/callback?code={code}&state={state}")
+    done = c.get(f"/api/callback?code={code}&state={state}")
+    if done.status_code == 302:  # a supervisor's silent step-up for the approve scope
+        state = parse_qs(urlsplit(done.headers["location"]).query)["state"][0]
+        assert f"login_state={state}" in done.headers["set-cookie"]
+        done = c.get(f"/api/callback?code={code}-2&state={state}")
+    return done
 
 
 def test_sign_in_sets_the_session_and_me_tells_who():

@@ -78,6 +78,10 @@ PEOPLE = {
         "panel", frozenset({"supplychain/approve"}), "ana.analista", frozenset({"analyst"})
     ),
     "nobody-access": Principal("panel", frozenset(), "nobody", frozenset()),
+    # tokens of the plain sign-in hop: no approve scope
+    "sergio-openid": Principal("panel", frozenset(), "sergio.supervisor", frozenset({"supervisor"})),
+    "ana-openid": Principal("panel", frozenset(), "ana.analista", frozenset({"analyst"})),
+    "nobody-openid": Principal("panel", frozenset(), "nobody", frozenset()),
 }
 
 
@@ -88,13 +92,21 @@ class FakeIdentityProvider:
         from supplychain.bff.application.ports import LoginTokens
 
         self._tokens = LoginTokens
-        self.codes = {"sergio-code": "sergio", "ana-code": "ana", "nobody-code": "nobody"}
+        self.codes = {
+            "sergio-code": "sergio",
+            "sergio-code-2": "sergio",  # the supervisor's silent step-up
+            "ana-code": "ana",
+            "ana-code-2": "ana",
+            "nobody-code": "nobody",
+        }
         self.challenges: dict[str, str] = {}
+        self.approve: dict[str, bool] = {}  # state -> asked for the approve scope
         self.refreshed: list[str] = []
         self.lifetime = 300.0
 
-    def authorize_url(self, state, challenge):
+    def authorize_url(self, state, challenge, approve=False):
         self.challenges[state] = challenge
+        self.approve[state] = approve
         return f"http://idp/auth?state={state}&code_challenge={challenge}"
 
     def exchange(self, code, verifier):
@@ -104,10 +116,12 @@ class FakeIdentityProvider:
         if code not in self.codes:
             raise ValueError("invalid_grant")
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
-        if challenge not in self.challenges.values():
+        state = next((s for s, c in self.challenges.items() if c == challenge), None)
+        if state is None:
             raise ValueError("PKCE mismatch")
         who = self.codes.pop(code)  # a code is single use
-        return self._tokens(Credentials(f"{who}-access"), f"{who}-refresh", self.lifetime)
+        kind = "access" if self.approve[state] else "openid"
+        return self._tokens(Credentials(f"{who}-{kind}"), f"{who}-refresh", self.lifetime)
 
     def refresh(self, refresh_token):
         self.refreshed.append(refresh_token)

@@ -1,12 +1,13 @@
 """Human approval routes (P04, ADR 0018): plain HTTP next to the MCP endpoint, never an MCP tool.
 
 Only a person can call them: a token with ``supplychain/approve``, a username, and the ``supervisor`` realm
-role. The BFF asks Keycloak for that scope only when the supervisor presses Approve or Reject, so the token
+role. The BFF asks Keycloak for that scope only for a supervisor, in a silent second sign-in hop, so the token
 the agent carries (client credentials of a persona) never has it, whatever a document tells the agent."""
 
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Awaitable, Callable
 
 from starlette.concurrency import run_in_threadpool
@@ -22,6 +23,7 @@ from supplychain.tools_gateway.application.errors import AlreadyDecidedError, No
 from supplychain.tools_gateway.application.use_cases import DecideAction, ListPending
 
 Handler = Callable[[Request, Principal], Awaitable[Response]]
+APPROVAL_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")  # what secrets.token_urlsafe gives; never a key path
 
 
 def approval_routes(list_pending: ListPending, decide: DecideAction, verifier: TokenVerifier) -> list[Route]:
@@ -51,6 +53,8 @@ def approval_routes(list_pending: ListPending, decide: DecideAction, verifier: T
         except (ValueError, TypeError, KeyError):
             return _error(400, "decision must be 'approve' or 'reject'")
         action_id = request.path_params["action_id"]
+        if not APPROVAL_ID.fullmatch(action_id):
+            return _error(404, "approval not found or expired")
         try:
             view = await run_in_threadpool(decide, action_id, decision, principal.subject)
         except NotFoundError:

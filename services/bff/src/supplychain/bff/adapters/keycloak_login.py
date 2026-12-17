@@ -13,7 +13,9 @@ import httpx
 from supplychain.bff.application.ports import LoginTokens
 from supplychain.security.auth.model import APPROVE, Credentials
 
-SCOPE = f"openid {APPROVE}"  # approve is an optional scope: requested here, never by a persona client
+SCOPE = "openid"
+# approve is an optional scope: asked only in a supervisor's step-up, never by a persona client
+APPROVE_SCOPE = f"openid {APPROVE}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,16 +40,18 @@ class KeycloakLogin:
         parts = urlsplit(panel.redirect_uri)
         self._home = f"{parts.scheme}://{parts.netloc}/"
 
-    def authorize_url(self, state: str, challenge: str) -> str:
+    def authorize_url(self, state: str, challenge: str, approve: bool = False) -> str:
         query = {
             "response_type": "code",
             "client_id": self._client_id,
             "redirect_uri": self._redirect,
-            "scope": SCOPE,
+            "scope": APPROVE_SCOPE if approve else SCOPE,
             "state": state,
             "code_challenge": challenge,
             "code_challenge_method": "S256",
         }
+        if approve:
+            query["prompt"] = "none"  # the person has just signed in: Keycloak answers without a page
         return f"{self._public}/auth?{urlencode(query)}"
 
     def exchange(self, code: str, verifier: str) -> LoginTokens:
