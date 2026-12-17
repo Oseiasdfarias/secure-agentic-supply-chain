@@ -139,3 +139,15 @@ def test_only_approve_or_reject(decision):
     with pytest.raises(ValueError, match="decision"):
         DecideApproval(login, gateway)(session, "a1", decision)
     assert gateway.calls == []
+
+
+def test_tokens_of_expired_sessions_are_dropped_at_the_next_sign_in():
+    from supplychain.bff.application.errors import LoginExpiredError
+    from supplychain.bff.application.sessions import SESSION_TTL_SECONDS
+
+    login, _, _, clock = make()
+    old = sign_in(login, "sergio-code")
+    clock.now += SESSION_TTL_SECONDS + 1  # the session is gone; its refresh token must not linger
+    sign_in(login, "ana-code")
+    with pytest.raises(LoginExpiredError):
+        login.credentials(old)

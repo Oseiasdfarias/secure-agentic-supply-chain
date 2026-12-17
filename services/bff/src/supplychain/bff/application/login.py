@@ -82,6 +82,9 @@ class Login:
             raise LoginFailedError
         session = self._sessions.start(persona, principal.subject)
         with self._lock:
+            # sessions that expired or were evicted take their tokens with them (no lingering refresh tokens)
+            for gone in [sid for sid in self._tokens if self._sessions.get(sid) is None]:
+                del self._tokens[gone]
             self._tokens[session.id] = (tokens, self._clock() + tokens.expires_in)
         audit.info("sign-in of %s as %s", principal.subject, persona.value)
         return session
