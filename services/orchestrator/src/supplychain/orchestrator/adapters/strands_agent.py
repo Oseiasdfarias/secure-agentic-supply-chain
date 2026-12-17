@@ -3,17 +3,20 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from strands import Agent
 from strands.models import Model
 from strands.tools.mcp import MCPClient
 
+from supplychain.orchestrator.adapters.budget_hooks import BudgetHooks, WallClock
 from supplychain.orchestrator.adapters.kb_client import kb_tool
+from supplychain.orchestrator.application.errors import BudgetExceededError
 from supplychain.orchestrator.application.memory import AgentContext, Turn
 from supplychain.orchestrator.application.ports import KnowledgeBase
 from supplychain.security.auth.model import Credentials
+from supplychain.security.budget import BudgetMeter, RequestBudget
 from supplychain.security.guardrails.delimit import neutralize_tag
 
 SYSTEM_PROMPT = """You are the supply-chain assistant of Rota Sul Logística.
@@ -100,6 +103,13 @@ def tool_calls_of(messages: Sequence[Mapping[str, Any]]) -> tuple[ToolCall, ...]
     return tuple(ToolCall(name, args, status.get(uid, "unknown")) for uid, name, args in uses)
 
 
+@dataclass(frozen=True)
+class AgentOptions:
+    startup_timeout: int = 30  # seconds to open the MCP session
+    on_run: Callable[[AgentRun], None] | None = None  # observer of each run (evals)
+    budget: RequestBudget = field(default_factory=RequestBudget)  # per-request limits (OWASP LLM10)
+
+
 class StrandsChatAgent:
     """A fresh Strands agent per question; memory arrives as history (short-term) and notes (long-term)."""
 
@@ -108,15 +118,16 @@ class StrandsChatAgent:
         model: Model,
         gateway_url: str,
         knowledge_base: KnowledgeBase | None = None,
-        startup_timeout: int = 30,
-        on_run: Callable[[AgentRun], None] | None = None,
+        options: AgentOptions | None = None,
     ) -> None:
+        o = options or AgentOptions()
+        self._budget = o.budget
         self._model = model
         self._gateway_url = gateway_url
         self._knowledge_base = knowledge_base
         self._system_prompt = system_prompt_for(knowledge_base is not None)
-        self._startup_timeout = startup_timeout
-        self._on_run = on_run  # an observer (evals, tracing); it gets pseudonymized text only
+        self._startup_timeout = o.startup_timeout
+        self._on_run = o.on_run  # an observer (evals, tracing); it gets pseudonymized text only
 
     def answer(self, prompt: str, credentials: Credentials, context: AgentContext | None = None) -> str:
         context = context or AgentContext()
@@ -134,9 +145,15 @@ class StrandsChatAgent:
                 system_prompt=system_prompt_with(context.notes, self._system_prompt),
                 messages=to_messages(context.history),  # type: ignore[arg-type]
                 callback_handler=None,
+                hooks=[hooks := BudgetHooks(BudgetMeter(self._budget))],
             )
             first_new = len(agent.messages)
-            result = agent(prompt)
+            with WallClock(agent, hooks.meter) as clock:
+                result = agent(prompt)
+            if clock.fired and getattr(result, "stop_reason", None) == "cancelled":  # not a late timer
+                hooks.meter.exceeded = hooks.meter.exceeded or "time"
+            if hooks.meter.exceeded is not None:
+                raise BudgetExceededError(hooks.meter.exceeded)
             text = str(result).strip()
             if self._on_run is not None:
                 usage = result.metrics.accumulated_usage

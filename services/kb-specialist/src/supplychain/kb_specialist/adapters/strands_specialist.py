@@ -7,8 +7,10 @@ from strands import Agent, tool
 from strands.models import Model
 from strands.tools.decorator import DecoratedFunctionTool
 
+from supplychain.kb_specialist.adapters.budget_hooks import SpecialistBudget
 from supplychain.kb_specialist.application.errors import KnowledgeBaseUnavailableError
 from supplychain.kb_specialist.application.search import SearchKnowledgeBase
+from supplychain.security.budget import RequestBudget
 
 SPECIALIST_PROMPT = """You are the knowledge-base specialist of Rota Sul Logística.
 Answer questions about company documents (policies, procedures, contracts, manuals) using only the
@@ -46,7 +48,11 @@ def search_tool(search: SearchKnowledgeBase) -> DecoratedFunctionTool[..., str]:
     return search_knowledge_base
 
 
-def make_specialist(model: Model, search: SearchKnowledgeBase) -> Agent:
+def make_specialist(model: Model, search: SearchKnowledgeBase, budget: RequestBudget | None = None) -> Agent:
     return Agent(
-        model=model, tools=[search_tool(search)], system_prompt=SPECIALIST_PROMPT, callback_handler=None
+        model=model,
+        tools=[search_tool(search)],
+        system_prompt=SPECIALIST_PROMPT,
+        callback_handler=None,
+        hooks=[SpecialistBudget(budget or RequestBudget(max_tool_calls=4, max_tokens=8_000))],
     )

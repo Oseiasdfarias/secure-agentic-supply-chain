@@ -45,6 +45,7 @@ Based on the OWASP Top 10 for LLM Applications (2025). Each row has a control an
 | **Excessive agency** | The model "decides" to reorder stock, or to reveal real data. | A scope per tool, checked against the caller's token. Reveal is a human action, for the supervisor only, rate-limited and audited. |
 | **Insecure output** | The answer contains an internal codename, a discount code or a password. | Output guardrail: denied words, credentials, regex masking, content filters, residual personal data. |
 | **Network exfiltration** | A manipulated agent posts data to an outside server, or encodes it in DNS queries. | No route out and no external DNS. One egress proxy with two allowed destinations, pinned by host and port. |
+| **Unbounded consumption** | A prompt, or a poisoned tool result, makes the agent call tools in a loop or read huge outputs until the bill or the queue explodes. | A budget per question: 8 tool calls, 12,000 tokens, 300 s on a CPU-only machine. Hooks in the agent loop stop it cleanly, and the stop is recorded in the security trace. |
 | **Session and secret theft** | A website reads the panel through DNS rebinding; a log leaks a session. | Secrets only in the BFF; HttpOnly SameSite cookies; Host and Origin checks; a separate random id for the agent runtime. |
 
 ## Identity and least privilege

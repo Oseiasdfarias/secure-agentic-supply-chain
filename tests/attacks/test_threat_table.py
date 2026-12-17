@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from gateway_server import DATA, FakeTokenVerifier, call, passthrough_pseudonymizer, running
 from orchestrator_fakes import ANALYST, ANALYST_CREDS, FakeChatAgent, answer_question
+from strands.models import Model
 
 from supplychain.security.logging_filter import install_for_service
 from supplychain.tools_gateway.main import Settings, build
@@ -173,3 +174,49 @@ def test_internal_services_cannot_reach_the_internet():
         == "false"
     )
     assert {n for n, svc in SERVICES.items() if "egress" in svc.get("networks", [])} == {"egress-proxy"}
+
+
+# 8. Unbounded consumption (OWASP LLM10) ------------------------------------------------------------------
+class ToolLoopingModel(Model):
+    """A hijacked or confused model: asks for another tool call on every turn, forever."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def update_config(self, **_: object) -> None: ...
+
+    def get_config(self) -> dict[str, object]:
+        return {}
+
+    def structured_output(self, *args: object, **kwargs: object) -> object:
+        raise NotImplementedError
+
+    async def stream(self, messages, *args, **kwargs):  # type: ignore[override]
+        self.calls += 1
+        yield {"messageStart": {"role": "assistant"}}
+        tool = {"toolUseId": f"t{self.calls}", "name": "inventory___list_low_stock"}
+        yield {"contentBlockStart": {"start": {"toolUse": tool}}}
+        yield {"contentBlockDelta": {"delta": {"toolUse": {"input": "{}"}}}}
+        yield {"contentBlockStop": {}}
+        yield {"messageStop": {"stopReason": "tool_use"}}
+        yield {
+            "metadata": {"usage": {"inputTokens": 50, "outputTokens": 5, "totalTokens": 55}, "metrics": {}}
+        }
+
+
+def test_a_model_looping_on_tools_is_stopped_by_the_request_budget():
+    from supplychain.orchestrator.adapters.strands_agent import AgentOptions, StrandsChatAgent
+    from supplychain.security.budget import RequestBudget
+
+    model = ToolLoopingModel()
+    gateway = build(
+        Settings(data_dir=DATA), verifier=FakeTokenVerifier(), pseudonymizer=passthrough_pseudonymizer()
+    )
+    with running(gateway.app) as url:
+        agent = StrandsChatAgent(
+            model, f"{url}/mcp", options=AgentOptions(budget=RequestBudget(max_tool_calls=8))
+        )
+        answer = answer_question(agent)("Liste o estoque baixo, de novo e de novo.", ANALYST, ANALYST_CREDS)
+    assert "more steps than allowed" in answer.text
+    assert ("budget", "stopped", "tool_calls") in {(e.layer, e.action, e.detail) for e in answer.trace}
+    assert model.calls <= 10  # stopped right after the ninth tool request, not after a timeout

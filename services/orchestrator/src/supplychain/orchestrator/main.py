@@ -20,11 +20,17 @@ from supplychain.orchestrator.adapters.kb_client import A2AKnowledgeBase
 from supplychain.orchestrator.adapters.llm_extractor import LlmMemoryExtractor
 from supplychain.orchestrator.adapters.models import ModelSettings, make_model
 from supplychain.orchestrator.adapters.sqlite_memory import SqliteMemoryStore
-from supplychain.orchestrator.adapters.strands_agent import StrandsChatAgent
+from supplychain.orchestrator.adapters.strands_agent import AgentOptions, StrandsChatAgent
 from supplychain.orchestrator.application.memory import ConversationMemory, ExtractMemories, PurgeMemory
 from supplychain.orchestrator.application.use_cases import AnswerQuestion
 from supplychain.security.auth.jwks import JwksTokenVerifier
 from supplychain.security.auth.ports import TokenVerifier
+from supplychain.security.budget import (
+    DEFAULT_MAX_SECONDS,
+    DEFAULT_MAX_TOKENS,
+    DEFAULT_MAX_TOOL_CALLS,
+    RequestBudget,
+)
 from supplychain.security.guardrails.content import LexiconContentClassifier
 from supplychain.security.guardrails.injection import HeuristicInjectionDetector
 from supplychain.security.guardrails.judge import compose
@@ -84,6 +90,10 @@ class Settings(BaseSettings):
     langfuse_public_key: str = ""
     langfuse_secret_key: SecretStr = SecretStr("")
     trace_content: str = "off"
+    # Request budget (P05, ADR 0017, OWASP LLM10): per question, across the whole agent loop
+    budget_max_tool_calls: int = DEFAULT_MAX_TOOL_CALLS
+    budget_max_tokens: int = DEFAULT_MAX_TOKENS
+    budget_max_seconds: float = DEFAULT_MAX_SECONDS
 
 
 def model_settings(s: Settings) -> ModelSettings:
@@ -168,7 +178,8 @@ def create_app(
     inbound, outbound = make_guardrails(s)
     memory, scheduler, purge = make_memory(s, model, pseudonymizer, outbound)
     kb = A2AKnowledgeBase(s.kb_specialist_url, timeout=s.request_timeout) if s.kb_specialist_url else None
-    agent = StrandsChatAgent(model, s.gateway_url, knowledge_base=kb)
+    budget = RequestBudget(s.budget_max_tool_calls, s.budget_max_tokens, s.budget_max_seconds)
+    agent = StrandsChatAgent(model, s.gateway_url, knowledge_base=kb, options=AgentOptions(budget=budget))
     answer = AnswerQuestion(agent, pseudonymizer, (inbound, outbound), memory=memory)
     app = build_app(answer, verifier, purge)
     app.state.memory_scheduler = scheduler  # tests flush pending extractions; shutdown could too

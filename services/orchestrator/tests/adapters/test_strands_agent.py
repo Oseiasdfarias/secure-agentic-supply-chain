@@ -2,14 +2,16 @@ import pytest
 from orchestrator_fakes import answer_question
 from strands.models.ollama import OllamaModel
 
-from supplychain.orchestrator.adapters.strands_agent import SYSTEM_PROMPT, StrandsChatAgent
+from supplychain.orchestrator.adapters.strands_agent import SYSTEM_PROMPT, AgentOptions, StrandsChatAgent
 from supplychain.orchestrator.application.errors import AgentUnavailableError
 from supplychain.security.auth.model import READ, Credentials, Principal
 
 
 def test_unreachable_gateway_becomes_agent_unavailable():
     agent = StrandsChatAgent(
-        OllamaModel("http://127.0.0.1:1", model_id="none"), "http://127.0.0.1:1/mcp", startup_timeout=2
+        OllamaModel("http://127.0.0.1:1", model_id="none"),
+        "http://127.0.0.1:1/mcp",
+        options=AgentOptions(startup_timeout=2),
     )
     with pytest.raises(AgentUnavailableError):
         answer_question(agent)("hello", Principal("analyst-client", frozenset({READ})), Credentials("t"))

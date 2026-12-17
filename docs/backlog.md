@@ -18,7 +18,7 @@ bem. As pendências abaixo atacam principalmente isso.
 | P02 | [Observabilidade com OpenTelemetry (GenAI)](#p02-observabilidade-com-opentelemetry-genai) | Operação | **Feita** (2026-12-17) | — |
 | P03 | [Guardrails com modelo, medidos contra a heurística](#p03-guardrails-com-modelo-medidos-contra-a-heurística) | Segurança | **Feita** (2026-12-16) | P01 |
 | P04 | [Human-in-the-loop nas ações de escrita](#p04-human-in-the-loop-nas-ações-de-escrita) | Agência | Alta | — |
-| P05 | [Limites de consumo por requisição (OWASP LLM10)](#p05-limites-de-consumo-por-requisição-owasp-llm10) | Segurança / custo | Alta | P02 ajuda |
+| P05 | [Limites de consumo por requisição (OWASP LLM10)](#p05-limites-de-consumo-por-requisição-owasp-llm10) | Segurança / custo | **Feita** (2026-12-17) | P02 ajuda |
 | P06 | [Resiliência: retry, circuit breaker e fallback de modelo](#p06-resiliência-retry-circuit-breaker-e-fallback-de-modelo) | Operação | Média | P11 ajuda |
 | P07 | [Streaming da resposta até o painel](#p07-streaming-da-resposta-até-o-painel) | Experiência | Média | — |
 | P08 | [Memória de longo prazo semântica](#p08-memória-de-longo-prazo-semântica) | Memória | Média | P01 |
@@ -140,6 +140,8 @@ modelo. A única ação humana no sistema é o *reveal* do supervisor.
 a aprovação de uma pessoa, e a aprovação aparece no security trace e no log de auditoria.
 
 ## P05 Limites de consumo por requisição (OWASP LLM10)
+
+> **Feita em 2026-12-17.** Decisão em [ADR 0017](adr/0017-request-budget.md); como foi feito no [diário M10 · 05](journal/m10/05-request-budget.md). Orçamento por pergunta (8 ferramentas, 12.000 tokens, 300 s em CPU) aplicado por hooks do Strands, com parada limpa e evento no security trace; teste de ataque com modelo em loop; nova linha na tabela de ameaças. O texto abaixo é o diagnóstico original.
 
 **Hoje.** Não há limite de iterações do loop do agente, de chamadas de ferramenta, de tokens ou de tempo
 total por pergunta. Os timeouts são longos: 120 s para o modelo e 300 s para o A2A

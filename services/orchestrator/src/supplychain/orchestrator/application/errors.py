@@ -11,3 +11,11 @@ class InvalidPromptError(OrchestratorError):
 
 class AgentUnavailableError(OrchestratorError):
     pass
+
+
+class BudgetExceededError(OrchestratorError):
+    """The agent loop crossed its per-request budget; ``reason`` is tool_calls, tokens or time."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"request budget exceeded: {reason}")
+        self.reason = reason

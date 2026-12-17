@@ -45,6 +45,7 @@ Baseado no OWASP Top 10 for LLM Applications (2025). Cada linha tem um controle 
 | **Agência excessiva** | O modelo "decide" pedir reposição de estoque, ou revelar dados reais. | Um escopo por ferramenta, conferido contra o token de quem perguntou. Revelar é uma ação humana, só do supervisor, com limite de taxa e auditoria. |
 | **Saída insegura** | A resposta contém um codinome interno, um código de desconto ou uma senha. | Guardrail de saída: palavras proibidas, credenciais, mascaramento por regex, filtros de conteúdo, dados pessoais restantes. |
 | **Exfiltração pela rede** | Um agente manipulado envia dados para um servidor externo, ou os codifica em consultas DNS. | Nenhuma rota de saída e nenhum DNS externo. Um proxy de saída com dois destinos permitidos, fixados por host e porta. |
+| **Consumo sem limite** | Um prompt, ou o resultado envenenado de uma ferramenta, faz o agente chamar ferramentas em loop ou ler saídas enormes até a conta ou a fila estourar. | Um orçamento por pergunta: 8 chamadas de ferramenta, 12.000 tokens, 300 s numa máquina só com CPU. Hooks no loop do agente param a execução de forma limpa, e a parada fica registrada no security trace. |
 | **Roubo de sessão e de segredos** | Um site lê o painel por DNS rebinding; um log vaza uma sessão. | Segredos só no BFF; cookies HttpOnly e SameSite; verificação de Host e Origin; um id aleatório separado para o runtime do agente. |
 
 ## Identidade e menor privilégio

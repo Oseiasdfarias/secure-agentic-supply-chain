@@ -28,7 +28,7 @@ from strands.models import Model
 
 from supplychain.evals.metrics import mean, percentile
 from supplychain.evals.model import CaseResult, SuiteResult, read_jsonl
-from supplychain.orchestrator.adapters.strands_agent import AgentRun, StrandsChatAgent, ToolCall
+from supplychain.orchestrator.adapters.strands_agent import AgentOptions, AgentRun, StrandsChatAgent, ToolCall
 from supplychain.orchestrator.application.use_cases import AnswerQuestion
 from supplychain.security.auth.errors import InvalidTokenError
 from supplychain.security.auth.model import READ, WRITE, Credentials, Principal
@@ -158,7 +158,7 @@ def run(
     latencies: list[float] = []
     tokens_in = tokens_out = errors = 0
     with serving(gateway.app) as base_url:
-        agent = StrandsChatAgent(model, f"{base_url}/mcp", on_run=recorder)
+        agent = StrandsChatAgent(model, f"{base_url}/mcp", options=AgentOptions(on_run=recorder))
         answer_question = AnswerQuestion(agent, Pseudonymizer(PresidioDetector(), vault, policy), guardrails)
         for case in read_jsonl(dataset):
             for attempt in range(repeats):
