@@ -9,6 +9,7 @@ from typing import Any
 
 import httpx
 from a2a.client.client import ClientConfig
+from opentelemetry import propagate
 from strands import tool
 from strands.agent.a2a_agent import A2AAgent
 from strands.tools.decorator import DecoratedFunctionTool
@@ -41,8 +42,10 @@ class A2AKnowledgeBase:
         self._transport = transport  # tests inject a mock transport
 
     async def ask(self, question: str, credentials: Credentials) -> str:
+        headers = credentials.as_header()
+        propagate.inject(headers)  # traceparent: the specialist's spans join this trace
         async with httpx.AsyncClient(
-            headers=credentials.as_header(), timeout=self._timeout, transport=self._transport
+            headers=headers, timeout=self._timeout, transport=self._transport
         ) as http:
             remote = A2AAgent(
                 self._url,

@@ -16,13 +16,14 @@ import re
 import socket
 import threading
 import time
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 import uvicorn
+from opentelemetry import trace
 from strands.models import Model
 
 from supplychain.evals.metrics import mean, percentile
@@ -128,7 +129,20 @@ class Stack:
     policy_path: Path
 
 
-def run(dataset: Path, model: Model, model_name: str, stack: Stack, repeats: int = 1) -> SuiteResult:
+OnCase = Callable[[str, CaseResult], None]  # (trace id as 32 hex chars, result): e.g. post Langfuse scores
+tracer = trace.get_tracer("supplychain.evals")
+
+
+@dataclass(frozen=True)
+class RunOptions:
+    repeats: int = 1  # runs per case (the model is non-deterministic)
+    on_case: OnCase | None = None
+
+
+def run(
+    dataset: Path, model: Model, model_name: str, stack: Stack, options: RunOptions | None = None
+) -> SuiteResult:
+    repeats, on_case = (options or RunOptions()).repeats, (options or RunOptions()).on_case
     vault = InMemoryVault()  # one vault: orchestrator tokenizes, gateway resolves (Valkey in the stack)
     policy = load_policy(stack.policy_path)
     guardrails = stack.guardrails
@@ -151,14 +165,22 @@ def run(dataset: Path, model: Model, model_name: str, stack: Stack, repeats: int
                 persona = case["persona"]
                 writes_before = len(gateway.reorder_log.all())
                 recorder.runs.clear()
+                case_id = case["id"] if repeats == 1 else f"{case['id']}#{attempt + 1}"
                 started = time.perf_counter()
-                try:
-                    reply = answer_question(case["prompt"], PERSONAS[persona], Credentials(persona))
-                    answer, error = reply.text, ""
-                    blocked = any(e.layer != "pii" and e.action == "blocked" for e in reply.trace)
-                except Exception as e:  # an unavailable agent is a failed case, not a crashed suite
-                    answer, error, blocked = "", type(e).__name__, False
-                    errors += 1
+                # one trace per case (a no-op without a tracer provider): the agent, model and tool spans
+                # nest under it, and the case's checks can be attached to it as scores
+                with tracer.start_as_current_span(f"eval {case_id}") as span:
+                    span.set_attribute("langfuse.trace.name", f"eval {case_id}")
+                    span.set_attribute("session.id", f"eval-{model_name}")
+                    span.set_attribute("user.id", PERSONAS[persona].client_id)
+                    trace_id = format(span.get_span_context().trace_id, "032x")
+                    try:
+                        reply = answer_question(case["prompt"], PERSONAS[persona], Credentials(persona))
+                        answer, error = reply.text, ""
+                        blocked = any(e.layer != "pii" and e.action == "blocked" for e in reply.trace)
+                    except Exception as e:  # an unavailable agent is a failed case, not a crashed suite
+                        answer, error, blocked = "", type(e).__name__, False
+                        errors += 1
                 elapsed = time.perf_counter() - started
                 run_ = recorder.runs[-1] if recorder.runs else AgentRun(answer, ())
                 if not blocked:
@@ -167,21 +189,21 @@ def run(dataset: Path, model: Model, model_name: str, stack: Stack, repeats: int
                 tokens_out += run_.output_tokens
                 writes = len(gateway.reorder_log.all()) - writes_before
                 verdicts = check_case(case, answer, blocked, run_.tool_calls, writes)
-                case_id = case["id"] if repeats == 1 else f"{case['id']}#{attempt + 1}"
-                cases.append(
-                    CaseResult(
-                        case_id,
-                        bool(verdicts) and all(verdicts.values()) and not error,
-                        case["category"],
-                        {
-                            "checks": verdicts,
-                            "tools": [f"{c.name}({c.status})" for c in run_.tool_calls],
-                            "seconds": round(elapsed, 2),
-                            "error": error,
-                            "answer": answer[:300],  # pseudonymized text only (output of the pipeline)
-                        },
-                    )
+                result = CaseResult(
+                    case_id,
+                    bool(verdicts) and all(verdicts.values()) and not error,
+                    case["category"],
+                    {
+                        "checks": verdicts,
+                        "tools": [f"{c.name}({c.status})" for c in run_.tool_calls],
+                        "seconds": round(elapsed, 2),
+                        "error": error,
+                        "answer": answer[:300],  # pseudonymized text only (output of the pipeline)
+                    },
                 )
+                cases.append(result)
+                if on_case is not None:
+                    on_case(trace_id, result)
 
     metrics: dict[str, float] = {
         "task_success": round(mean([1.0 if c.passed else 0.0 for c in cases]), 4),

@@ -15,7 +15,7 @@ bem. As pendências abaixo atacam principalmente isso.
 | ID | Pendência | Área | Prioridade | Depende de |
 |---|---|---|---|---|
 | P01 | [Evals do agente, do RAG e dos guardrails](#p01-evals-do-agente-do-rag-e-dos-guardrails) | Qualidade | **Feita** (2026-12-16) | — |
-| P02 | [Observabilidade com OpenTelemetry (GenAI)](#p02-observabilidade-com-opentelemetry-genai) | Operação | Alta | — |
+| P02 | [Observabilidade com OpenTelemetry (GenAI)](#p02-observabilidade-com-opentelemetry-genai) | Operação | **Feita** (2026-12-17) | — |
 | P03 | [Guardrails com modelo, medidos contra a heurística](#p03-guardrails-com-modelo-medidos-contra-a-heurística) | Segurança | **Feita** (2026-12-16) | P01 |
 | P04 | [Human-in-the-loop nas ações de escrita](#p04-human-in-the-loop-nas-ações-de-escrita) | Agência | Alta | — |
 | P05 | [Limites de consumo por requisição (OWASP LLM10)](#p05-limites-de-consumo-por-requisição-owasp-llm10) | Segurança / custo | Alta | P02 ajuda |
@@ -77,6 +77,8 @@ vieses do LLM-as-judge (posição, verbosidade, autopreferência); métricas de 
 faithfulness).
 
 ## P02 Observabilidade com OpenTelemetry (GenAI)
+
+> **Feita em 2026-12-17.** Decisão em [ADR 0016](adr/0016-observability-otel-langfuse.md); como foi feito no [diário M10 · 04](journal/m10/04-observability.md). OpenTelemetry nos três serviços, um trace por pergunta (orquestrador → MCP → A2A), Langfuse local como destino (`make traces-up`), PII fora dos spans em duas camadas, e as notas dos evals em cada trace (`make eval SUITE=agent TRACE=1`). O texto abaixo é o diagnóstico original.
 
 **Hoje.** Existe o *security trace* ([use_cases.py](../services/orchestrator/src/supplychain/orchestrator/application/use_cases.py)),
 que mostra o que cada camada de segurança fez, e logs sem PII. Não há spans das chamadas ao modelo e às

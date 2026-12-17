@@ -74,3 +74,21 @@ def test_the_token_only_goes_to_the_configured_origin():
     assert same_origin("http://kb-specialist:9000", "http://kb-specialist:9000/a2a")
     assert not same_origin("http://kb-specialist:9000/", "http://evil.example:9000/")
     assert not same_origin("http://kb-specialist:9000/", "https://kb-specialist:9000/")
+
+
+def test_a2a_client_sends_traceparent_inside_an_active_span():
+    from opentelemetry.sdk.trace import TracerProvider
+
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers.get("traceparent"))
+        return httpx.Response(503)
+
+    tracer = TracerProvider().get_tracer("test")
+    kb = A2AKnowledgeBase("http://kb.local/", transport=httpx.MockTransport(handler))
+    with tracer.start_as_current_span("answer_question") as span, contextlib.suppress(Exception):
+        asyncio.run(kb.ask("x", Credentials("analyst-token")))
+    trace_id = format(span.get_span_context().trace_id, "032x")
+    assert seen
+    assert all(h is not None and h.split("-")[1] == trace_id for h in seen)

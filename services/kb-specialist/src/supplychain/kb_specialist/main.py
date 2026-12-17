@@ -41,6 +41,7 @@ from supplychain.security.pii.policy import Action, DataPolicy
 from supplychain.security.pii.presidio_detector import PresidioDetector
 from supplychain.security.pii.service import Pseudonymizer
 from supplychain.security.pii.vaults import InMemoryVault
+from supplychain.security.telemetry import TelemetrySettings, TraceContextMiddleware, setup_tracing
 
 PUBLIC_PATHS = ("/.well-known/agent-card.json", "/ping")
 SKILL = AgentSkill(
@@ -71,6 +72,12 @@ class Settings(BaseSettings):
     allowed_clients: str = "analyst-client,supervisor-client"
     guardrail_policy_path: Path = Path("policy/guardrail.yaml")
     kb_documents_path: Path = Path("data/kb")
+    # Observability (P02, ADR 0016): empty endpoint = no export
+    otel_exporter_otlp_endpoint: str = ""
+    otel_exporter_otlp_headers: SecretStr = SecretStr("")
+    langfuse_public_key: str = ""
+    langfuse_secret_key: SecretStr = SecretStr("")
+    trace_content: str = "off"
 
 
 def output_guardrail(s: Settings) -> GuardrailPipeline:
@@ -106,9 +113,20 @@ async def ping(request: Request) -> JSONResponse:
     return JSONResponse({"status": "Healthy"})
 
 
+def telemetry_settings(s: Settings) -> TelemetrySettings:
+    return TelemetrySettings(
+        endpoint=s.otel_exporter_otlp_endpoint,
+        headers=s.otel_exporter_otlp_headers.get_secret_value(),
+        langfuse_public_key=s.langfuse_public_key,
+        langfuse_secret_key=s.langfuse_secret_key.get_secret_value(),
+        content=s.trace_content,
+    )
+
+
 def create_app(settings: Settings | None = None, verifier: TokenVerifier | None = None) -> Starlette:
     s = settings or Settings()
     install_for_service()
+    setup_tracing("kb-specialist", telemetry_settings(s))  # no-op without an endpoint
     clients = frozenset(c.strip() for c in s.allowed_clients.split(",") if c.strip())
     verifier = verifier or JwksTokenVerifier(s.keycloak_issuer, s.keycloak_jwks_url, clients)
     store, embedder = store_and_embedder(s)
@@ -143,4 +161,5 @@ def create_app(settings: Settings | None = None, verifier: TokenVerifier | None 
     app.add_middleware(
         BearerAuthMiddleware, verifier=verifier, protected_paths=None, public_paths=PUBLIC_PATHS
     )
+    app.add_middleware(TraceContextMiddleware, span_name="a2a.request")  # outermost: joins the caller's trace
     return app

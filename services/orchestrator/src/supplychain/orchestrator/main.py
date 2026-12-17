@@ -38,6 +38,7 @@ from supplychain.security.pii.presidio_detector import PresidioDetector
 from supplychain.security.pii.service import Pseudonymizer
 from supplychain.security.pii.valkey_vault import ValkeyVault, ValkeyVaultSettings
 from supplychain.security.pii.yaml_policy import load_policy
+from supplychain.security.telemetry import TelemetrySettings, setup_tracing
 
 
 class Settings(BaseSettings):
@@ -76,6 +77,13 @@ class Settings(BaseSettings):
     # Knowledge base (lab challenge D): the kb-specialist's A2A URL (KB_SPECIALIST_RUNTIME_ARN in the lab);
     # empty turns delegation off
     kb_specialist_url: str = "http://127.0.0.1:9000/"
+    # Observability (P02, ADR 0016): OTLP/HTTP endpoint (Langfuse: http://localhost:3100/api/public/otel);
+    # empty = no export. TRACE_CONTENT=off keeps message text out of spans; pseudonymized lets it in.
+    otel_exporter_otlp_endpoint: str = ""
+    otel_exporter_otlp_headers: SecretStr = SecretStr("")
+    langfuse_public_key: str = ""
+    langfuse_secret_key: SecretStr = SecretStr("")
+    trace_content: str = "off"
 
 
 def model_settings(s: Settings) -> ModelSettings:
@@ -135,6 +143,16 @@ def make_memory(
     return ConversationMemory(store, scheduler), scheduler, PurgeMemory(store)
 
 
+def telemetry_settings(s: Settings) -> TelemetrySettings:
+    return TelemetrySettings(
+        endpoint=s.otel_exporter_otlp_endpoint,
+        headers=s.otel_exporter_otlp_headers.get_secret_value(),
+        langfuse_public_key=s.langfuse_public_key,
+        langfuse_secret_key=s.langfuse_secret_key.get_secret_value(),
+        content=s.trace_content,
+    )
+
+
 def create_app(
     settings: Settings | None = None,
     verifier: TokenVerifier | None = None,
@@ -142,6 +160,7 @@ def create_app(
 ) -> BedrockAgentCoreApp:
     s = settings or Settings()
     install_for_service()  # no personal data in log lines (messages, args, tracebacks)
+    setup_tracing("orchestrator", telemetry_settings(s))  # no-op without an endpoint
     clients = frozenset(c.strip() for c in s.allowed_clients.split(",") if c.strip())
     verifier = verifier or JwksTokenVerifier(s.keycloak_issuer, s.keycloak_jwks_url, clients)
     model = make_model(model_settings(s))

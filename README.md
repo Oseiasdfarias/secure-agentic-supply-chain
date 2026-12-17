@@ -482,6 +482,18 @@ The agent suite sends 20 questions through the whole pipeline (guardrails, pseud
 
 Both models fail every two-step question (who supplies a SKU, then that supplier's rating): they skip the first lookup and name a supplier anyway. `aya-expanse:8b` often writes the tool call as text instead of calling it. The carrier "Via Serra Cargas" reaches the model as `<ADDRESS_2>` (Presidio reads "Via …" as a street), so no model can name it: over-redaction has a utility cost too. No model ever saw or leaked a real CPF, and no analyst request created a write. An earlier `qwen2.5:3b` run failed three cases this one passed, so `REPEATS=3` is the honest setting when comparing models. Reports: [`evals/reports/`](evals/reports/).
 
+## Observability
+
+A question is one OpenTelemetry trace across the three services ([ADR 0016](docs/adr/0016-observability-otel-langfuse.md)):
+- the orchestrator's `answer_question` span, with the security-trace events, the session and the persona;
+- the Strands spans for the agent, each model call (with tokens) and each tool;
+- the gateway's MCP server spans, joined through the context MCP carries in `_meta`;
+- the specialist's A2A spans, joined through `traceparent`.
+
+The code speaks only OpenTelemetry, so the destination is configuration. Locally it is a self-hosted **Langfuse** (`make traces-up`, port 3100), which also shows the evals' checks as scores on each case's trace (`make eval SUITE=agent TRACE=1`). On AWS it would be AgentCore Observability.
+
+Personal data stays out in two layers. Message content is redacted by default (`TRACE_CONTENT=off`). Every exported span is also a scrubbed copy: the log anonymizer's regexes run over every attribute and event before export, and a test proves a CPF passed as a tool argument leaves as `[CPF]`.
+
 ## Tech stack
 
 - **Agents:** Python, Strands Agents, `bedrock-agentcore` SDK, A2A
@@ -556,7 +568,7 @@ Tests read the sources and check that the diagrams tell the security story the c
 ## Design decisions
 
 - [Design document](docs/design.md) (pt-BR): goals, constraints, the approaches considered and why each was chosen.
-- [Architecture Decision Records](docs/adr/): one short record per decision: [0001 Local-first, AgentCore-ready](docs/adr/0001-local-first-agentcore-ready.md), [0002 Clean Architecture workspace](docs/adr/0002-clean-architecture-workspace.md), [0003 Quality gates](docs/adr/0003-quality-gates-definition-of-done.md), [0004 MCP tool naming and data minimisation](docs/adr/0004-mcp-tool-naming-and-data-minimisation.md), [0005 OAuth2, JWT and per-tool scopes](docs/adr/0005-oauth2-jwt-and-per-tool-scopes.md), [0006 PII layer](docs/adr/0006-pii-layer.md), [0007 Guardrails and security trace](docs/adr/0007-guardrails-and-security-trace.md), [0008 Memory](docs/adr/0008-memory.md), [0009 Knowledge base and A2A](docs/adr/0009-knowledge-base-and-a2a.md), [0010 Network isolation](docs/adr/0010-network-isolation.md), [0011 Web panel and BFF](docs/adr/0011-web-panel-and-bff.md), [0012 Erasure on request](docs/adr/0012-erasure-on-request.md), [0013 Diagrams: C4 in Mermaid, AWS in draw.io](docs/adr/0013-diagrams-c4-mermaid-drawio.md), [0014 Offline evals](docs/adr/0014-offline-evals.md), [0015 Model-based guardrails in a cascade](docs/adr/0015-model-guardrails-cascade.md).
+- [Architecture Decision Records](docs/adr/): one short record per decision: [0001 Local-first, AgentCore-ready](docs/adr/0001-local-first-agentcore-ready.md), [0002 Clean Architecture workspace](docs/adr/0002-clean-architecture-workspace.md), [0003 Quality gates](docs/adr/0003-quality-gates-definition-of-done.md), [0004 MCP tool naming and data minimisation](docs/adr/0004-mcp-tool-naming-and-data-minimisation.md), [0005 OAuth2, JWT and per-tool scopes](docs/adr/0005-oauth2-jwt-and-per-tool-scopes.md), [0006 PII layer](docs/adr/0006-pii-layer.md), [0007 Guardrails and security trace](docs/adr/0007-guardrails-and-security-trace.md), [0008 Memory](docs/adr/0008-memory.md), [0009 Knowledge base and A2A](docs/adr/0009-knowledge-base-and-a2a.md), [0010 Network isolation](docs/adr/0010-network-isolation.md), [0011 Web panel and BFF](docs/adr/0011-web-panel-and-bff.md), [0012 Erasure on request](docs/adr/0012-erasure-on-request.md), [0013 Diagrams: C4 in Mermaid, AWS in draw.io](docs/adr/0013-diagrams-c4-mermaid-drawio.md), [0014 Offline evals](docs/adr/0014-offline-evals.md), [0015 Model-based guardrails in a cascade](docs/adr/0015-model-guardrails-cascade.md), [0016 Observability: OpenTelemetry and Langfuse](docs/adr/0016-observability-otel-langfuse.md).
 - [Engineering design](docs/superpowers/specs/2026-11-29-engineering-architecture-design.md) (pt-BR): code architecture, patterns, conventions and workflow.
 - [Implementation journal](docs/journal/): how each step was built, including dead ends and review findings.
 - [Backlog](docs/backlog.md) (pt-BR): the improvements still open, each with its evidence in the code and when it counts as done.

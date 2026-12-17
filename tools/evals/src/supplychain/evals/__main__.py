@@ -119,7 +119,55 @@ def _agent(args: argparse.Namespace) -> SuiteResult:
     stack = agent.Stack(
         (pipes[Direction.INPUT], pipes[Direction.OUTPUT]), Path("data/generated"), DATA_POLICY
     )
-    return agent.run(DATASETS / "agent.jsonl", model, f"{args.provider}/{name}", stack, repeats=args.repeats)
+    on_case = _langfuse_scores(args) if args.trace else None
+    return agent.run(
+        DATASETS / "agent.jsonl",
+        model,
+        f"{args.provider}/{name}",
+        stack,
+        agent.RunOptions(args.repeats, on_case),
+    )
+
+
+def _dotenv(path: Path = Path(".env")) -> dict[str, str]:
+    """KEY=value lines of .env (make does not export them), overridden by the real environment."""
+    values: dict[str, str] = {}
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if "=" in line and not line.lstrip().startswith("#"):
+                key, value = line.split("=", 1)
+                values[key.strip()] = value.strip()
+    return values | {
+        k: v for k, v in os.environ.items() if k in values or k.startswith(("OTEL_", "LANGFUSE_"))
+    }
+
+
+def _langfuse_scores(args: argparse.Namespace) -> Any:
+    """--trace: export every case's spans to Langfuse and attach its checks as scores (P02)."""
+    import httpx
+
+    from supplychain.evals.langfuse import LangfuseScores
+    from supplychain.security.telemetry import TelemetrySettings, setup_tracing
+
+    env = _dotenv()
+    public, secret = env.get("LANGFUSE_PUBLIC_KEY", ""), env.get("LANGFUSE_SECRET_KEY", "")
+    if not (public and secret):
+        raise SystemExit("--trace needs LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY (scripts/init-env.sh)")
+    settings = TelemetrySettings(
+        endpoint=env.get("OTEL_EXPORTER_OTLP_ENDPOINT") or f"{args.langfuse_url}/api/public/otel",
+        langfuse_public_key=public,
+        langfuse_secret_key=secret,
+        content=env.get("TRACE_CONTENT", "off"),
+    )
+    provider = setup_tracing("evals", settings)
+    scores = LangfuseScores(httpx.Client(base_url=args.langfuse_url, timeout=10), public, secret)
+
+    def on_case(trace_id: str, case: Any) -> None:
+        scores.post_case(trace_id, case)
+        if provider is not None:
+            provider.force_flush()  # the trace must exist before anyone looks at its scores
+
+    return on_case
 
 
 SUITES = {"guardrails": _guardrails, "pii": _pii, "retrieval": _retrieval, "agent": _agent}
@@ -142,6 +190,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--embedding-model", default=os.environ.get("EMBEDDING_MODEL", "bge-m3"))
     parser.add_argument("--guards", choices=[*GUARDS, "all"], default="heuristic", help="guardrails suite")
     parser.add_argument("--judge-model", default=os.environ.get("GUARDRAIL_JUDGE_MODEL", "qwen2.5:3b"))
+    parser.add_argument("--trace", action="store_true", help="agent suite: traces and scores to Langfuse")
+    parser.add_argument("--langfuse-url", default=os.environ.get("LANGFUSE_URL", "http://localhost:3100"))
     args = parser.parse_args(argv)
     if args.suite == "guardrails" and args.guards != "heuristic":
         return _compare(args)

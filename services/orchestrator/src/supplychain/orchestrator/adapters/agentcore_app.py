@@ -12,6 +12,7 @@ from typing import Any
 from bedrock_agentcore.runtime import BedrockAgentCoreApp
 from bedrock_agentcore.runtime.context import RequestContext
 
+from supplychain.orchestrator.adapters.tracing import TracedAnswerQuestion
 from supplychain.orchestrator.application.errors import AgentUnavailableError, InvalidPromptError
 from supplychain.orchestrator.application.memory import InvalidPurgeError, InvalidSessionError, PurgeMemory
 from supplychain.orchestrator.application.use_cases import AnswerQuestion
@@ -58,8 +59,9 @@ def _purge(purge: PurgeMemory, caller: Any, request: Any) -> dict[str, Any]:
 
 
 def build_app(
-    answer: AnswerQuestion, verifier: TokenVerifier, purge: PurgeMemory | None = None
+    use_case: AnswerQuestion, verifier: TokenVerifier, purge: PurgeMemory | None = None
 ) -> BedrockAgentCoreApp:
+    answer = TracedAnswerQuestion(use_case)  # one span per request, continuing the caller's trace
     app = BedrockAgentCoreApp()
     app.add_middleware(BearerAuthMiddleware, verifier=verifier)
 
@@ -75,7 +77,8 @@ def build_app(
             return BAD_REQUEST if not isinstance(payload, dict) else {"error": "empty prompt"}
         try:
             # AgentCore Runtime passes the conversation id in a header; the SDK exposes it as session_id
-            reply = answer(payload.get("prompt", ""), caller, credentials, context.session_id)
+            headers = dict(context.request.headers) if context.request is not None else None
+            reply = answer(payload.get("prompt", ""), caller, credentials, context.session_id, headers)
         except Exception as e:
             known = _error_payload(e)
             if known is None:

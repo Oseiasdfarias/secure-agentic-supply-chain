@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Offline evaluation of the guardrails, the PII detector, the knowledge-base retrieval and the agent (dev tool)."
 requires-python = ">=3.12"
 dependencies = [
-  "supplychain-security[presidio,judge]", "supplychain-orchestrator", "supplychain-tools-gateway",
+  "supplychain-security[presidio,judge,telemetry]", "supplychain-orchestrator", "supplychain-tools-gateway",
   "supplychain-kb-specialist", "pyyaml>=6",
 ]
 

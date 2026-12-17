@@ -20,6 +20,7 @@ from supplychain.security.pii.presidio_detector import PresidioDetector
 from supplychain.security.pii.service import Pseudonymizer
 from supplychain.security.pii.valkey_vault import ValkeyVault, ValkeyVaultSettings
 from supplychain.security.pii.yaml_policy import load_policy
+from supplychain.security.telemetry import TelemetrySettings, setup_tracing
 from supplychain.tools_gateway.adapters.jsonl import Repositories, load_repositories
 from supplychain.tools_gateway.adapters.mcp_auth import McpTokenVerifier, current_principal
 from supplychain.tools_gateway.adapters.mcp_server import build_server
@@ -62,6 +63,12 @@ class Settings(BaseSettings):
     vault_aes_key: SecretStr = SecretStr("")
     pseudonym_ttl_seconds: int = 2_592_000
     policy_path: Path = Path("policy/data-classification.yaml")
+    # Observability (P02, ADR 0016): empty endpoint = no export
+    otel_exporter_otlp_endpoint: str = ""
+    otel_exporter_otlp_headers: SecretStr = SecretStr("")
+    langfuse_public_key: str = ""
+    langfuse_secret_key: SecretStr = SecretStr("")
+    trace_content: str = "off"
 
 
 def _csv(value: str) -> list[str]:
@@ -109,6 +116,16 @@ def _actor() -> str | None:
     return principal.client_id if principal else None
 
 
+def telemetry_settings(s: Settings) -> TelemetrySettings:
+    return TelemetrySettings(
+        endpoint=s.otel_exporter_otlp_endpoint,
+        headers=s.otel_exporter_otlp_headers.get_secret_value(),
+        langfuse_public_key=s.langfuse_public_key,
+        langfuse_secret_key=s.langfuse_secret_key.get_secret_value(),
+        content=s.trace_content,
+    )
+
+
 def build(
     settings: Settings | None = None,
     verifier: TokenVerifier | None = None,
@@ -116,6 +133,7 @@ def build(
 ) -> Gateway:
     s = settings or Settings()
     install_for_service()  # no personal data in log lines (messages, args, tracebacks)
+    setup_tracing("tools-gateway", telemetry_settings(s))  # MCP 2.x opens the server spans itself
     pseudonymizer = pseudonymizer or make_pseudonymizer(s)
     verifier = verifier or JwksTokenVerifier(
         s.keycloak_issuer, s.keycloak_jwks_url, frozenset(_csv(s.allowed_clients))

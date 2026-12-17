@@ -11,7 +11,8 @@ while IFS= read -r line; do
 done < .env.example
 for key in KEYCLOAK_ADMIN_PASSWORD ANALYST_CLIENT_SECRET SUPERVISOR_CLIENT_SECRET \
            VALKEY_ORCHESTRATOR_PASSWORD VALKEY_GATEWAY_PASSWORD VALKEY_BFF_PASSWORD \
-           VALKEY_ERASER_PASSWORD; do
+           VALKEY_ERASER_PASSWORD LANGFUSE_ADMIN_PASSWORD LANGFUSE_NEXTAUTH_SECRET LANGFUSE_SALT \
+           LANGFUSE_DB_PASSWORD LANGFUSE_CLICKHOUSE_PASSWORD LANGFUSE_MINIO_PASSWORD; do
   if grep -qE "^${key}=$" .env; then
     value=$(python3 -c "import secrets; print(secrets.token_urlsafe(24))")
     sed -i "s|^${key}=$|${key}=${value}|" .env
@@ -25,6 +26,16 @@ for key in VAULT_HMAC_KEY VAULT_AES_KEY; do  # 32 random bytes, base64
     echo "generated ${key}"
   fi
 done
+gen() {  # gen KEY python-expression: fill KEY once with the expression's value
+  if grep -qE "^$1=$" .env; then
+    value=$(python3 -c "import secrets, uuid; print($2)")
+    sed -i "s|^$1=$|$1=${value}|" .env
+    echo "generated $1"
+  fi
+}
+gen LANGFUSE_ENCRYPTION_KEY "secrets.token_hex(32)"  # 256-bit, hex, as Langfuse expects
+gen LANGFUSE_PUBLIC_KEY "'pk-lf-' + str(uuid.uuid4())"
+gen LANGFUSE_SECRET_KEY "'sk-lf-' + str(uuid.uuid4())"
 chmod 600 .env  # secrets: readable by the owner only
 
 # Valkey ACL with SHA-256 password hashes (plaintext passwords never reach the ACL file)

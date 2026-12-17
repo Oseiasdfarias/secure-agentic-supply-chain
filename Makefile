@@ -42,7 +42,7 @@ data:
 # Ollama + GUARDRAIL_JUDGE_MODEL). Reports land in evals/reports/ (JSON + Markdown).
 SUITE ?= offline
 eval:
-	uv run python -m supplychain.evals $(SUITE) $(if $(MODEL),--model $(MODEL)) $(if $(REPEATS),--repeats $(REPEATS)) $(if $(GUARDS),--guards $(GUARDS))
+	uv run python -m supplychain.evals $(SUITE) $(if $(MODEL),--model $(MODEL)) $(if $(REPEATS),--repeats $(REPEATS)) $(if $(GUARDS),--guards $(GUARDS)) $(if $(TRACE),--trace)
 
 # the regression gate (thresholds in evals/thresholds.yaml): deterministic suites, as in CI
 eval-check:
@@ -86,4 +86,14 @@ logs:
 token:
 	@scripts/token.sh $(PERSONA)
 
-.PHONY: check lint fmt typecheck test diagrams diagrams-check diagrams-aws data run-tools run-kb ingest run-orchestrator ask integration up host-firewall down logs token eval eval-check
+# Langfuse, the local destination of the OpenTelemetry traces (P02). Only images already on this machine.
+traces-up:
+	scripts/init-env.sh
+	docker compose --env-file .env -f deploy/observability.compose.yaml up -d --wait
+	@echo "Langfuse: http://localhost:3100 (admin@supplychain.local, LANGFUSE_ADMIN_PASSWORD in .env)"
+	@echo "Export: OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:3100/api/public/otel, or: make eval SUITE=agent TRACE=1"
+
+traces-down:
+	docker compose --env-file .env -f deploy/observability.compose.yaml down
+
+.PHONY: traces-up traces-down check lint fmt typecheck test diagrams diagrams-check diagrams-aws data run-tools run-kb ingest run-orchestrator ask integration up host-firewall down logs token eval eval-check

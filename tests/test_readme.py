@@ -47,6 +47,7 @@ def test_readme_sections_in_order():
         "Agents, RAG and memory",
         "Security by design",
         "Evaluation",
+        "Observability",
         "Tech stack",
         "Roadmap",
         "Getting started",
