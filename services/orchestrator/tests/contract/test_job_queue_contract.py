@@ -97,3 +97,12 @@ def test_the_worker_over_this_backend_runs_a_duplicate_once(backend):
     worker.run_once("c1", block_ms=100)
     worker.run_once("c1", block_ms=100)
     assert calls == ["dup"]
+
+
+def test_touch_resets_the_idle_time_of_held_deliveries(backend):
+    queue, _ = backend
+    queue.publish(Job("j1", "s", {}))
+    taken = queue.receive("c1", 10, 100)
+    time.sleep(0.05)
+    queue.touch("c1", taken)
+    assert queue.reclaim("c2", 40, 10) == []  # still held: idle was reset

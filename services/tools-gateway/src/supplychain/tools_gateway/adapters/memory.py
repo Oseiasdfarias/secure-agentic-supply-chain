@@ -59,3 +59,7 @@ class InMemoryPendingActions:
                 return False
             self._decisions[action_id] = (decision, by)
             return True
+
+    def undecide(self, action_id: str) -> None:
+        with self._lock:
+            self._decisions.pop(action_id, None)

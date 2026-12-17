@@ -59,6 +59,12 @@ class ValkeyPendingActions:
             self._client.srem(self._index, action_id)
         return bool(won)
 
+    def undecide(self, action_id: str) -> None:
+        pipe = self._client.pipeline()
+        pipe.delete(self._decision(action_id))
+        pipe.sadd(self._index, action_id)  # pending() prunes it again if it has expired meanwhile
+        pipe.execute()
+
     @property
     def _index(self) -> str:
         return f"{self._prefix}:pending"

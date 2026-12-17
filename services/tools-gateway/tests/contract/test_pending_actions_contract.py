@@ -114,3 +114,13 @@ def test_concurrent_decisions_have_one_winner(store):
     for t in threads:
         t.join()
     assert sorted(wins) == [False] * 5 + [True]
+
+
+def test_undecide_puts_the_action_back_for_a_human(store):
+    actions, clock = store
+    a = action(clock)
+    actions.add(a)
+    assert actions.decide(a.id, Decision.APPROVE, "sergio.supervisor") is True
+    actions.undecide(a.id)
+    assert [p.id for p in actions.pending()] == [a.id]
+    assert actions.decide(a.id, Decision.APPROVE, "sergio.supervisor") is True

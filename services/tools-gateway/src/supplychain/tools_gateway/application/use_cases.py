@@ -219,14 +219,9 @@ class RequestReorder:
         )
         key = _idempotency_key(requested_by, request_key, code.value, qty) if request_key else ""
         if key and self._idempotency is not None:
-            first = self._idempotency.claim(key, action.id)  # claimed before the write: one winner
-            if first is not None:
-                found = self._actions.get(first)
-                audit.info("approval %s: repeated request by %s, nothing new", first, requested_by)
-                if found is not None:
-                    return PendingView.of(found, replayed=True)
-                # the winner has not stored it yet (a concurrent redelivery): same id, same request
-                return PendingView(first, "pending_approval", code.value, qty, requested_by, "", "", True)
+            replay = self._replay(self._idempotency, key, action, now)
+            if replay is not None:
+                return replay
         try:
             self._actions.add(action)
         except Exception:
@@ -235,6 +230,31 @@ class RequestReorder:
             raise
         audit.info("approval %s requested by %s: reorder", action.id, requested_by)
         return PendingView.of(action)
+
+    def _replay(
+        self, idempotency: IdempotencyStore, key: str, action: PendingAction, now: datetime
+    ) -> PendingView | None:
+        """The first request's view if this key was claimed and that action still lives, else None (go on).
+
+        The claim stores the action's id and expiry: the key outlives the action (7 days against 24 hours),
+        so a late retry whose action has expired releases the key and creates a new one."""
+        claim = f"{action.id}|{action.expires_at.isoformat()}"
+        for _ in range(2):  # at most once more, after releasing an expired claim
+            first = idempotency.claim(key, claim)  # claimed before the write: one winner
+            if first is None:
+                return None
+            first_id, _, expires = first.partition("|")
+            found = self._actions.get(first_id)
+            if found is not None:
+                audit.info("approval %s: repeated request by %s, nothing new", first_id, action.requested_by)
+                return PendingView.of(found, replayed=True)
+            if not expires or now < datetime.fromisoformat(expires):
+                # the winner has not stored it yet (a concurrent redelivery): same id, same request
+                sku, qty = str(action.payload["sku"]), int(action.payload["qty"])
+                by = action.requested_by
+                return PendingView(first_id, "pending_approval", sku, qty, by, "", expires, True)
+            idempotency.forget(key)  # the first action expired: this request starts over
+        return None
 
 
 def _idempotency_key(requested_by: str, request_key: str, sku: str, qty: int) -> str:
@@ -270,9 +290,13 @@ class DecideAction:
             raise AlreadyDecidedError
         sku, qty = str(action.payload["sku"]), int(action.payload["qty"])
         if decision is Decision.APPROVE:
-            self._log.add(
-                ReorderRequest(Sku(sku), qty, action.requested_by, self._clock(), action.id, decided_by)
-            )
+            try:
+                self._log.add(
+                    ReorderRequest(Sku(sku), qty, action.requested_by, self._clock(), action.id, decided_by)
+                )
+            except Exception:
+                self._actions.undecide(action_id)  # nothing was written: the human can press Approve again
+                raise
         audit.info("approval %s %sd by %s", action.id, decision.value, decided_by)
         return DecisionView(action.id, decision.value, decided_by, sku, qty)
 

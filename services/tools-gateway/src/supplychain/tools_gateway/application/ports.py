@@ -56,6 +56,10 @@ class PendingActions(Protocol):
         """Record the decision once: True for the first caller, False if it was already decided."""
         ...
 
+    def undecide(self, action_id: str) -> None:
+        """Withdraw a decision whose write failed: the action waits for a human again."""
+        ...
+
 
 class CustomerRepository(Protocol):
     def get(self, customer_id: str) -> Customer | None: ...

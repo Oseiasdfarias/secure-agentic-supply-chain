@@ -45,6 +45,10 @@ class JobQueue(Protocol):
         """Deliveries another consumer took and did not acknowledge for ``min_idle_ms``."""
         ...
 
+    def touch(self, consumer: str, deliveries: Sequence[Delivery]) -> None:
+        """Reset the idle time of deliveries this consumer holds: they wait their turn, they are not lost."""
+        ...
+
     def ack(self, delivery: Delivery) -> None:
         """Done: the entry is removed, so the caller's token it carries does not linger."""
         ...
@@ -87,12 +91,15 @@ class Worker:
         if not by_session:
             return 0
         with ThreadPoolExecutor(max_workers=min(self._max_parallel, len(by_session))) as pool:
-            done = pool.map(self._run_session, by_session.values())
+            done = pool.map(lambda ds: self._run_session(consumer, ds), by_session.values())
             return sum(done)
 
-    def _run_session(self, deliveries: list[Delivery]) -> int:
+    def _run_session(self, consumer: str, deliveries: list[Delivery]) -> int:
         acked = 0
-        for d in deliveries:
+        for i, d in enumerate(deliveries):
+            # this one and those behind it are held, not stuck: keep them from being reclaimed while they
+            # wait, so no message idles longer than one run (the budget) against the reclaim time
+            self._queue.touch(consumer, deliveries[i:])
             if not self._run(d):
                 break  # keep the session's order: later messages wait for this one's redelivery
             acked += 1

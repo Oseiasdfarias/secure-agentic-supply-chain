@@ -47,6 +47,14 @@ class InMemoryJobQueue:
                 self._pending[receipt] = (job, consumer, now)
             return [Delivery(job, receipt) for receipt, job in stale]
 
+    def touch(self, consumer: str, deliveries: Sequence[Delivery]) -> None:
+        with self._lock:
+            now = self._clock()
+            for d in deliveries:
+                held = self._pending.get(d.receipt)
+                if held is not None and held[1] == consumer:
+                    self._pending[d.receipt] = (held[0], consumer, now)
+
     def ack(self, delivery: Delivery) -> None:
         with self._lock:
             self._pending.pop(delivery.receipt, None)

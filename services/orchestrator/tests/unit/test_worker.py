@@ -102,3 +102,21 @@ def test_a_job_that_always_fails_is_given_up_and_its_session_moves_on():
     assert results.get("bad") == {"error": "could not answer; please ask again"}
     assert results.get("next") == {"result": "next"}  # the session is no longer blocked
     assert queue.unacked() == 0
+
+
+def test_jobs_waiting_their_turn_in_a_session_are_not_reclaimed():
+    """A session's later questions wait behind earlier ones; another worker must not take them meanwhile."""
+    now = [0.0]
+    queue = InMemoryJobQueue(clock=lambda: now[0])
+    stolen: list[str] = []
+
+    def slow(job):
+        stolen.extend(d.job.id for d in queue.reclaim("other", 600_000, 16))
+        now[0] += 250  # each answer takes 250 s, under the 300 s budget
+        return {"result": "ok"}
+
+    w, _, _ = worker(slow, queue=queue)
+    for i in range(4):
+        queue.publish(Job(f"j{i}", "s1", {}))
+    assert w.run_once("c1") == 4
+    assert stolen == []

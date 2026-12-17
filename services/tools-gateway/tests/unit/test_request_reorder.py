@@ -181,3 +181,47 @@ def test_concurrent_redeliveries_create_one_pending_action():
         t.join()
     assert len(set(ids)) == 1
     assert len(pending()) == 1
+
+
+def test_a_replay_after_the_action_expired_creates_a_new_one():
+    """The idempotency key outlives the 24 h action: a late retry must not get back an approval now gone."""
+    from supplychain.security.idempotency import InMemoryIdempotencyStore
+
+    clock = Clock()
+    actions = InMemoryPendingActions(clock)
+    request = RequestReorder(
+        InMemoryInventoryRepository(ITEMS), actions, clock=clock, idempotency=InMemoryIdempotencyStore()
+    )
+    first = request("SKU-0001", 50, requested_by="supervisor-client", request_key="msg-1")
+    clock.now += timedelta(hours=30)
+    again = request("SKU-0001", 50, requested_by="supervisor-client", request_key="msg-1")
+    assert again.approval_id != first.approval_id
+    assert again.replayed is False
+    assert [p.approval_id for p in ListPending(actions)()] == [again.approval_id]
+    assert request("SKU-0001", 50, requested_by="supervisor-client", request_key="msg-1").replayed
+
+
+class FlakyLog(InMemoryReorderLog):
+    def __init__(self) -> None:
+        super().__init__()
+        self.fail = True
+
+    def add(self, request):  # type: ignore[no-untyped-def]
+        if self.fail:
+            self.fail = False
+            raise RuntimeError("store down")
+        super().add(request)
+
+
+def test_a_failed_write_releases_the_decision_so_a_retry_can_approve():
+    clock = Clock()
+    actions = InMemoryPendingActions(clock)
+    log = FlakyLog()
+    request = RequestReorder(InMemoryInventoryRepository(ITEMS), actions, clock=clock)
+    decide = DecideAction(actions, log, clock)
+    approval_id = request("SKU-0001", 50, requested_by="supervisor-client").approval_id
+    with pytest.raises(RuntimeError):
+        decide(approval_id, Decision.APPROVE, decided_by="sergio")
+    assert [p.approval_id for p in ListPending(actions)()] == [approval_id]  # still waiting for a human
+    decide(approval_id, Decision.APPROVE, decided_by="sergio")
+    assert len(log.all()) == 1

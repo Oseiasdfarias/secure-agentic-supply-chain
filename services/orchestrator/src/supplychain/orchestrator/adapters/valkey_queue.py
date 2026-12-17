@@ -47,6 +47,12 @@ class ValkeyJobQueue:
         )
         return list(_deliveries(cast("tuple[object, Sequence[Entry]]", reply)[1]))
 
+    def touch(self, consumer: str, deliveries: Sequence[Delivery]) -> None:
+        if deliveries:  # XCLAIM to the same owner with JUSTID: only the idle time changes
+            self._client.xclaim(
+                self._stream, self._group, consumer, 0, [d.receipt for d in deliveries], justid=True
+            )
+
     def ack(self, delivery: Delivery) -> None:
         self._client.xack(self._stream, self._group, delivery.receipt)
         self._client.xdel(self._stream, delivery.receipt)  # the entry carries the caller's token
