@@ -84,3 +84,21 @@ def test_a_handler_result_error_is_still_a_result():
     w.run_once("c1")
     assert results.get("j1") == {"error": "sign in again"}
     assert queue.unacked() == 0  # a refused job is done: retrying cannot fix it
+
+
+def test_a_job_that_always_fails_is_given_up_and_its_session_moves_on():
+    def poison(job):
+        if job.id == "bad":
+            raise RuntimeError("always fails")
+        return {"result": job.id}
+
+    w, queue, results = worker(poison)
+    w = Worker(queue, results, poison, max_attempts=3)
+    queue.publish(Job("bad", "s1", {}))
+    queue.publish(Job("next", "s1", {}))
+    w.run_once("c1")
+    for _ in range(3):
+        w.run_once("c1", reclaim_idle_ms=0)
+    assert results.get("bad") == {"error": "could not answer; please ask again"}
+    assert results.get("next") == {"result": "next"}  # the session is no longer blocked
+    assert queue.unacked() == 0

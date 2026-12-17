@@ -25,7 +25,7 @@ bem. As pendências abaixo atacam principalmente isso.
 | P09 | [RAG híbrido com reranker](#p09-rag-híbrido-com-reranker) | Recuperação | Média | P01 |
 | P10 | [Provedor Bedrock e deploy real no AgentCore](#p10-provedor-bedrock-e-deploy-real-no-agentcore) | Nuvem | Média | P02 |
 | P11 | [Gateway de modelos com LiteLLM e roteamento por classificação de dados](#p11-gateway-de-modelos-com-litellm-e-roteamento-por-classificação-de-dados) | Modelos | Média | — |
-| P12 | [Execução assíncrona e idempotência das ferramentas](#p12-execução-assíncrona-e-idempotência-das-ferramentas) | Arquitetura | Baixa | P04 |
+| P12 | [Execução assíncrona e idempotência das ferramentas](#p12-execução-assíncrona-e-idempotência-das-ferramentas) | Arquitetura | **Feita** (2026-12-17) | P04 |
 | P13 | [Diagramas em padrão profissional](#p13-diagramas-em-padrão-profissional) | Documentação | **Feita** (2026-12-16) | — |
 
 **Ordem sugerida.** P13 e P01 (feitas) primeiro: os diagramas são a primeira impressão do repositório, e os
@@ -272,6 +272,8 @@ A resposta dada foi LiteLLM.
 injetada, e o custo por persona aparece no relatório.
 
 ## P12 Execução assíncrona e idempotência das ferramentas
+
+> **Feita em 2026-12-17.** Decisão em [ADR 0019](adr/0019-async-execution-and-idempotency.md) (inclui "por que não Lambda?"); como foi feito no [diário M10 · 07](journal/m10/07-async-and-idempotency.md). Chave de idempotência da pergunta até o gateway (`SET NX`, 7 dias); worker em Valkey Streams com grupo de consumidores, ordem por sessão e reentrega segura. O canal assíncrono do painel vem com a P07. O texto abaixo é o diagnóstico original.
 
 **Hoje.** Tudo é síncrono: o painel espera o loop inteiro. As ferramentas não têm chave de idempotência.
 Hoje isso não aparece porque nada é reenviado, mas apareceria com qualquer fila (entrega *at-least-once*)

@@ -50,6 +50,14 @@ class InMemoryJobQueue:
     def ack(self, delivery: Delivery) -> None:
         with self._lock:
             self._pending.pop(delivery.receipt, None)
+            at = next((i for i, (r, _) in enumerate(self._entries) if r == delivery.receipt), None)
+            if at is not None:  # XDEL: the entry, and the token it carries, is gone
+                del self._entries[at]
+                self._next -= at < self._next
+
+    def stored(self) -> int:
+        with self._lock:
+            return len(self._entries)
 
     def unacked(self) -> int:
         with self._lock:
@@ -59,6 +67,7 @@ class InMemoryJobQueue:
 class InMemoryResults:
     def __init__(self) -> None:
         self._results: dict[str, dict[str, Any]] = {}
+        self._failures: dict[str, int] = {}
         self._lock = threading.Lock()
 
     def put(self, job_id: str, result: Mapping[str, Any]) -> None:
@@ -68,3 +77,8 @@ class InMemoryResults:
     def get(self, job_id: str) -> dict[str, Any] | None:
         with self._lock:
             return self._results.get(job_id)
+
+    def failed(self, job_id: str) -> int:
+        with self._lock:
+            self._failures[job_id] = self._failures.get(job_id, 0) + 1
+            return self._failures[job_id]

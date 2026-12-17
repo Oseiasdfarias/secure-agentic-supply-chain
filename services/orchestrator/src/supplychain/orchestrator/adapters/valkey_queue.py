@@ -49,6 +49,10 @@ class ValkeyJobQueue:
 
     def ack(self, delivery: Delivery) -> None:
         self._client.xack(self._stream, self._group, delivery.receipt)
+        self._client.xdel(self._stream, delivery.receipt)  # the entry carries the caller's token
+
+    def stored(self) -> int:
+        return int(self._client.xlen(self._stream))
 
 
 class ValkeyResults:
@@ -65,6 +69,12 @@ class ValkeyResults:
     def get(self, job_id: str) -> dict[str, Any] | None:
         raw = self._client.get(f"{self._prefix}:{job_id}")
         return None if raw is None else dict(json.loads(cast("bytes", raw)))
+
+    def failed(self, job_id: str) -> int:
+        key = f"{self._prefix}:{job_id}:failures"
+        count = int(self._client.incr(key))  # INCRBY on the wire
+        self._client.expire(key, self._ttl)
+        return count
 
 
 Entry = tuple[object, Mapping[bytes, bytes]]

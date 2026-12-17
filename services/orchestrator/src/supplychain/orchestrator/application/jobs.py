@@ -6,6 +6,8 @@
 - **Order:** one message at a time per session, in queue order (an SQS FIFO ``MessageGroupId``). Sessions
   run side by side. Across several workers, strict order needs sharding by session: see the ADR.
 - **Failure:** a job whose handler raises is not acknowledged; it stays pending until a worker reclaims it.
+  After ``max_attempts`` failures it is given up: an error is stored as its result and it is acknowledged,
+  so one poison message cannot block its session forever (the dead-letter queue of SQS).
 """
 
 from __future__ import annotations
@@ -43,19 +45,29 @@ class JobQueue(Protocol):
         """Deliveries another consumer took and did not acknowledge for ``min_idle_ms``."""
         ...
 
-    def ack(self, delivery: Delivery) -> None: ...
+    def ack(self, delivery: Delivery) -> None:
+        """Done: the entry is removed, so the caller's token it carries does not linger."""
+        ...
 
 
 class Results(Protocol):
     def put(self, job_id: str, result: Mapping[str, Any]) -> None: ...
     def get(self, job_id: str) -> dict[str, Any] | None: ...
+    def failed(self, job_id: str) -> int:
+        """Record one failed run of this job; return how many there have been. Deliveries are not counted:
+        a job redelivered while it waits behind a failing one in its session never ran."""
+        ...
 
 
 Handler = Callable[[Job], Mapping[str, Any]]
+GIVEN_UP = {"error": "could not answer; please ask again"}
 
 
 class Worker:
-    def __init__(self, queue: JobQueue, results: Results, handle: Handler, max_parallel: int = 4) -> None:
+    def __init__(
+        self, queue: JobQueue, results: Results, handle: Handler, max_parallel: int = 4, max_attempts: int = 5
+    ) -> None:
+        self._max_attempts = max_attempts
         self._queue = queue
         self._results = results
         self._handle = handle
@@ -94,8 +106,11 @@ class Worker:
         try:
             result = self._handle(d.job)
         except Exception:
-            log.exception("job %s failed; left pending for a retry", d.job.id)
-            return False
+            if self._results.failed(d.job.id) < self._max_attempts:
+                log.exception("job %s failed; left pending for a retry", d.job.id)
+                return False
+            log.exception("job %s: given up after %d failures", d.job.id, self._max_attempts)
+            result = GIVEN_UP
         self._results.put(d.job.id, result)
         self._queue.ack(d)
         return True

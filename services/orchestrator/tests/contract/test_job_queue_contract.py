@@ -69,6 +69,18 @@ def test_unacknowledged_deliveries_can_be_reclaimed_and_acked_ones_cannot(backen
     assert [d.job.id for d in reclaimed] == ["j2"]
 
 
+def test_failures_are_counted_per_job(backend):
+    _, results = backend
+    assert [results.failed("j1"), results.failed("j1"), results.failed("j2")] == [1, 2, 1]
+
+
+def test_an_acknowledged_entry_is_deleted_so_its_token_does_not_linger(backend):
+    queue, _ = backend
+    queue.publish(Job("j1", "s", {"token": "secret"}))
+    queue.ack(queue.receive("c1", 10, 100)[0])
+    assert queue.stored() == 0
+
+
 def test_results_round_trip(backend):
     _, results = backend
     assert results.get("nope") is None
