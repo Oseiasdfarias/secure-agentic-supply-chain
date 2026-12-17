@@ -148,3 +148,15 @@ def test_the_primary_drops_mid_loop_and_the_reserve_finishes_the_answer():
         result = agent("How many units of SKU-0013?")
     assert str(result).strip() == "SKU-0013 has 120 units."
     assert TraceEvent("model", "fallback", "qwen2.5:3b → aya-expanse:8b") in events
+
+
+def test_a_cancelled_trial_does_not_lock_the_model_out():
+    primary = Scripted(httpx.ConnectError("down"), asyncio.CancelledError(), text_events("back"))
+    breakers = Breakers(lambda: CircuitBreaker(failure_threshold=1, reset_after_s=0))
+    model = ResilientModel(("qwen2.5:3b", primary), None, Backoff(attempts=1), breakers)
+    with pytest.raises(httpx.ConnectError):
+        run(model)  # the circuit opens; with reset_after_s=0 the next call is a half-open trial
+    with pytest.raises(asyncio.CancelledError):
+        run(model)  # the trial is cancelled mid-call
+    streamed, _ = run(model)
+    assert streamed == text_events("back")

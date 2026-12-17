@@ -89,6 +89,8 @@ def kb_tool(
             logger.error("knowledge base unavailable: %s", type(e).__name__)
             breaker.failure()
             return degraded("unavailable")
+        finally:
+            breaker.release()  # a cancelled call must not hold a half-open trial
         if answer.strip().lower() in FAILED_ANSWERS:
             logger.error("knowledge base unavailable: the specialist's task failed")
             breaker.failure()

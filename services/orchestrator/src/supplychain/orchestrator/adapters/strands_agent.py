@@ -175,6 +175,8 @@ class StrandsChatAgent:
                 breaker.failure()
                 last_error = e
                 continue
+            finally:
+                breaker.release()  # a cancelled start must not hold a half-open trial
             breaker.success()
             return client, tools
         assert last_error is not None  # noqa: S101 - the loop ran at least once

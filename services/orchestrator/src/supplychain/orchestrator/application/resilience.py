@@ -76,12 +76,11 @@ def is_transient(error: BaseException) -> bool:
 
 def transient_failure(statuses: Sequence[int], error: BaseException) -> bool:
     """For a client that hides HTTP statuses in its exceptions (MCP): decide from what the server answered.
-    No answer at all (refused, reset, timed out) is transient; so are 429 and 5xx; a 4xx is not."""
+    429 and 5xx are transient, a 4xx is not. With no answer at all, the error decides: a refused connection
+    or a timeout is transient, a request that never left (a bad URL) is not."""
     if any(400 <= s < 500 and s not in TRANSIENT_STATUS for s in statuses):  # noqa: PLR2004 - 4xx
         return False
-    if any(s in TRANSIENT_STATUS for s in statuses) or not statuses:
-        return True
-    return is_transient(error)
+    return any(s in TRANSIENT_STATUS for s in statuses) or is_transient(error)
 
 
 @dataclass(frozen=True, slots=True)
@@ -142,6 +141,12 @@ class CircuitBreaker:
         with self._lock:
             self._failures = 0
             self._state = "closed"
+            self._trial_running = False
+
+    def release(self) -> None:
+        """End a call that reported neither success nor failure (cancelled): a half-open breaker may then
+        admit a new trial instead of waiting forever for this one. Call it in a ``finally``."""
+        with self._lock:
             self._trial_running = False
 
     def failure(self) -> None:

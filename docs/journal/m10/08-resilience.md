@@ -51,6 +51,10 @@ Any failure below the use case became "agent unavailable" at once. Meanwhile Str
 - **One session start sends several POSTs.** The first test counted requests and expected one per attempt. It now asserts on the recorded retry events.
 - **Starting the session twice.** After moving the session start into the retry loop, the old `with client:` called `start()` again. Replaced by `try` / `finally: stop`.
 
+- **Code review, two findings, both fixed test first.**
+  - With no HTTP status at all, the failure was assumed transient, so a bad URL would have been retried and could open the circuit. Now the error decides.
+  - A half-open trial that was cancelled, for example by the budget's timer, left the breaker refusing everything forever. Every call site now releases the trial in a `finally`.
+
 ## What I would say in an interview
 - **Retry vs breaker:** a blip vs an outage. The breaker protects the dependency and the user's wait.
 - Retry only what can change. A 4xx is a decision, not a failure.

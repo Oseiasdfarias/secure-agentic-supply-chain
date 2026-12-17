@@ -136,5 +136,25 @@ def test_a_session_failure_is_classified_by_what_the_server_answered():
     assert transient_failure([429], masked)
     assert not transient_failure([401], masked)
     assert not transient_failure([503, 403], masked)
-    assert transient_failure([], masked)  # no answer at all: refused, reset or timed out
+    refused = RuntimeError("init failed")
+    refused.__cause__ = httpx.ConnectError("refused")
+    assert transient_failure([], refused)  # no answer at all: refused, reset or timed out
+    assert not transient_failure([], ValueError("bad url"))  # no answer because the request never left
     assert not transient_failure([200], ValueError("protocol"))  # it answered fine; something else broke
+
+
+def test_a_trial_that_never_reports_back_is_released():
+    """A cancelled trial (the budget's timer, a shutdown) must not leave the breaker half-open forever."""
+    clock = Clock()
+    b = CircuitBreaker(failure_threshold=1, reset_after_s=1, clock=clock)
+    b.allow()
+    b.failure()
+    clock.now = 1
+    assert b.allow()
+    b.release()  # neither success nor failure: the call was cancelled
+    assert b.allow()  # a new trial is admitted
+    b.release()
+    b.release()  # idempotent, and harmless when closed
+    b.success()
+    b.release()
+    assert b.state == "closed"

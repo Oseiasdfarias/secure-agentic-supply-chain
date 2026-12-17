@@ -86,6 +86,8 @@ class ResilientModel(Model):
                     breaker.failure()
                     last_error = e
                     continue
+                finally:
+                    breaker.release()  # a cancelled call must not hold a half-open trial forever
                 breaker.success()
                 yield first
                 async for event in events:  # past the first event: never replayed

@@ -97,3 +97,12 @@ def test_an_open_circuit_fails_fast_without_calling_the_gateway():
             agent(url, breakers).answer("hi", Credentials("analyst-token"), AgentContext())
     assert app.requests == seen
     assert TraceEvent("gateway", "circuit_open", "tools gateway") in events
+
+
+def test_a_gateway_that_is_not_listening_is_retried():
+    from gateway_server import free_port
+
+    url = f"http://127.0.0.1:{free_port()}"  # nothing listens there
+    with collect_events() as events, pytest.raises(Exception):  # noqa: B017, PT011
+        agent(url, Breakers()).answer("hi", Credentials("analyst-token"), AgentContext())
+    assert [e.action for e in events if e.layer == "gateway"] == ["retried", "retried"]
