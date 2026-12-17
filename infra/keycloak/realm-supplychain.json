@@ -49,7 +49,10 @@
       "defaultClientScopes": [
         "supplychain/read"
       ],
-      "optionalClientScopes": []
+      "optionalClientScopes": [],
+      "attributes": {
+        "access.token.lifespan": "900"
+      }
     },
     {
       "clientId": "supervisor-client",
@@ -68,7 +71,10 @@
         "supplychain/read",
         "supplychain/write"
       ],
-      "optionalClientScopes": []
+      "optionalClientScopes": [],
+      "attributes": {
+        "access.token.lifespan": "900"
+      }
     },
     {
       "clientId": "panel",

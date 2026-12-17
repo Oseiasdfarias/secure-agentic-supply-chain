@@ -12,7 +12,9 @@ import httpx
 from supplychain.bff.application.model import Persona
 from supplychain.security.auth.model import Credentials
 
-EARLY_REFRESH_SECONDS = 30
+# A token handed to a request must outlive it: the orchestrator's budget allows 300 s, and the agent sends the
+# same token to the gateway on every tool call of the loop. Reused only while more than this remains.
+MIN_VALIDITY_SECONDS = 330
 
 
 class KeycloakTokens:
@@ -39,6 +41,6 @@ class KeycloakTokens:
             response.raise_for_status()
             body = response.json()
             credentials = Credentials(body["access_token"])
-            expires = time.monotonic() + max(0, int(body.get("expires_in", 60)) - EARLY_REFRESH_SECONDS)
+            expires = time.monotonic() + max(0, int(body.get("expires_in", 60)) - MIN_VALIDITY_SECONDS)
             self._cache[persona] = (credentials, expires)
             return credentials

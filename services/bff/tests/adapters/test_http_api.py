@@ -107,7 +107,7 @@ def test_keycloak_tokens_are_cached_until_expiry():
 
     def handler(request):
         calls.append(request.content.decode())
-        return httpx.Response(200, json={"access_token": f"t{len(calls)}", "expires_in": 300})
+        return httpx.Response(200, json={"access_token": f"t{len(calls)}", "expires_in": 900})
 
     tokens = KeycloakTokens(
         httpx.Client(transport=httpx.MockTransport(handler)), "http://kc/realms/s", {"analyst": "secret"}

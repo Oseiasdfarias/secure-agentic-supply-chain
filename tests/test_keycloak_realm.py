@@ -53,3 +53,16 @@ def test_demo_people_have_one_role_and_no_literal_password():
         [credential] = user["credentials"]
         assert PLACEHOLDER.fullmatch(credential["value"])  # filled from .env at import, never committed
         assert credential["temporary"] is False
+
+
+def test_persona_tokens_outlive_the_longest_request():
+    """A CPU-only loop may run the whole request budget (300 s): its token must not expire mid-loop."""
+    from supplychain.bff.adapters.keycloak_tokens import MIN_VALIDITY_SECONDS
+    from supplychain.security.budget import DEFAULT_MAX_SECONDS
+
+    assert MIN_VALIDITY_SECONDS > DEFAULT_MAX_SECONDS
+    for name in ("analyst-client", "supervisor-client"):
+        lifespan = int(CLIENTS[name]["attributes"]["access.token.lifespan"])
+        assert (
+            lifespan >= 2 * MIN_VALIDITY_SECONDS
+        )  # so a token is reused for a while, not fetched per request

@@ -42,7 +42,9 @@ class Settings(BaseSettings):
     approvals_url: str = "http://127.0.0.1:8101"  # the tools-gateway, its plain HTTP routes (not /mcp)
     allow_persona_picker: bool = False
     llm_provider: str = "ollama"
-    request_timeout: float = 600.0
+    # not REQUEST_TIMEOUT: in the shared .env that name is the orchestrator's model-call timeout (120 s).
+    # The BFF must wait longer than the orchestrator's whole request budget (300 s).
+    orchestrator_timeout: float = 330.0
     valkey_url: str = "redis://127.0.0.1:6379/0"
     valkey_bff_password: SecretStr = SecretStr("")
     valkey_eraser_password: SecretStr = SecretStr("")
@@ -81,7 +83,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     vault = vault_as("bff", s.valkey_bff_password)  # reveal: reads encrypted values, never writes
     eraser = vault_as("eraser", s.valkey_eraser_password)  # erasure: deletes mappings, never reads a value
     actors = tuple(a.strip() for a in s.erasure_actors.split(",") if a.strip())
-    orchestrator = HttpOrchestrator(httpx.Client(base_url=s.orchestrator_url, timeout=s.request_timeout))
+    orchestrator = HttpOrchestrator(httpx.Client(base_url=s.orchestrator_url, timeout=s.orchestrator_timeout))
     hosts = tuple(h.strip() for h in s.allowed_hosts.split(",") if h.strip())
     site = Site(s.llm_provider, s.web_dir, hosts, persona_picker=s.allow_persona_picker)
     sessions = Sessions()
