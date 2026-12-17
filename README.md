@@ -50,9 +50,9 @@
 > **Status:** complete (M0–M9). **Documentation site: [oseiasdfarias.github.io/secure-agentic-supply-chain](https://oseiasdfarias.github.io/secure-agentic-supply-chain/)** (also [in Brazilian Portuguese](https://oseiasdfarias.github.io/secure-agentic-supply-chain/pt-BR/)), generated from the [implementation journal](docs/journal/) and the [ADRs](docs/adr/). All six challenges of the AWS lab run locally, each with security added on top: Bedrock-style guardrails with a security trace, Brazilian personal data pseudonymized before the LLM, OAuth2 scopes per tool, memory that holds only pseudonyms, a knowledge base that quarantines poisoned documents, and containers with no route out except an allowlisting egress proxy. [`tests/attacks`](tests/attacks/) turns the threat table into tests.
 
 <p align="center">
-  <img src="docs/img/panel-demo.gif" alt="The panel: a prompt injection is blocked before the model; a CPF reaches the model as a pseudonym and the supervisor reveals it; the security trace lists what every layer did" width="900">
+  <img src="docs/img/panel-demo.gif" alt="The panel: sign-in through Keycloak; a prompt injection is blocked before the model; a CPF reaches the model as a pseudonym and the supervisor reveals it; a reorder waits for a person to approve it; the security trace lists what every layer did" width="900">
 </p>
-<p align="center"><sub>A prompt injection is blocked before the model. A typed CPF reaches the model only as <code>&lt;CPF_1&gt;</code>, and only the supervisor can reveal it (audited). The security trace lists what every layer did, without values. All data is synthetic.</sub></p>
+<p align="center"><sub>A supervisor signs in through Keycloak. A prompt injection is blocked before the model. A typed CPF reaches the model only as <code>&lt;CPF_1&gt;</code>, and only the supervisor can reveal it (audited). A reorder the agent asks for waits in the approvals rail until a person decides. The security trace lists what every layer did, without values. All data is synthetic. Re-recorded with <code>make demo-gif</code>.</sub></p>
 
 ## Why
 

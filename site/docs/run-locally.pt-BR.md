@@ -68,3 +68,19 @@ Defina `LLM_PROVIDER=openai` e `OPENAI_API_KEY` no `.env`. A chamada sai pelo pr
 make check         # lint, formatação, contratos de arquitetura, tipagem estrita, ~620 testes (o que o CI roda)
 make integration   # de ponta a ponta, contra o ambiente rodando e o modelo local de verdade
 ```
+
+## Regravar o GIF de demonstração
+
+```bash
+make demo-gif                          # o BFF local na porta 8000
+make demo-gif URL=http://localhost:8088 THEME=dark
+```
+
+A tarefa recompila o painel e conduz um Chrome headless por um roteiro fixo:
+
+1. login como `sergio.supervisor` na página real do Keycloak;
+2. um prompt injection é bloqueado;
+3. um CPF chega ao modelo como pseudônimo, e o supervisor o revela;
+4. um pedido de reposição fica aguardando aprovação no painel lateral.
+
+O resultado é `docs/img/panel-demo.gif`. Cada cena é um quadro exibido por um tempo fixo, então um modelo lento na CPU não deixa o GIF mais longo. Precisa de `google-chrome`, `ffmpeg` e do ambiente no ar. Se travar, `DEMO_DEBUG_DIR=/alguma/pasta` salva ali um screenshot e os erros da página.

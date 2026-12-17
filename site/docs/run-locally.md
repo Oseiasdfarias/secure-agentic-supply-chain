@@ -68,3 +68,19 @@ Set `LLM_PROVIDER=openai` and `OPENAI_API_KEY` in `.env`. The call leaves throug
 make check         # lint, format, architecture contracts, strict types, ~620 tests (what CI runs)
 make integration   # end to end against the running stack and the real local model
 ```
+
+## Re-record the demo GIF
+
+```bash
+make demo-gif                          # the local BFF on :8000
+make demo-gif URL=http://localhost:8088 THEME=dark
+```
+
+The task rebuilds the panel, then drives a headless Chrome through a fixed script:
+
+1. sign in as `sergio.supervisor` on the real Keycloak page;
+2. a prompt injection is blocked;
+3. a CPF reaches the model as a pseudonym, and the supervisor reveals it;
+4. a reorder waits in the approvals rail.
+
+It writes `docs/img/panel-demo.gif`. Each scene is one frame held for a set time, so a slow CPU model never makes the GIF longer. It needs `google-chrome`, `ffmpeg` and the stack up. If it gets stuck, `DEMO_DEBUG_DIR=/some/dir` saves a screenshot and the page's errors there.

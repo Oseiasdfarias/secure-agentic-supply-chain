@@ -83,6 +83,12 @@ host-firewall:
 down:
 	docker compose down
 
+# re-record docs/img/panel-demo.gif: sign-in, a blocked injection, a CPF pseudonymized and revealed, a reorder
+# awaiting approval. Needs the stack and the panel up (default: the local BFF on :8000; or URL=http://localhost:8088)
+demo-gif:
+	cd web && npm run build --silent
+	uv run python scripts/record_demo_gif.py $(if $(URL),--url $(URL)) $(if $(THEME),--theme $(THEME))
+
 logs:
 	docker compose logs -f --tail=50
 
@@ -100,4 +106,4 @@ traces-up:
 traces-down:
 	docker compose --env-file .env -f deploy/observability.compose.yaml down
 
-.PHONY: traces-up traces-down check lint fmt typecheck test diagrams diagrams-check diagrams-aws data run-tools run-kb ingest run-orchestrator run-worker ask integration up host-firewall down logs token eval eval-check
+.PHONY: traces-up traces-down check lint fmt typecheck test diagrams diagrams-check diagrams-aws data run-tools run-kb ingest run-orchestrator run-worker demo-gif ask integration up host-firewall down logs token eval eval-check
