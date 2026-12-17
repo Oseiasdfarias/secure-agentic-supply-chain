@@ -26,3 +26,28 @@ class ErasureForbiddenError(Exception):
 class InvalidCpfError(Exception):
     def __init__(self) -> None:
         super().__init__("invalid CPF")  # never the value
+
+
+class LoginFailedError(Exception):
+    def __init__(self) -> None:
+        super().__init__("sign-in failed")  # never why: state, code and token problems look the same
+
+
+class LoginExpiredError(Exception):
+    def __init__(self) -> None:
+        super().__init__("sign in again")
+
+
+class ApprovalForbiddenError(Exception):
+    def __init__(self) -> None:
+        super().__init__("forbidden: only a signed-in supervisor decides")
+
+
+class AlreadyDecidedError(Exception):
+    def __init__(self) -> None:
+        super().__init__("already decided")
+
+
+class ApprovalsUnavailableError(Exception):
+    def __init__(self) -> None:
+        super().__init__("approvals unavailable")

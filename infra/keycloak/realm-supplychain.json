@@ -8,13 +8,28 @@
       "name": "supplychain/read",
       "description": "Read inventory, suppliers, orders and quality data",
       "protocol": "openid-connect",
-      "attributes": { "include.in.token.scope": "true", "display.on.consent.screen": "false" }
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
     },
     {
       "name": "supplychain/write",
       "description": "Change supply-chain data (e.g. request a reorder)",
       "protocol": "openid-connect",
-      "attributes": { "include.in.token.scope": "true", "display.on.consent.screen": "false" }
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "supplychain/approve",
+      "description": "Decide a write the agent asked for (a person, in the panel; never the agent)",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
     }
   ],
   "clients": [
@@ -31,7 +46,9 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "fullScopeAllowed": false,
-      "defaultClientScopes": ["supplychain/read"],
+      "defaultClientScopes": [
+        "supplychain/read"
+      ],
       "optionalClientScopes": []
     },
     {
@@ -47,8 +64,120 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "fullScopeAllowed": false,
-      "defaultClientScopes": ["supplychain/read", "supplychain/write"],
+      "defaultClientScopes": [
+        "supplychain/read",
+        "supplychain/write"
+      ],
       "optionalClientScopes": []
+    },
+    {
+      "clientId": "panel",
+      "name": "Operations panel (human login through the BFF)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${PANEL_CLIENT_SECRET}",
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:8000/api/callback",
+        "http://127.0.0.1:8000/api/callback",
+        "http://localhost:8088/api/callback",
+        "http://127.0.0.1:8088/api/callback"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:8000/##http://127.0.0.1:8000/##http://localhost:8088/##http://127.0.0.1:8088/"
+      },
+      "fullScopeAllowed": true,
+      "defaultClientScopes": [],
+      "optionalClientScopes": [
+        "supplychain/approve"
+      ],
+      "protocolMappers": [
+        {
+          "name": "username",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "jsonType.label": "String",
+            "user.attribute": "username",
+            "claim.name": "preferred_username"
+          }
+        },
+        {
+          "name": "realm roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "jsonType.label": "String",
+            "claim.name": "realm_access.roles",
+            "multivalued": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "roles": {
+    "realm": [
+      {
+        "name": "analyst",
+        "description": "Reads and asks; cannot approve"
+      },
+      {
+        "name": "supervisor",
+        "description": "Approves or rejects writes the agent asked for"
+      }
+    ]
+  },
+  "users": [
+    {
+      "username": "ana.analista",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Ana",
+      "lastName": "Analista",
+      "email": "ana.analista@example.invalid",
+      "realmRoles": [
+        "analyst"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_ANALYST_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "sergio.supervisor",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Sergio",
+      "lastName": "Supervisor",
+      "email": "sergio.supervisor@example.invalid",
+      "realmRoles": [
+        "supervisor"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_SUPERVISOR_PASSWORD}",
+          "temporary": false
+        }
+      ]
     }
   ]
 }

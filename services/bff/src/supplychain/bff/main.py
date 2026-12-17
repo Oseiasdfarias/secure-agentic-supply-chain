@@ -9,9 +9,13 @@ from fastapi import FastAPI
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from supplychain.bff.adapters.http_api import Site, build_api
+from supplychain.bff.adapters.gateway_approvals import HttpApprovals
+from supplychain.bff.adapters.http_api import Features, People, Site, build_api
+from supplychain.bff.adapters.keycloak_login import KeycloakLogin, PanelClient
 from supplychain.bff.adapters.keycloak_tokens import KeycloakTokens
 from supplychain.bff.adapters.orchestrator_client import HttpOrchestrator
+from supplychain.bff.application.approvals import DecideApproval, ListApprovals
+from supplychain.bff.application.login import Login
 from supplychain.bff.application.sessions import Sessions
 from supplychain.bff.application.use_cases import Chat, EraseSubject, Reveal
 from supplychain.security.auth.jwks import JwksTokenVerifier
@@ -30,6 +34,13 @@ class Settings(BaseSettings):
     keycloak_jwks_url: str = "http://localhost:8180/realms/supplychain/protocol/openid-connect/certs"
     analyst_client_secret: SecretStr = SecretStr("")
     supervisor_client_secret: SecretStr = SecretStr("")
+    # Sign-in of people (P04): the panel's OIDC client, where Keycloak returns the browser, the gateway's
+    # approval routes, and the dev-only persona picker (off: everyone signs in)
+    panel_client_id: str = "panel"
+    panel_client_secret: SecretStr = SecretStr("")
+    panel_url: str = "http://localhost:8000"  # the panel's origin: Keycloak sends the browser back here
+    approvals_url: str = "http://127.0.0.1:8101"  # the tools-gateway, its plain HTTP routes (not /mcp)
+    allow_persona_picker: bool = False
     llm_provider: str = "ollama"
     request_timeout: float = 600.0
     valkey_url: str = "redis://127.0.0.1:6379/0"
@@ -72,11 +83,32 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     actors = tuple(a.strip() for a in s.erasure_actors.split(",") if a.strip())
     orchestrator = HttpOrchestrator(httpx.Client(base_url=s.orchestrator_url, timeout=s.request_timeout))
     hosts = tuple(h.strip() for h in s.allowed_hosts.split(",") if h.strip())
-    site = Site(s.llm_provider, s.web_dir, hosts)
+    site = Site(s.llm_provider, s.web_dir, hosts, persona_picker=s.allow_persona_picker)
+    sessions = Sessions()
     return build_api(
-        Sessions(),
+        sessions,
         Chat(tokens, orchestrator),
         Reveal(tokens, verifier, vault),
         site,
-        erase=EraseSubject(tokens, verifier, eraser, orchestrator, actors),
+        Features(
+            erase=EraseSubject(tokens, verifier, eraser, orchestrator, actors),
+            people=_people(s, sessions),
+        ),
     )
+
+
+def _people(s: Settings, sessions: Sessions) -> People:
+    idp = KeycloakLogin(
+        httpx.Client(timeout=10),
+        s.keycloak_issuer,
+        s.keycloak_token_issuer,
+        PanelClient(
+            s.panel_client_id,
+            s.panel_client_secret.get_secret_value(),
+            f"{s.panel_url.rstrip('/')}/api/callback",
+        ),
+    )
+    people = JwksTokenVerifier(s.keycloak_issuer, s.keycloak_jwks_url, frozenset({s.panel_client_id}))
+    login = Login(idp, people, sessions)
+    gateway = HttpApprovals(httpx.Client(base_url=s.approvals_url, timeout=10))
+    return People(login, ListApprovals(login, gateway), DecideApproval(login, gateway))

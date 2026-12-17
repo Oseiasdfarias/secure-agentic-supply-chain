@@ -20,3 +20,4 @@ class Session:
     id: str  # unguessable, server-generated; lives only in the browser's HttpOnly cookie
     persona: Persona
     agent_session_id: str  # a second random value for the AgentCore session (logged by the agent runtime)
+    username: str = ""  # the signed-in person (P04 login); empty for a dev persona-picker session

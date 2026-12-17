@@ -6,6 +6,9 @@ Local-only defences (M7 review):
 - **Load:** one chat in flight per session and a global cap, so one slow model call can't stall the BFF.
 - **Reveal:** rate-limited per session (enumerating sequential tokens is slow and audited).
 - **Erasure:** rate-limited per session too; the CPF is never echoed, only a receipt and a count.
+- **Sign-in (P04):** OIDC code + PKCE run by the BFF; the state is bound to the browser by a short-lived
+  SameSite=Lax cookie (login CSRF), the person's tokens never leave the server.
+- **Approvals (P04):** only a signed-in supervisor; the gateway checks the person's token again.
 """
 
 from __future__ import annotations
@@ -17,29 +20,37 @@ from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import urlsplit
 
 from fastapi import Cookie, FastAPI, HTTPException, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from supplychain.bff.application.approvals import DecideApproval, ListApprovals
 from supplychain.bff.application.errors import (
     AgentUnavailableError,
+    AlreadyDecidedError,
+    ApprovalForbiddenError,
+    ApprovalsUnavailableError,
     ErasureForbiddenError,
     IdentityUnavailableError,
     InvalidCpfError,
+    LoginExpiredError,
+    LoginFailedError,
     NotFoundError,
     RevealForbiddenError,
 )
+from supplychain.bff.application.login import STATE_TTL_SECONDS, Login
 from supplychain.bff.application.model import Persona, Session
 from supplychain.bff.application.sessions import Sessions
 from supplychain.bff.application.use_cases import Chat, EraseSubject, Reveal
 from supplychain.security.pii.errors import SecurityLayerUnavailableError
 
 COOKIE = "sid"
+LOGIN_COOKIE = "login_state"  # SameSite=Lax: it must come back on Keycloak's top-level redirect
 ALLOWED_HOSTS = ("localhost", "127.0.0.1")
 MAX_CHATS = 8  # concurrent model calls across all sessions
 REVEALS_PER_MINUTE = 20
@@ -70,11 +81,31 @@ class ErasureRequest(BaseModel):
     cpf: str = Field(max_length=40)
 
 
+class DecisionRequest(BaseModel):
+    decision: Literal["approve", "reject"]
+
+
 @dataclass(frozen=True, slots=True)
 class Site:
     provider: str  # the LLM provider: anything but ollama shows the "synthetic data only" notice
     web_dir: Path | None = None  # the built panel, served on the same origin
     allowed_hosts: tuple[str, ...] = ALLOWED_HOSTS
+    persona_picker: bool = False  # dev only: choose a persona without signing in (no approvals then)
+
+
+@dataclass(frozen=True, slots=True)
+class People:
+    """Sign-in of a person and the supervisor's decisions (P04)."""
+
+    login: Login
+    list_approvals: ListApprovals
+    decide_approval: DecideApproval
+
+
+@dataclass(frozen=True, slots=True)
+class Features:
+    erase: EraseSubject | None = None
+    people: People | None = None
 
 
 class Limits:
@@ -116,8 +147,9 @@ class Limits:
 
 
 def build_api(
-    sessions: Sessions, chat: Chat, reveal: Reveal, site: Site, erase: EraseSubject | None = None
+    sessions: Sessions, chat: Chat, reveal: Reveal, site: Site, features: Features | None = None
 ) -> FastAPI:
+    features = features or Features()
     api = FastAPI(title="supply-chain BFF", docs_url=None, redoc_url=None, openapi_url=None)
     limits = Limits()
 
@@ -140,13 +172,25 @@ def build_api(
 
     @api.get("/api/config")
     async def config() -> dict[str, Any]:
-        return {"provider": site.provider, "synthetic_only": site.provider != "ollama"}
+        return {
+            "provider": site.provider,
+            "synthetic_only": site.provider != "ollama",
+            "login": features.people is not None,
+            "persona_picker": site.persona_picker,
+        }
 
-    @api.post("/api/sessions")
-    def start(body: StartSession, response: Response) -> dict[str, str]:
-        session = sessions.start(body.persona)
-        response.set_cookie(COOKIE, session.id, httponly=True, samesite="strict", secure=False, path="/api")
-        return {"persona": session.persona.value}
+    if site.persona_picker:
+
+        @api.post("/api/sessions")
+        def start(body: StartSession, response: Response) -> dict[str, str]:
+            session = sessions.start(body.persona)
+            _set_session_cookie(response, session)
+            return {"persona": session.persona.value}
+
+    @api.get("/api/me")
+    def me(sid: str | None = Cookie(default=None)) -> dict[str, str]:
+        session = current(sid)
+        return {"username": session.username, "persona": session.persona.value}
 
     @api.post("/api/chat", response_model=None)
     def ask(body: ChatRequest, sid: str | None = Cookie(default=None)) -> dict[str, Any] | JSONResponse:
@@ -175,8 +219,10 @@ def build_api(
         except SecurityLayerUnavailableError as e:  # fail closed, and say nothing about why
             raise HTTPException(503, "vault unavailable") from e
 
-    if erase is not None:
-        _add_erasure(api, erase, current, limits)
+    if features.erase is not None:
+        _add_erasure(api, features.erase, current, limits)
+    if features.people is not None:
+        _add_people(api, features.people, current)
 
     @api.get("/ping")
     async def ping() -> dict[str, str]:  # async: never queued behind slow chats on the thread pool
@@ -213,3 +259,80 @@ def _add_erasure(
             "removed": erasure.removed,
             "memory_removed": erasure.memory_removed,
         }
+
+
+def _set_session_cookie(response: Response, session: Session) -> None:
+    response.set_cookie(COOKIE, session.id, httponly=True, samesite="strict", secure=False, path="/api")
+
+
+def _add_people(api: FastAPI, people: People, current: Callable[[str | None], Session]) -> None:
+    """Sign-in, sign-out and the supervisor's decisions on pending writes."""
+
+    @api.get("/api/login")
+    def login() -> RedirectResponse:
+        state, url = people.login.begin()
+        response = RedirectResponse(url, status_code=302)
+        response.set_cookie(
+            LOGIN_COOKIE,
+            state,
+            httponly=True,
+            samesite="lax",
+            secure=False,
+            path="/api",
+            max_age=STATE_TTL_SECONDS,
+        )
+        return response
+
+    @api.get("/api/callback", response_model=None)
+    def callback(
+        code: str = "", state: str = "", login_state: str | None = Cookie(default=None)
+    ) -> RedirectResponse | JSONResponse:
+        failed = JSONResponse({"detail": "sign-in failed"}, status_code=400)
+        failed.delete_cookie(LOGIN_COOKIE, path="/api")
+        if not state or not code or login_state != state:
+            return failed
+        try:
+            session = people.login.complete(state, code)
+        except LoginFailedError:
+            return failed
+        response = RedirectResponse("/", status_code=303)
+        response.delete_cookie(LOGIN_COOKIE, path="/api")
+        _set_session_cookie(response, session)
+        return response
+
+    @api.post("/api/logout")
+    def logout(response: Response, sid: str | None = Cookie(default=None)) -> dict[str, str]:
+        session = current(sid)
+        url = people.login.logout(session.id)
+        response.delete_cookie(COOKIE, path="/api")
+        return {"logout_url": url}
+
+    @api.get("/api/approvals")
+    def approvals(sid: str | None = Cookie(default=None)) -> dict[str, Any]:
+        session = current(sid)
+        with _approval_errors():
+            return {"approvals": people.list_approvals(session)}
+
+    @api.post("/api/approvals/{approval_id}")
+    def decide(
+        approval_id: str, body: DecisionRequest, sid: str | None = Cookie(default=None)
+    ) -> dict[str, Any]:
+        session = current(sid)
+        with _approval_errors():
+            return people.decide_approval(session, approval_id, body.decision)
+
+
+@contextmanager
+def _approval_errors() -> Iterator[None]:
+    try:
+        yield
+    except ApprovalForbiddenError as e:
+        raise HTTPException(403, str(e)) from e
+    except LoginExpiredError as e:
+        raise HTTPException(401, "sign in again") from e
+    except NotFoundError as e:
+        raise HTTPException(404, "not found or expired") from e
+    except AlreadyDecidedError as e:
+        raise HTTPException(409, "already decided") from e
+    except (IdentityUnavailableError, ApprovalsUnavailableError) as e:
+        raise HTTPException(503, "approvals unavailable") from e

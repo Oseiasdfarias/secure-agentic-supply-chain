@@ -22,10 +22,10 @@ class Sessions:
         self._sessions: dict[str, tuple[Session, float]] = {}
         self._lock = threading.Lock()  # handlers run on a thread pool
 
-    def start(self, persona: Persona) -> Session:
+    def start(self, persona: Persona, username: str = "") -> Session:
         with self._lock:
             self._evict()
-            session = Session(secrets.token_urlsafe(32), persona, secrets.token_urlsafe(32))
+            session = Session(secrets.token_urlsafe(32), persona, secrets.token_urlsafe(32), username)
             self._sessions[session.id] = (session, self._clock() + self._ttl)
             return session
 
@@ -35,6 +35,10 @@ class Sessions:
         if entry is None or entry[1] <= self._clock():
             return None
         return entry[0]
+
+    def end(self, session_id: str) -> None:
+        with self._lock:
+            self._sessions.pop(session_id, None)
 
     def _evict(self) -> None:
         now = self._clock()

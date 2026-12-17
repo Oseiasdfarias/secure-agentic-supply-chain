@@ -2,7 +2,7 @@ import httpx
 from bff_fakes import FakeOrchestrator, FakeTokens, FakeVerifier, vault_with
 from fastapi.testclient import TestClient
 
-from supplychain.bff.adapters.http_api import Site, build_api
+from supplychain.bff.adapters.http_api import Features, Site, build_api
 from supplychain.bff.adapters.keycloak_tokens import KeycloakTokens
 from supplychain.bff.adapters.orchestrator_client import HttpOrchestrator
 from supplychain.bff.application.model import Persona
@@ -20,7 +20,7 @@ def client(orchestrator=None, provider="ollama"):
         Sessions(),
         Chat(tokens, orchestrator or FakeOrchestrator()),
         Reveal(tokens, FakeVerifier(), vault),
-        Site(provider, allowed_hosts=TEST_HOSTS),
+        Site(provider, allowed_hosts=TEST_HOSTS, persona_picker=True),
     )
     return TestClient(api), token
 
@@ -91,6 +91,8 @@ def test_config_flags_external_providers():
     assert client(provider="ollama")[0].get("/api/config").json() == {
         "provider": "ollama",
         "synthetic_only": False,
+        "login": False,
+        "persona_picker": True,
     }
     assert client(provider="openai")[0].get("/api/config").json()["synthetic_only"] is True
 
@@ -141,7 +143,7 @@ def test_vault_down_is_503_without_details():
         Sessions(),
         Chat(tokens, FakeOrchestrator()),
         Reveal(tokens, FakeVerifier(), Down()),
-        Site("ollama", allowed_hosts=TEST_HOSTS),
+        Site("ollama", allowed_hosts=TEST_HOSTS, persona_picker=True),
     )
     c = TestClient(api, raise_server_exceptions=False)
     start(c, "supervisor")
@@ -233,7 +235,7 @@ def test_identity_provider_down_is_503_on_reveal():
         Sessions(),
         Chat(tokens, FakeOrchestrator()),
         Reveal(tokens, FakeVerifier(), vault),
-        Site("ollama", allowed_hosts=TEST_HOSTS),
+        Site("ollama", allowed_hosts=TEST_HOSTS, persona_picker=True),
     )
     c = TestClient(api, raise_server_exceptions=False)
     start(c, "supervisor")
@@ -258,9 +260,11 @@ def erasure_client(vault=None):
         Sessions(),
         Chat(tokens, FakeOrchestrator()),
         Reveal(tokens, FakeVerifier(), vault),
-        Site("ollama", allowed_hosts=TEST_HOSTS),
-        erase=EraseSubject(
-            tokens, FakeVerifier(), vault, FakeOrchestrator(), ("analyst-client", "supervisor-client")
+        Site("ollama", allowed_hosts=TEST_HOSTS, persona_picker=True),
+        Features(
+            erase=EraseSubject(
+                tokens, FakeVerifier(), vault, FakeOrchestrator(), ("analyst-client", "supervisor-client")
+            )
         ),
     )
     return TestClient(api, raise_server_exceptions=False)
@@ -338,13 +342,15 @@ def test_erasure_with_the_memory_down_is_503_and_the_cpf_is_still_known():
         Sessions(),
         Chat(tokens, FakeOrchestrator()),
         Reveal(tokens, FakeVerifier(), vault),
-        Site("ollama", allowed_hosts=TEST_HOSTS),
-        erase=EraseSubject(
-            tokens,
-            FakeVerifier(),
-            vault,
-            FakeOrchestrator(purge_error=OSError("down")),
-            ("supervisor-client",),
+        Site("ollama", allowed_hosts=TEST_HOSTS, persona_picker=True),
+        Features(
+            erase=EraseSubject(
+                tokens,
+                FakeVerifier(),
+                vault,
+                FakeOrchestrator(purge_error=OSError("down")),
+                ("supervisor-client",),
+            )
         ),
     )
     c = TestClient(api, raise_server_exceptions=False)

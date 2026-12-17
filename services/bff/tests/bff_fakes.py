@@ -53,3 +53,81 @@ def vault_with(actor="supervisor-client", value="Júlia Vieira"):
     vault = InMemoryVault()
     token = vault.tokenize(actor, PiiType.PERSON, value)
     return vault, token
+
+
+# --- P04: login (OIDC code + PKCE) and approvals -----------------------------------------------------------
+PEOPLE = {
+    "sergio-access": Principal(
+        "panel", frozenset({"supplychain/approve"}), "sergio.supervisor", frozenset({"supervisor"})
+    ),
+    "ana-access": Principal(
+        "panel", frozenset({"supplychain/approve"}), "ana.analista", frozenset({"analyst"})
+    ),
+    "nobody-access": Principal("panel", frozenset(), "nobody", frozenset()),
+}
+
+
+class FakeIdentityProvider:
+    """Keycloak's authorization-code endpoints: ``codes`` maps a code to (person, expected PKCE verifier)."""
+
+    def __init__(self) -> None:
+        from supplychain.bff.application.ports import LoginTokens
+
+        self._tokens = LoginTokens
+        self.codes = {"sergio-code": "sergio", "ana-code": "ana", "nobody-code": "nobody"}
+        self.challenges: dict[str, str] = {}
+        self.refreshed: list[str] = []
+        self.lifetime = 300.0
+
+    def authorize_url(self, state, challenge):
+        self.challenges[state] = challenge
+        return f"http://idp/auth?state={state}&code_challenge={challenge}"
+
+    def exchange(self, code, verifier):
+        import base64
+        import hashlib
+
+        if code not in self.codes:
+            raise ValueError("invalid_grant")
+        challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+        if challenge not in self.challenges.values():
+            raise ValueError("PKCE mismatch")
+        who = self.codes.pop(code)  # a code is single use
+        return self._tokens(Credentials(f"{who}-access"), f"{who}-refresh", self.lifetime)
+
+    def refresh(self, refresh_token):
+        self.refreshed.append(refresh_token)
+        who = refresh_token.removesuffix("-refresh")
+        return self._tokens(Credentials(f"{who}-access"), refresh_token, self.lifetime)
+
+    def logout_url(self):
+        return "http://idp/logout"
+
+
+class PeopleVerifier:
+    def verify(self, token):
+        if token not in PEOPLE:
+            raise InvalidTokenError
+        return PEOPLE[token]
+
+
+class FakeApprovals:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, ...]] = []
+        self.items = [{"approval_id": "a1", "status": "pending_approval", "sku": "SKU-0013", "qty": 50}]
+        self.decided: set[str] = set()
+
+    def pending(self, credentials):
+        self.calls.append(("pending", credentials.token))
+        return [i for i in self.items if i["approval_id"] not in self.decided]
+
+    def decide(self, credentials, approval_id, decision):
+        from supplychain.bff.application.errors import AlreadyDecidedError, NotFoundError
+
+        self.calls.append(("decide", credentials.token, approval_id, decision))
+        if approval_id not in {i["approval_id"] for i in self.items}:
+            raise NotFoundError
+        if approval_id in self.decided:
+            raise AlreadyDecidedError
+        self.decided.add(approval_id)
+        return {"approval_id": approval_id, "decision": decision, "decided_by": "sergio.supervisor"}
