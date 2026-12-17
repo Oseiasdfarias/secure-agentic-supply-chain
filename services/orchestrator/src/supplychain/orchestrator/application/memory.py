@@ -166,10 +166,12 @@ def validate_session_id(session_id: str | None) -> str | None:
 
 @dataclass(frozen=True, slots=True)
 class AgentContext:
-    """What the agent may remember: the session's turns and long-term notes, all pseudonymized."""
+    """What the agent knows about this run: the session's turns and long-term notes (all pseudonymized), and
+    the question's idempotency key, sent to the gateway with every tool call (P12)."""
 
     history: tuple[Turn, ...] = ()
     notes: tuple[str, ...] = ()
+    request_key: str = ""
 
 
 class ExtractionScheduler(Protocol):

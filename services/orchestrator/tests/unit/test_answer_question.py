@@ -140,3 +140,20 @@ def test_broken_guardrail_fails_closed_as_security_unavailable():
     inbound, _ = guardrails()
     with pytest.raises(SecurityLayerUnavailableError):
         AnswerQuestion(FakeChatAgent(), pseudonymizer(), (inbound, Broken()))("hi", ANALYST, ANALYST_CREDS)
+
+
+def test_the_request_key_reaches_the_agent():
+    """P12: a queue worker passes its message id; the gateway dedupes writes by it."""
+    agent = FakeChatAgent()
+    answer_question(agent)("Reorder 5 of SKU-0001.", ANALYST, ANALYST_CREDS, request_key="msg-42")
+    assert agent.contexts[-1].request_key == "msg-42"
+
+
+def test_without_a_key_every_question_gets_its_own():
+    agent = FakeChatAgent()
+    ask = answer_question(agent)
+    ask("Stock of SKU-0001?", ANALYST, ANALYST_CREDS)
+    ask("Stock of SKU-0001?", ANALYST, ANALYST_CREDS)
+    first, second = (c.request_key for c in agent.contexts)
+    assert first
+    assert first != second

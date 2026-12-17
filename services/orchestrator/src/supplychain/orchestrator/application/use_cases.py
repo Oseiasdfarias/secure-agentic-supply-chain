@@ -6,7 +6,8 @@ authorize → validate → input guardrail → pseudonymize → recall memory �
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import secrets
+from dataclasses import dataclass, replace
 
 from supplychain.orchestrator.application.errors import (
     AgentUnavailableError,
@@ -60,7 +61,13 @@ class AnswerQuestion:
         self._max_chars = max_chars
 
     def __call__(
-        self, prompt: str, caller: Principal, credentials: Credentials, session_id: str | None = None
+        self,
+        prompt: str,
+        caller: Principal,
+        credentials: Credentials,
+        session_id: str | None = None,
+        *,
+        request_key: str | None = None,  # P12: the question's idempotency key (a queue message id)
     ) -> Answer:
         authorize(caller, READ)  # defence in depth: the inbound middleware checks it too
         session = validate_session_id(session_id)
@@ -82,6 +89,8 @@ class AnswerQuestion:
         if self._memory is not None:  # memory is keyed by the token's identity, never by the payload
             context, recalled = self._memory.recall(caller.client_id, session, redaction.text)
             trace += recalled
+        # one key per question: retries inside it share the key, a redelivery of it reuses it
+        context = replace(context, request_key=request_key or secrets.token_urlsafe(16))
         try:
             reply = self._agent.answer(redaction.text, credentials, context)
         except BudgetExceededError as e:  # a clean stop: nothing half-done is returned (OWASP LLM10)

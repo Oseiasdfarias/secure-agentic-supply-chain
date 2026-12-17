@@ -23,13 +23,15 @@ class TracedAnswerQuestion:
     def __init__(self, inner: AnswerQuestion) -> None:
         self._inner = inner
 
-    def __call__(
+    def __call__(  # noqa: PLR0913 - AnswerQuestion's arguments plus the inbound trace carrier
         self,
         prompt: str,
         caller: Principal,
         credentials: Credentials,
         session_id: str | None = None,
         carrier: Mapping[str, str] | None = None,  # inbound headers: continue the caller's trace
+        *,
+        request_key: str | None = None,
     ) -> Answer:
         token = context.attach(propagate.extract(dict(carrier))) if carrier else None
         try:
@@ -39,7 +41,7 @@ class TracedAnswerQuestion:
                 if session_id:
                     span.set_attribute("session.id", session_id)
                 try:
-                    answer = self._inner(prompt, caller, credentials, session_id)
+                    answer = self._inner(prompt, caller, credentials, session_id, request_key=request_key)
                 except Exception as e:
                     span.set_status(Status(StatusCode.ERROR, type(e).__name__))
                     raise

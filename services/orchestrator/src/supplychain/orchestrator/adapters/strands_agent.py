@@ -131,10 +131,12 @@ class StrandsChatAgent:
 
     def answer(self, prompt: str, credentials: Credentials, context: AgentContext | None = None) -> str:
         context = context or AgentContext()
-        # The caller's token is forwarded: the gateway checks every tool's scope against it.
-        client = MCPClient(
-            url=self._gateway_url, headers=credentials.as_header(), startup_timeout=self._startup_timeout
-        )
+        # The caller's token is forwarded: the gateway checks every tool's scope against it. The question's
+        # idempotency key rides along, so a re-run of the same question never repeats a write (P12).
+        headers = credentials.as_header()
+        if context.request_key:
+            headers["Idempotency-Key"] = context.request_key
+        client = MCPClient(url=self._gateway_url, headers=headers, startup_timeout=self._startup_timeout)
         with client:
             tools: list[Any] = list(client.list_tools_sync())
             if self._knowledge_base is not None:  # delegation over A2A, with the caller's token
