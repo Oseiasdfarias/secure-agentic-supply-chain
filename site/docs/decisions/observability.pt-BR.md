@@ -2,6 +2,9 @@
 
 <small>ADRs [0016](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0016-observability-otel-langfuse.md), [0022](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0022-streaming-sse-progress-not-tokens.md)</small>
 
+!!! tip "Veja na tela"
+    [Observabilidade com o Langfuse](../observability.md) percorre traces reais, parte por parte, com capturas anotadas.
+
 ## 1. O problema de negócio
 - **Ver.** Quando uma resposta é lenta, errada ou cara, alguém precisa descobrir por quê. Sem traces, "o agente está lento" é um palpite.
 - **Esperar.** Uma pessoa olhando um spinner por 60 segundos acha que quebrou e pergunta de novo, o que dobra o custo.
@@ -21,15 +24,15 @@
 
 ## 4. Decisão e porquê
 - **Tracing.**
-  - OTLP para o Langfuse, rodando localmente. O Strands emite spans GenAI (chamadas de modelo com tokens, chamadas de ferramenta), e o gateway e o especialista acrescentam os seus.
-  - `TRACE_CONTENT=off` mantém o texto das mensagens fora dos spans por padrão; `pseudonymized` deixa entrar texto pseudonimizado.
-  - Os evals podem prender as suas verificações como scores do Langfuse (`--trace`).
+    - OTLP para o Langfuse, rodando localmente. O Strands emite spans GenAI (chamadas de modelo com tokens, chamadas de ferramenta), e o gateway e o especialista acrescentam os seus.
+    - `TRACE_CONTENT=off` mantém o texto das mensagens fora dos spans por padrão; `pseudonymized` deixa entrar texto pseudonimizado.
+    - Os evals podem prender as suas verificações como scores do Langfuse (`--trace`).
 - **Streaming.**
-  - `POST /api/chat/stream` devolve Server-Sent Events de quatro tipos: `status` (checking_input, thinking, checking_answer), `tool_call` (só o nome), `trace` e `final`.
-  - **O texto da resposta só existe no `final`, depois do guardrail de saída.**
-  - O BFF repassa uma lista fechada de campos por tipo de evento.
-  - O painel usa `fetch` com um leitor de stream, não `EventSource`, porque o EventSource só faz GET e o prompt não pode ir numa URL.
-  - Uma desconexão libera a vaga da sessão.
+    - `POST /api/chat/stream` devolve Server-Sent Events de quatro tipos: `status` (checking_input, thinking, checking_answer), `tool_call` (só o nome), `trace` e `final`.
+    - **O texto da resposta só existe no `final`, depois do guardrail de saída.**
+    - O BFF repassa uma lista fechada de campos por tipo de evento.
+    - O painel usa `fetch` com um leitor de stream, não `EventSource`, porque o EventSource só faz GET e o prompt não pode ir numa URL.
+    - Uma desconexão libera a vaga da sessão.
 
 ## 5. Números medidos
 | O quê | Valor |
@@ -50,26 +53,26 @@
 ## 8. Como contar
 - **30 segundos:** "Spans OpenTelemetry para o Langfuse, neutros de fornecedor, com o texto das mensagens desligado por padrão. Faço streaming do trabalho do agente (etapas e nomes de ferramenta), não dos tokens: a resposta só aparece depois do guardrail de saída, então o streaming nunca mostra texto não verificado."
 - **2 minutos:**
-  - os dois sistemas (o trace de segurança para o usuário, a telemetria para quem opera);
-  - o que um trace mostra;
-  - por que não streaming de tokens;
-  - os tipos de evento;
-  - POST com leitor de stream;
-  - o tratamento da desconexão.
+    - os dois sistemas (o trace de segurança para o usuário, a telemetria para quem opera);
+    - o que um trace mostra;
+    - por que não streaming de tokens;
+    - os tipos de evento;
+    - POST com leitor de stream;
+    - o tratamento da desconexão.
 - **Aprofundada:**
-  - o vazamento de vaga achado na revisão (um cliente que desconecta antes de o stream começar), corrigido com uma resposta que libera a vaga;
-  - a lista fechada de campos por tipo de evento.
+    - o vazamento de vaga achado na revisão (um cliente que desconecta antes de o stream começar), corrigido com uma resposta que libera a vaga;
+    - a lista fechada de campos por tipo de evento.
 
 ## 9. Perguntas prováveis
 - **"Streaming de tokens não dá uma experiência melhor?"** Dá uma primeira palavra mais rápida, e mostra texto antes de ele ser verificado. Aqui uma frase errada ou vazada é pior que esperar. Com um modelo hospedado rápido, a espera é curta de qualquer jeito.
 - **"O que você monitora em produção num agente?"**
-  - latência p50 e p95 por etapa;
-  - tokens e custo por requisição e por persona;
-  - contagem e erros de chamadas de ferramenta;
-  - taxas de bloqueio e falsos positivos dos guardrails;
-  - paradas por orçamento;
-  - aberturas de disjuntor;
-  - scores de eval em traces amostrados.
+    - latência p50 e p95 por etapa;
+    - tokens e custo por requisição e por persona;
+    - contagem e erros de chamadas de ferramenta;
+    - taxas de bloqueio e falsos positivos dos guardrails;
+    - paradas por orçamento;
+    - aberturas de disjuntor;
+    - scores de eval em traces amostrados.
 - **"A telemetria não é um risco de privacidade?"** É. O conteúdo fica desligado por padrão, e quando ligado o texto vai pseudonimizado.
 
 ## 10. O que eu faria diferente em escala

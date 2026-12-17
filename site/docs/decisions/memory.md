@@ -24,12 +24,12 @@ Before P08, recall ranked by shared words, and deduplication was exact only.
 
 ## 4. Decision and why
 - **Identity and content.**
-  - The actor comes from the verified token. The session id is AgentCore's header.
-  - Memory stores **only pseudonyms**, and a blocked or flagged turn is not stored, because it would be replayed later as the assistant's own words.
+    - The actor comes from the verified token. The session id is AgentCore's header.
+    - Memory stores **only pseudonyms**, and a blocked or flagged turn is not stored, because it would be replayed later as the assistant's own words.
 - **Extraction.** An extracted record is untrusted model output, so it passes the output guardrail and the pseudonymizer before it is stored (memory poisoning).
 - **P08.**
-  - Records get bge-m3 vectors, tagged with the model that made them, and recall ranks by cosine.
-  - A new fact that reaches cosine ≥ 0.92 with a stored one **and has the same identifiers** updates it. Identifiers are codes, pseudonym tokens and names past the sentence start.
+    - Records get bge-m3 vectors, tagged with the model that made them, and recall ranks by cosine.
+    - A new fact that reaches cosine ≥ 0.92 with a stored one **and has the same identifiers** updates it. Identifiers are codes, pseudonym tokens and names past the sentence start.
 - **Degradation.** If the embedder fails, memory works as before (word overlap), and the vectors are filled at the next recall.
 - **Erasure deletes the vectors too,** in the same transaction.
 
@@ -60,22 +60,22 @@ AgentCore Memory with semantic, preference and summary strategies does extractio
 ## 8. How to tell it
 - **30 seconds:** "Short-term events and long-term records, the AgentCore Memory shape. Recall is by embeddings, and consolidation updates near-duplicates. I measured the threshold first: cosine alone merged two suppliers, so the rule also requires the same identifiers."
 - **2 minutes:**
-  - the two tiers;
-  - memory poisoning, and why extracted records pass the guardrail;
-  - the eval;
-  - the two errors and their different costs;
-  - erasure covers vectors.
+    - the two tiers;
+    - memory poisoning, and why extracted records pass the guardrail;
+    - the eval;
+    - the two errors and their different costs;
+    - erasure covers vectors.
 - **Deep dive:**
-  - the identifier rule;
-  - backfill and model tags on vectors;
-  - why SQLite and not a vector database at this scale.
+    - the identifier rule;
+    - backfill and model tags on vectors;
+    - why SQLite and not a vector database at this scale.
 
 ## 9. Likely questions
 - **"How do you design memory for an agent?"**
-  - Separate events from extracted knowledge.
-  - Retrieve by meaning, and consolidate instead of appending.
-  - Bound what goes into the prompt (top 5).
-  - Treat memory as untrusted input, and put every derived artefact in scope for deletion.
+    - Separate events from extracted knowledge.
+    - Retrieve by meaning, and consolidate instead of appending.
+    - Bound what goes into the prompt (top 5).
+    - Treat memory as untrusted input, and put every derived artefact in scope for deletion.
 - **"What is memory poisoning?"** Text that gets written into memory and is replayed in later sessions as trusted context. Here, records pass the output guardrail, flagged turns are not stored, and records are pseudonymized.
 - **"Why not just a long context window?"** Cost and latency grow with every turn, old sessions are gone, and personal data sits in every prompt.
 

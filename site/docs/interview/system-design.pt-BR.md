@@ -8,9 +8,9 @@ Pergunte antes de desenhar:
 
 - **Quem pergunta:** analistas e supervisores de uma equipe de supply chain, sobre estoque, pedidos, fornecedores, qualidade e procedimentos.
 - **Quais dados:**
-  - tabelas de negócio: dado pessoal nos pedidos (CPF do cliente, CNH do motorista, placas, telefones);
-  - documentos da empresa: procedimentos, contratos;
-  - texto em português.
+    - tabelas de negócio: dado pessoal nos pedidos (CPF do cliente, CNH do motorista, placas, telefones);
+    - documentos da empresa: procedimentos, contratos;
+    - texto em português.
 - **Quais ações:** leituras, mais uma escrita, a reposição, que custa dinheiro de verdade.
 - **Restrições:** LGPD (necessidade, segurança, eliminação a pedido), uma nuvem-alvo (AWS AgentCore), nenhuma verba para conta de nuvem durante o desenvolvimento.
 - **Escala:** dezenas de pessoas, centenas de perguntas por dia. Latência importa menos que acerto e privacidade.
@@ -55,29 +55,29 @@ Detalhes: [Arquitetura](../architecture.md), [Como funciona](../how-it-works.md)
 ## 30–40 min: como saber que funciona, e como operar
 
 - **Evals.** Seis suítes sobre o código de produção, com portões que falham em qualquer caso *novo* que falhe. Cite dois números:
-  - o recall do guardrail foi de 0,61 a 0,95 com a cascata;
-  - o hit@1 da memória foi de 0,26 a 0,83.
+    - o recall do guardrail foi de 0,61 a 0,95 com a cascata;
+    - o hit@1 da memória foi de 0,26 a 0,83.
 
-  Veja [os números](numbers.md).
+    Veja [os números](numbers.md).
 - **Observabilidade:**
-  - OpenTelemetry para o Langfuse, com o conteúdo desligado por padrão;
-  - progresso em streaming por SSE, com a resposta só depois do guardrail de saída.
+    - OpenTelemetry para o Langfuse, com o conteúdo desligado por padrão;
+    - progresso em streaming por SSE, com a resposta só depois do guardrail de saída.
 - **A ida para a AWS:**
-  - o modelo e o Bedrock Guardrails como adaptadores;
-  - Terraform construído a partir dos mesmos arquivos de política;
-  - a política de rede conferida como código.
+    - o modelo e o Bedrock Guardrails como adaptadores;
+    - Terraform construído a partir dos mesmos arquivos de política;
+    - a política de rede conferida como código.
 
 ## 40–45 min: trade-offs e o que mudaria
 
 - **O modelo local pequeno é lento:** 18 s no p50, mais de 5 minutos no p95 em CPU. Um modelo hospedado resolve a latência, e o roteamento mantém as conversas confidenciais locais.
 - **O juiz do guardrail custa cerca de 3,6 s por texto em CPU.** Um classificador treinado como camada intermediária reduziria isso.
 - **Em escala:**
-  - um índice vetorial para a memória;
-  - um reranker cross-encoder;
-  - estado do disjuntor compartilhado;
-  - chaves virtuais com orçamento;
-  - traces com amostragem de cauda;
-  - o AgentCore Memory e uma Bedrock Knowledge Base pelos dois adaptadores que faltam.
+    - um índice vetorial para a memória;
+    - um reranker cross-encoder;
+    - estado do disjuntor compartilhado;
+    - chaves virtuais com orçamento;
+    - traces com amostragem de cauda;
+    - o AgentCore Memory e uma Bedrock Knowledge Base pelos dois adaptadores que faltam.
 
 ## Erros que esta estrutura evita
 

@@ -24,22 +24,22 @@ A referência é o lab da AWS: AgentCore Runtime, Gateway, Memory, Cognito, uma 
 
 ## 4. Decisão e porquê
 - **Substitutos.**
-  - O Keycloak faz o papel do Cognito, com tokens OAuth2 reais.
-  - O OpenSearch faz o da Knowledge Base, com o mesmo mapeamento.
-  - O SQLite faz o do AgentCore Memory, com o mesmo formato de API.
-  - O gateway MCP faz o do AgentCore Gateway, com os mesmos nomes de ferramenta.
-  - O orquestrador fala o contrato HTTP do AgentCore Runtime.
+    - O Keycloak faz o papel do Cognito, com tokens OAuth2 reais.
+    - O OpenSearch faz o da Knowledge Base, com o mesmo mapeamento.
+    - O SQLite faz o do AgentCore Memory, com o mesmo formato de API.
+    - O gateway MCP faz o do AgentCore Gateway, com os mesmos nomes de ferramenta.
+    - O orquestrador fala o contrato HTTP do AgentCore Runtime.
 - **Clean Architecture em todo serviço,** garantida no CI pelo import-linter: os casos de uso dependem só de portas, e os frameworks moram nos adaptadores. Por isso o Bedrock, o Bedrock Guardrails e o Terraform chegaram na P10 sem tocar na camada de aplicação.
 - **Rede.**
-  - Uma rede Docker com o mascaramento de IP **desligado** e sem DNS externo.
-  - Um proxy de saída com uma lista ancorada de dois destinos: o endpoint do modelo e a API da OpenAI por HTTPS.
-  - Política como código: `test_network_policy.py` confere o `compose.yaml` em toda execução do CI.
+    - Uma rede Docker com o mascaramento de IP **desligado** e sem DNS externo.
+    - Um proxy de saída com uma lista ancorada de dois destinos: o endpoint do modelo e a API da OpenAI por HTTPS.
+    - Política como código: `test_network_policy.py` confere o `compose.yaml` em toda execução do CI.
 - **BFF.**
-  - O navegador não guarda token, só um cookie de sessão HttpOnly.
-  - O BFF guarda os segredos dos clientes, e revelar e apagar são ações humanas auditadas ali.
+    - O navegador não guarda token, só um cookie de sessão HttpOnly.
+    - O BFF guarda os segredos dos clientes, e revelar e apagar são ações humanas auditadas ali.
 - **AWS como código (P10).**
-  - `infra/terraform/` constrói a VPC (sub-redes privadas, sem rota padrão), os endpoints a partir de `policy/network-aws.yaml`, o Cognito, o Bedrock Guardrail a partir de `policy/guardrail.yaml`, o ECR e o papel dos runtimes.
-  - É validado com `terraform validate`. O `test_iac_policy.py` procura nele qualquer rota de saída.
+    - `infra/terraform/` constrói a VPC (sub-redes privadas, sem rota padrão), os endpoints a partir de `policy/network-aws.yaml`, o Cognito, o Bedrock Guardrail a partir de `policy/guardrail.yaml`, o ECR e o papel dos runtimes.
+    - É validado com `terraform validate`. O `test_iac_policy.py` procura nele qualquer rota de saída.
 
 ## 5. Números medidos
 | O quê | Valor |
@@ -66,16 +66,16 @@ A referência é o lab da AWS: AgentCore Runtime, Gateway, Memory, Cognito, uma 
 ## 8. Como contar
 - **30 segundos:** "Tudo roda e pode ser atacado num notebook, com substitutos de código aberto que mantêm os contratos da AWS atrás de portas. Quem impede a exfiltração é a rede, não o prompt: não há rota de saída, só um proxy com lista de permissão, conferido como código. O lado da AWS é Terraform construído a partir dos mesmos arquivos de política."
 - **2 minutos:**
-  - substitutos e mocks;
-  - a Clean Architecture como o que barateou a P10;
-  - o desenho da rede e o achado da revisão;
-  - o BFF;
-  - a tabela local ↔ AWS.
+    - substitutos e mocks;
+    - a Clean Architecture como o que barateou a P10;
+    - o desenho da rede e o achado da revisão;
+    - o BFF;
+    - a tabela local ↔ AWS.
 - **Aprofundada:**
-  - o DNS como canal de exfiltração;
-  - o relay socat como VPC endpoint local;
-  - a ACL do Valkey do usuário de apagamento;
-  - por que os recursos do AgentCore não estão no Terraform.
+    - o DNS como canal de exfiltração;
+    - o relay socat como VPC endpoint local;
+    - a ACL do Valkey do usuário de apagamento;
+    - por que os recursos do AgentCore não estão no Terraform.
 
 ## 9. Perguntas prováveis
 - **"Por que não implantar direto na AWS?"** Dá para implantar, e os adaptadores e a IaC estão lá. Local primeiro quer dizer que as propriedades de segurança são testadas em todo commit sem conta, e que o projeto não depende de um console.

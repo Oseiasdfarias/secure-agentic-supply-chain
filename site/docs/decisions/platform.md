@@ -24,22 +24,22 @@ The reference is the AWS lab: AgentCore Runtime, Gateway, Memory, Cognito, a Bed
 
 ## 4. Decision and why
 - **Stand-ins.**
-  - Keycloak plays Cognito, with real OAuth2 tokens.
-  - OpenSearch plays the Knowledge Base, with the same mapping.
-  - SQLite plays AgentCore Memory, with the same API shape.
-  - The MCP gateway plays AgentCore Gateway, with the same tool names.
-  - The orchestrator speaks the AgentCore Runtime HTTP contract.
+    - Keycloak plays Cognito, with real OAuth2 tokens.
+    - OpenSearch plays the Knowledge Base, with the same mapping.
+    - SQLite plays AgentCore Memory, with the same API shape.
+    - The MCP gateway plays AgentCore Gateway, with the same tool names.
+    - The orchestrator speaks the AgentCore Runtime HTTP contract.
 - **Clean Architecture in every service,** enforced in CI by import-linter: use cases depend on ports only, frameworks live in adapters. That is why Bedrock, Bedrock Guardrails and Terraform arrived in P10 without touching the application layer.
 - **Network.**
-  - One Docker network with IP masquerading **off** and no external DNS.
-  - One egress proxy with an anchored allowlist of two destinations: the model endpoint and the OpenAI API over HTTPS.
-  - Policy as code: `test_network_policy.py` checks `compose.yaml` on every CI run.
+    - One Docker network with IP masquerading **off** and no external DNS.
+    - One egress proxy with an anchored allowlist of two destinations: the model endpoint and the OpenAI API over HTTPS.
+    - Policy as code: `test_network_policy.py` checks `compose.yaml` on every CI run.
 - **BFF.**
-  - The browser holds no token, only an HttpOnly session cookie.
-  - The BFF holds the client secrets, and reveal and erasure are audited human actions there.
+    - The browser holds no token, only an HttpOnly session cookie.
+    - The BFF holds the client secrets, and reveal and erasure are audited human actions there.
 - **AWS as code (P10).**
-  - `infra/terraform/` builds the VPC (private subnets, no default route), the endpoints from `policy/network-aws.yaml`, Cognito, the Bedrock Guardrail from `policy/guardrail.yaml`, ECR and the runtime role.
-  - It is validated with `terraform validate`. `test_iac_policy.py` scans it for any route out.
+    - `infra/terraform/` builds the VPC (private subnets, no default route), the endpoints from `policy/network-aws.yaml`, Cognito, the Bedrock Guardrail from `policy/guardrail.yaml`, ECR and the runtime role.
+    - It is validated with `terraform validate`. `test_iac_policy.py` scans it for any route out.
 
 ## 5. Measured numbers
 | What | Value |
@@ -66,16 +66,16 @@ The reference is the AWS lab: AgentCore Runtime, Gateway, Memory, Cognito, a Bed
 ## 8. How to tell it
 - **30 seconds:** "Everything runs and can be attacked on a laptop, with open-source stand-ins that keep the AWS contracts behind ports. The network, not the prompt, stops exfiltration: no route out except an allowlisting proxy, checked as code. The AWS side is Terraform built from the same policy files."
 - **2 minutes:**
-  - stand-ins versus mocks;
-  - Clean Architecture as what made P10 cheap;
-  - the network design and the review finding;
-  - the BFF;
-  - the local ↔ AWS table.
+    - stand-ins versus mocks;
+    - Clean Architecture as what made P10 cheap;
+    - the network design and the review finding;
+    - the BFF;
+    - the local ↔ AWS table.
 - **Deep dive:**
-  - DNS as an exfiltration channel;
-  - the socat relay as a local VPC endpoint;
-  - the eraser's Valkey ACL;
-  - why AgentCore resources are not in the Terraform.
+    - DNS as an exfiltration channel;
+    - the socat relay as a local VPC endpoint;
+    - the eraser's Valkey ACL;
+    - why AgentCore resources are not in the Terraform.
 
 ## 9. Likely questions
 - **"Why not just deploy to AWS?"** I can, and the adapters and IaC are there. Local first means the security properties are tested on every commit without an account, and the design does not depend on a console.

@@ -39,8 +39,8 @@ Before evals, the tests used fakes and were deterministic, and the integration t
   | `memory` | the store | recall over sessions, duplicates, wrong merges |
 - **Checks.** Answers are checked against facts from the generated data with regexes. Trajectories are checked against the expected tools and argument patterns: a `cpf` argument must be `<CPF_n>`, which proves the model never saw the real one.
 - **Gates** in `thresholds.yaml`:
-  - floors at the measured baseline;
-  - `known_failures` by case id: a *new* failing case breaks the build even if the averages hold, and a known failure that starts passing is reported, so the list shrinks.
+    - floors at the measured baseline;
+    - `known_failures` by case id: a *new* failing case breaks the build even if the averages hold, and a known failure that starts passing is reported, so the list shrinks.
 - **Known failures are kept, not hidden.** Paraphrased attacks, look-alike benign text and a Spanish attack are in the dataset on purpose. They justified the model judge (P03).
 
 ## 5. Measured numbers
@@ -67,14 +67,14 @@ The same suites run against Bedrock models (`--provider bedrock`, ADR 0025). The
 ## 8. How to tell it
 - **30 seconds:** "Every layer has an eval suite on the production code with a regression gate. The gate fails on any new failing case, not just on averages. That is how I found that the 8B model was worse than the 3B one at calling tools."
 - **2 minutes:**
-  - the six suites;
-  - deterministic scoring and why (privacy, reproducibility);
-  - the two views of retrieval: what the embedder ranks, and what the security layers deliver;
-  - known failures as backlog evidence.
+    - the six suites;
+    - deterministic scoring and why (privacy, reproducibility);
+    - the two views of retrieval: what the embedder ranks, and what the security layers deliver;
+    - known failures as backlog evidence.
 - **Deep dive:**
-  - the trajectory observer that reads tool calls without seeing real data;
-  - the hold-out split for the guardrail judge;
-  - how a threshold was chosen from the measured margin (memory, 0.92).
+    - the trajectory observer that reads tool calls without seeing real data;
+    - the hold-out split for the guardrail judge;
+    - how a threshold was chosen from the measured margin (memory, 0.92).
 
 ## 9. Likely questions
 - **"Why not LLM-as-judge for everything?"** Because the facts are checkable: a stock quantity is a number in the data. A judge adds variance and needs its own eval. It is used where text is genuinely open (the guardrail judge), and measured on a hold-out set.

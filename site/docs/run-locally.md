@@ -97,6 +97,8 @@ The task rebuilds the panel, then drives a headless Chrome through a fixed scrip
 
 It writes `docs/img/panel-demo.gif`. Each scene is one frame held for a set time, so a slow CPU model never makes the GIF longer. It needs `google-chrome`, `ffmpeg` and the stack up. If it gets stuck, `DEMO_DEBUG_DIR=/some/dir` saves a screenshot and the page's errors there.
 
+`make demo-gif-langfuse` does the same for Langfuse (`make traces-up` first): it writes `docs/img/langfuse-demo.gif` and the annotated screenshots described in [Observability with Langfuse](observability.md).
+
 ## Route models through the LiteLLM gateway
 
 ```bash

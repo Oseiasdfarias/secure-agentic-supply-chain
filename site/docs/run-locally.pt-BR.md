@@ -97,6 +97,8 @@ A tarefa recompila o painel e conduz um Chrome headless por um roteiro fixo:
 
 O resultado é `docs/img/panel-demo.gif`. Cada cena é um quadro exibido por um tempo fixo, então um modelo lento na CPU não deixa o GIF mais longo. Precisa de `google-chrome`, `ffmpeg` e do ambiente no ar. Se travar, `DEMO_DEBUG_DIR=/alguma/pasta` salva ali um screenshot e os erros da página.
 
+O `make demo-gif-langfuse` faz o mesmo para o Langfuse (rode `make traces-up` antes): grava `docs/img/langfuse-demo.gif` e as capturas anotadas descritas em [Observabilidade com o Langfuse](observability.md).
+
 ## Passar os modelos pelo gateway LiteLLM
 
 ```bash

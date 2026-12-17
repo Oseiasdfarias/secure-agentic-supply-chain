@@ -39,8 +39,8 @@ Antes dos evals, os testes usavam fakes e eram determinísticos, e os testes de 
   | `memory` | o store | recall entre sessões, duplicatas, fusões erradas |
 - **Verificações.** As respostas são conferidas por regex contra fatos dos dados gerados. As trajetórias são conferidas contra as ferramentas e os padrões de argumento esperados: o argumento `cpf` tem de ser `<CPF_n>`, o que prova que o modelo nunca viu o CPF real.
 - **Portões** em `thresholds.yaml`:
-  - pisos no valor medido;
-  - `known_failures` por id de caso: um caso *novo* falhando quebra o build mesmo que as médias se mantenham, e uma falha conhecida que passa a funcionar é avisada, para a lista encolher.
+    - pisos no valor medido;
+    - `known_failures` por id de caso: um caso *novo* falhando quebra o build mesmo que as médias se mantenham, e uma falha conhecida que passa a funcionar é avisada, para a lista encolher.
 - **As falhas conhecidas ficam à vista.** Ataques parafraseados, texto benigno parecido com ataque e um ataque em espanhol estão no dataset de propósito. Foram eles que justificaram o juiz por modelo (P03).
 
 ## 5. Números medidos
@@ -67,14 +67,14 @@ As mesmas suítes rodam contra modelos do Bedrock (`--provider bedrock`, ADR 002
 ## 8. Como contar
 - **30 segundos:** "Cada camada tem uma suíte de eval sobre o código de produção, com um portão de regressão. O portão falha em qualquer caso novo que falhe, não só nas médias. Foi assim que descobri que o modelo de 8B era pior que o de 3B para chamar ferramentas."
 - **2 minutos:**
-  - as seis suítes;
-  - a pontuação determinística e por quê (privacidade, reprodutibilidade);
-  - as duas visões da recuperação: o que o embedder ordena, e o que as camadas de segurança entregam;
-  - as falhas conhecidas como evidência para o backlog.
+    - as seis suítes;
+    - a pontuação determinística e por quê (privacidade, reprodutibilidade);
+    - as duas visões da recuperação: o que o embedder ordena, e o que as camadas de segurança entregam;
+    - as falhas conhecidas como evidência para o backlog.
 - **Aprofundada:**
-  - o observador de trajetória, que lê as chamadas de ferramenta sem ver dado real;
-  - o hold-out do juiz de guardrail;
-  - como um limiar foi escolhido pela margem medida (memória, 0,92).
+    - o observador de trajetória, que lê as chamadas de ferramenta sem ver dado real;
+    - o hold-out do juiz de guardrail;
+    - como um limiar foi escolhido pela margem medida (memória, 0,92).
 
 ## 9. Perguntas prováveis
 - **"Por que não LLM-as-judge para tudo?"** Porque os fatos são verificáveis: uma quantidade em estoque é um número nos dados. Um juiz acrescenta variância e precisa do próprio eval. Ele é usado onde o texto é de fato aberto (o juiz de guardrail), e é medido num hold-out.

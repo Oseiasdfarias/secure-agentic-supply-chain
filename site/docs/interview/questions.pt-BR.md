@@ -22,9 +22,9 @@ As perguntas que guias de entrevista e vagas de 2026 mais repetem (a pesquisa e 
 **3. Uma resposta de RAG está errada, mas o documento certo existe. Como depurar?**
 
 - Separe por etapa:
-  - a ordem bruta (hit@k): embedding ou chunking?
-  - o conjunto entregue depois da triagem: quarentena?
-  - a geração: a resposta está fundamentada?
+    - a ordem bruta (hit@k): embedding ou chunking?
+    - o conjunto entregue depois da triagem: quarentena?
+    - a geração: a resposta está fundamentada?
 - A minha suíte reporta as duas primeiras separadas.
 - A minha primeira rodada híbrida foi pior que o k-NN porque o BM25 indexava só o corpo.
 
@@ -40,12 +40,12 @@ As perguntas que guias de entrevista e vagas de 2026 mais repetem (a pesquisa e 
 **5. Como impedir a injeção de prompt?**
 
 - Em camadas:
-  - heurística normalizada, depois um juiz por modelo em cascata (recall 0,61 → 0,95);
-  - documentos triados e em quarentena;
-  - um especialista só de leitura;
-  - o token de quem pergunta;
-  - uma pessoa aprova as escritas;
-  - nenhuma rota de saída na rede.
+    - heurística normalizada, depois um juiz por modelo em cascata (recall 0,61 → 0,95);
+    - documentos triados e em quarentena;
+    - um especialista só de leitura;
+    - o token de quem pergunta;
+    - uma pessoa aprova as escritas;
+    - nenhuma rota de saída na rede.
 - Nenhuma camada isolada é confiável.
 
 → [Guardrails](../decisions/guardrails.md)
@@ -115,10 +115,10 @@ Siga o [roteiro de 45 minutos](system-design.md):
 **14. Onde mora a governança no seu projeto?**
 
 - Em código e em dados, não em documentos:
-  - um arquivo de política de guardrail usado pelo pipeline local e pelo Bedrock Guardrail;
-  - um arquivo de classificação de dados que decide o roteamento;
-  - uma política de rede conferida no CI;
-  - eventos de auditoria para revelar, apagar e aprovar.
+    - um arquivo de política de guardrail usado pelo pipeline local e pelo Bedrock Guardrail;
+    - um arquivo de classificação de dados que decide o roteamento;
+    - uma política de rede conferida no CI;
+    - eventos de auditoria para revelar, apagar e aprovar.
 
 → [Plataforma](../decisions/platform.md)
 
@@ -166,10 +166,10 @@ Siga o [roteiro de 45 minutos](system-design.md):
 **20. O que você faria diferente em escala?**
 
 - Cada página de decisão termina com isso. A lista curta:
-  - um índice vetorial para a memória, um reranker cross-encoder;
-  - chaves virtuais com orçamento, traces com amostragem de cauda;
-  - estado do disjuntor compartilhado;
-  - uma conta por ambiente, com SCPs contra internet gateways.
+    - um índice vetorial para a memória, um reranker cross-encoder;
+    - chaves virtuais com orçamento, traces com amostragem de cauda;
+    - estado do disjuntor compartilhado;
+    - uma conta por ambiente, com SCPs contra internet gateways.
 
 ## Perguntas difíceis para ensaiar
 

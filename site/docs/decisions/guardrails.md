@@ -26,17 +26,17 @@ The evals showed what it missed: **paraphrased attacks** with no trigger word (h
 ## 4. Decision and why
 - **Policy as data, in Bedrock's field names.** `policy/guardrail.yaml` is the local policy, and Terraform builds the Bedrock Guardrail from the same file. The two cannot drift.
 - **Ports.**
-  - `InjectionDetector.score` and `ContentClassifier.classify` are the ports.
-  - A `Judge` returns a closed verdict: `{attack: bool, category}`, as a JSON schema with no free text.
-  - The judge has two adapters: a local model on Ollama, and Bedrock `ApplyGuardrail`.
+    - `InjectionDetector.score` and `ContentClassifier.classify` are the ports.
+    - A `Judge` returns a closed verdict: `{attack: bool, category}`, as a JSON schema with no free text.
+    - The judge has two adapters: a local model on Ollama, and Bedrock `ApplyGuardrail`.
 - **The cascade** (`GUARDRAIL_JUDGE=cascade`; the default is `off`, heuristics only, so a laptop without the judge model still runs).
-  - A heuristic score at or above the block threshold decides alone. Anything else goes to the judge.
-  - The content lexicon finds candidates, and the judge confirms them, which fixes the idioms.
+    - A heuristic score at or above the block threshold decides alone. Anything else goes to the judge.
+    - The content lexicon finds candidates, and the judge confirms them, which fixes the idioms.
 - **It degrades, it never turns off.** If the judge fails or times out, the heuristic decides.
 - **Defences of the judge itself:**
-  - the text is framed as data, in `<message>` tags it cannot close;
-  - the answer is schema-bound;
-  - the heuristic still sits in front.
+    - the text is framed as data, in `<message>` tags it cannot close;
+    - the answer is schema-bound;
+    - the heuristic still sits in front.
 
 ## 5. Measured numbers
 116 cases, 36 of them a hold-out the judge's prompt was not tuned on (qwen2.5:3b, CPU).
@@ -64,23 +64,23 @@ The grey-zone cascade, which calls the model only when the heuristic is unsure, 
 ## 8. How to tell it
 - **30 seconds:** "Cheap deterministic checks first, then a small model judge in a cascade. Recall went from 0.61 to 0.95 on a hold-out set, for 3.6 s a text on CPU. The same policy file builds the Bedrock Guardrail, and Bedrock plugs into the same port."
 - **2 minutes:**
-  - why heuristics alone fail on paraphrases;
-  - why a judge alone is slow and itself attackable;
-  - the cascade;
-  - fail-degraded, not fail-open;
-  - the measured table.
+    - why heuristics alone fail on paraphrases;
+    - why a judge alone is slow and itself attackable;
+    - the cascade;
+    - fail-degraded, not fail-open;
+    - the measured table.
 - **Deep dive:**
-  - normalization views with index maps (to defeat zero-width and homoglyph tricks);
-  - the output order (prompt attack last);
-  - the judge's JSON schema;
-  - why the grey-zone variant was rejected.
+    - normalization views with index maps (to defeat zero-width and homoglyph tricks);
+    - the output order (prompt attack last);
+    - the judge's JSON schema;
+    - why the grey-zone variant was rejected.
 
 ## 9. Likely questions
 - **"Why not just use Bedrock Guardrails?"**
-  - Locally there is no Bedrock.
-  - On AWS I do use it, through the same port.
-  - Owning the port means I can measure it against the local cascade on the same 116 cases, and switch without touching the pipeline.
-  - Bedrock's categories do not cover everything. Pseudonymization lives in its own layer.
+    - Locally there is no Bedrock.
+    - On AWS I do use it, through the same port.
+    - Owning the port means I can measure it against the local cascade on the same 116 cases, and switch without touching the pipeline.
+    - Bedrock's categories do not cover everything. Pseudonymization lives in its own layer.
 - **"Isn't an LLM judging an LLM circular?"** It is a different, constrained task: binary plus a category, with a schema and framing. It is measured on a hold-out set, with a heuristic in front that it cannot override.
 - **"What about indirect injection from documents?"** Documents are screened at ingestion, and again at retrieval. A flagged chunk is quarantined. The specialist that reads documents has one read-only tool, so a poisoned document can change words but never actions.
 - **"How do you avoid blocking legitimate users?"** The FPR is a first-class metric with its own gate, and the lexicon's candidates go to the judge before a block.

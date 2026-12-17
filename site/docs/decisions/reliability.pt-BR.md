@@ -26,19 +26,19 @@ O laço do agente é o event loop do Strands. As chamadas de ferramenta vão por
 
 ## 4. Decisão e porquê
 - **O orçamento** é aplicado por hooks dentro do laço do agente (`BudgetHooks`), no laço inteiro:
-  - no máximo 8 chamadas de ferramenta, 12.000 tokens e 300 s por pergunta (padrões, ajustáveis no ambiente);
-  - passado um limite, a próxima chamada de ferramenta é cancelada, e a resposta diz que a pergunta foi interrompida e deve ser estreitada;
-  - os padrões ficam bem acima dos casos legítimos dos evals (cerca de 1.300 tokens de entrada por chamada, no máximo duas chamadas de ferramenta).
+    - no máximo 8 chamadas de ferramenta, 12.000 tokens e 300 s por pergunta (padrões, ajustáveis no ambiente);
+    - passado um limite, a próxima chamada de ferramenta é cancelada, e a resposta diz que a pergunta foi interrompida e deve ser estreitada;
+    - os padrões ficam bem acima dos casos legítimos dos evals (cerca de 1.300 tokens de entrada por chamada, no máximo duas chamadas de ferramenta).
 - **Resiliência.**
-  - O `ResilientModel` repete só erros **transitórios**: timeouts, 429, 5xx, `ModelThrottledException`. Um 4xx nunca é repetido.
-  - O backoff é exponencial com jitter total.
-  - Há um disjuntor por dependência, que abre depois de 5 falhas, por 30 s.
-  - O modelo reserva é sempre **local**, então um fallback nunca manda dado para um lugar menos confiável.
-  - As retentativas próprias dos SDKs ficam desligadas (`retry_strategy=None`, `total_max_attempts=1` no botocore).
+    - O `ResilientModel` repete só erros **transitórios**: timeouts, 429, 5xx, `ModelThrottledException`. Um 4xx nunca é repetido.
+    - O backoff é exponencial com jitter total.
+    - Há um disjuntor por dependência, que abre depois de 5 falhas, por 30 s.
+    - O modelo reserva é sempre **local**, então um fallback nunca manda dado para um lugar menos confiável.
+    - As retentativas próprias dos SDKs ficam desligadas (`retry_strategy=None`, `total_max_attempts=1` no botocore).
 - **Idempotência.**
-  - Cada pergunta ganha uma chave, enviada em toda chamada de ferramenta.
-  - O gateway guarda chave + ferramenta + argumentos → resultado por 7 dias, então uma escrita repetida devolve o primeiro resultado.
-  - Com isso, a execução assíncrona por fila e worker não exige mudança no agente.
+    - Cada pergunta ganha uma chave, enviada em toda chamada de ferramenta.
+    - O gateway guarda chave + ferramenta + argumentos → resultado por 7 dias, então uma escrita repetida devolve o primeiro resultado.
+    - Com isso, a execução assíncrona por fila e worker não exige mudança no agente.
 
 ## 5. Números medidos
 | O quê | Valor |
@@ -61,16 +61,16 @@ O laço do agente é o event loop do Strands. As chamadas de ferramenta vão por
 ## 8. Como contar
 - **30 segundos:** "Cada pergunta tem um orçamento de chamadas de ferramenta, tokens e segundos, aplicado dentro do laço do agente. Uma única camada de retentativa com jitter, um disjuntor por dependência e um modelo reserva local. As escritas levam uma chave de idempotência, então uma retentativa nunca pede duas vezes."
 - **2 minutos:**
-  - o OWASP LLM10;
-  - por que os limites ficam no laço, não no HTTP;
-  - erro transitório e erro permanente;
-  - retentativa e disjuntor;
-  - por que há uma camada só;
-  - a idempotência como pré-condição para repetir escritas e para a execução assíncrona.
+    - o OWASP LLM10;
+    - por que os limites ficam no laço, não no HTTP;
+    - erro transitório e erro permanente;
+    - retentativa e disjuntor;
+    - por que há uma camada só;
+    - a idempotência como pré-condição para repetir escritas e para a execução assíncrona.
 - **Aprofundada:**
-  - o orçamento cortou um caso legítimo em 180 s (limites são decisões de produto);
-  - o fallback respeita a classificação dos dados;
-  - o TTL das chaves.
+    - o orçamento cortou um caso legítimo em 180 s (limites são decisões de produto);
+    - o fallback respeita a classificação dos dados;
+    - o TTL das chaves.
 
 ## 9. Perguntas prováveis
 - **"Como impedir um agente de entrar em laço?"** Com um orçamento rígido no laço (chamadas, tokens, tempo), uma mensagem de parada clara e evals que acompanham a média de chamadas de ferramenta.

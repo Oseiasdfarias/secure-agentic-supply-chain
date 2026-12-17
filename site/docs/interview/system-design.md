@@ -8,9 +8,9 @@ Ask before you draw:
 
 - **Who asks:** analysts and supervisors in a supply-chain team, about stock, orders, suppliers, quality and procedures.
 - **Which data:**
-  - business tables: personal data in orders (customer CPF, driver CNH, plates, phones);
-  - company documents: procedures, contracts;
-  - Portuguese text.
+    - business tables: personal data in orders (customer CPF, driver CNH, plates, phones);
+    - company documents: procedures, contracts;
+    - Portuguese text.
 - **Which actions:** reads, plus one write, the reorder, which costs real money.
 - **Constraints:** LGPD (necessity, security, erasure on request), a target cloud (AWS AgentCore), no budget for a cloud account during development.
 - **Scale:** tens of people, hundreds of questions a day. Latency matters less than correctness and privacy.
@@ -55,29 +55,29 @@ Details: [Architecture](../architecture.md), [How it works](../how-it-works.md).
 ## 30–40 min: how you know it works, and how you run it
 
 - **Evals.** Six suites on the production code, with gates that fail on any *new* failing case. Quote two numbers:
-  - guardrail recall went from 0.61 to 0.95 with the cascade;
-  - memory hit@1 went from 0.26 to 0.83.
+    - guardrail recall went from 0.61 to 0.95 with the cascade;
+    - memory hit@1 went from 0.26 to 0.83.
 
-  See [the numbers](numbers.md).
+    See [the numbers](numbers.md).
 - **Observability:**
-  - OpenTelemetry to Langfuse, with content off by default;
-  - progress streamed over SSE, with the answer only after the output guardrail.
+    - OpenTelemetry to Langfuse, with content off by default;
+    - progress streamed over SSE, with the answer only after the output guardrail.
 - **The move to AWS:**
-  - Bedrock model and Bedrock Guardrails as adapters;
-  - Terraform built from the same policy files;
-  - the network policy checked as code.
+    - Bedrock model and Bedrock Guardrails as adapters;
+    - Terraform built from the same policy files;
+    - the network policy checked as code.
 
 ## 40–45 min: trade-offs and what you would change
 
 - **The small local model is slow:** 18 s at p50, over 5 minutes at p95 on a CPU. A hosted model fixes the latency, and the routing keeps confidential conversations local.
 - **The guardrail judge costs about 3.6 s per text on CPU.** A trained classifier as a middle tier would cut that.
 - **At scale:**
-  - a vector index for memory;
-  - a cross-encoder reranker;
-  - shared breaker state;
-  - virtual keys with budgets;
-  - tail-sampled traces;
-  - AgentCore Memory and a Bedrock Knowledge Base through the two remaining adapters.
+    - a vector index for memory;
+    - a cross-encoder reranker;
+    - shared breaker state;
+    - virtual keys with budgets;
+    - tail-sampled traces;
+    - AgentCore Memory and a Bedrock Knowledge Base through the two remaining adapters.
 
 ## Mistakes this structure avoids
 

@@ -27,18 +27,18 @@ Tools are served over MCP by a gateway, in the place of AgentCore Gateway. Ident
 
 ## 4. Decision and why
 - **Naming and minimisation.**
-  - Tool names follow AgentCore Gateway's `<target>___<tool>`, so the agent sees the same thing locally and on AWS.
-  - Tools return *views* with business fields only: orders carry `customer_id`, never name, CPF or phone.
-  - A static test and a dynamic scan (every tool, every personal value in the dataset) enforce it.
+    - Tool names follow AgentCore Gateway's `<target>___<tool>`, so the agent sees the same thing locally and on AWS.
+    - Tools return *views* with business fields only: orders carry `customer_id`, never name, CPF or phone.
+    - A static test and a dynamic scan (every tool, every personal value in the dataset) enforce it.
 - **Token checks at every hop.**
-  - RS256 via JWKS, issuer, expiry, client allow-list, access tokens only.
-  - The gateway requires a scope per tool (`@requires_scope`).
-  - The orchestrator forwards the **caller's own token**.
-  - `requested_by` comes from the verified token, never from a model argument.
+    - RS256 via JWKS, issuer, expiry, client allow-list, access tokens only.
+    - The gateway requires a scope per tool (`@requires_scope`).
+    - The orchestrator forwards the **caller's own token**.
+    - `requested_by` comes from the verified token, never from a model argument.
 - **Writes need approval.**
-  - `inventory___request_reorder` creates a *pending* action (24 h TTL).
-  - Approving it needs the `supplychain/approve` scope, the supervisor group and a person's sign-in (code flow with PKCE) in the panel.
-  - The agent's token never carries `approve`.
+    - `inventory___request_reorder` creates a *pending* action (24 h TTL).
+    - Approving it needs the `supplychain/approve` scope, the supervisor group and a person's sign-in (code flow with PKCE) in the panel.
+    - The agent's token never carries `approve`.
 - **Idempotency.** The request key per question means a re-run creates at most one pending reorder (ADR 0019).
 
 ## 5. Measured numbers
@@ -61,16 +61,16 @@ Tools are served over MCP by a gateway, in the place of AgentCore Gateway. Ident
 ## 8. How to tell it
 - **30 seconds:** "The agent acts with the caller's own token, every tool checks its scope, and tools return business views with no personal fields. Writes are requests: a person with the approve scope finishes them, so a hijacked agent can ask but never act."
 - **2 minutes:**
-  - the confused-deputy problem, and forwarding the token;
-  - per-tool scopes;
-  - data minimisation with the dynamic scan;
-  - human approval, and attack test 9.
+    - the confused-deputy problem, and forwarding the token;
+    - per-tool scopes;
+    - data minimisation with the dynamic scan;
+    - human approval, and attack test 9.
 - **Deep dive:**
-  - why `aud` is not used for client-credentials tokens;
-  - ID tokens refused;
-  - `requested_by` from the token;
-  - PKCE in the panel;
-  - the idempotency key.
+    - why `aud` is not used for client-credentials tokens;
+    - ID tokens refused;
+    - `requested_by` from the token;
+    - PKCE in the panel;
+    - the idempotency key.
 
 ## 9. Likely questions
 - **"Why MCP?"** It is the tool protocol AgentCore Gateway speaks, and it separates tool hosting from the agent, which gives one place for authorization. The tool names match the cloud ones, so the prompt does not change.

@@ -20,11 +20,11 @@ The model factory supported Ollama and OpenAI by configuration. There was no sin
 
 ## 4. Decision and why
 - **Aliases.**
-  - `local-small` is qwen2.5:3b, `local-large` is aya-expanse:8b, `external` is gpt-4o-mini.
-  - The fallback goes `local-small → local-large`, never to `external`.
+    - `local-small` is qwen2.5:3b, `local-large` is aya-expanse:8b, `external` is gpt-4o-mini.
+    - The fallback goes `local-small → local-large`, never to `external`.
 - **Routing.**
-  - Before the agent runs, the orchestrator scans everything the model would see (prompt, history, memory notes). If a confidential pseudonym appears, an external alias becomes `local-small`.
-  - The trace records `model_route rerouted external → local-small (confidential data: CPF)`.
+    - Before the agent runs, the orchestrator scans everything the model would see (prompt, history, memory notes). If a confidential pseudonym appears, an external alias becomes `local-small`.
+    - The trace records `model_route rerouted external → local-small (confidential data: CPF)`.
 - **The proxy checks again.** A pre-call hook refuses with 403 any non-local alias whose messages carry a confidential pseudonym. It does not trust the orchestrator.
 - **Cost.** The caller's client id goes as the OpenAI `user` field, a callback writes one usage line per call, and `make cost-report` totals them per persona and per model.
 - **The proxy is pinned** (`litellm[proxy]==1.109.1`): two PyPI releases in March 2026 carried credential-stealing code. That is supply-chain hygiene applied to the AI stack.
@@ -51,14 +51,14 @@ The model factory supported Ollama and OpenAI by configuration. There was no sin
 ## 8. How to tell it
 - **30 seconds:** "Models are aliases behind a gateway. The data's classification decides where a conversation may run: a conversation with a customer's CPF is rerouted to a local model, and the proxy refuses it again if anything slips. Every call is logged with the persona, so cost per team is one report."
 - **2 minutes:**
-  - aliases and fallbacks (never to a less trusted place);
-  - the two independent checks;
-  - why the prompt cannot choose the model;
-  - the cost report;
-  - the pinned version and why.
+    - aliases and fallbacks (never to a less trusted place);
+    - the two independent checks;
+    - why the prompt cannot choose the model;
+    - the cost report;
+    - the pinned version and why.
 - **Deep dive:**
-  - which retry lives where: the orchestrator retries the proxy, the proxy falls back between models with `num_retries: 0`;
-  - the 8B model was worse than the 3B one at tool calling.
+    - which retry lives where: the orchestrator retries the proxy, the proxy falls back between models with `num_retries: 0`;
+    - the 8B model was worse than the 3B one at tool calling.
 
 ## 9. Likely questions
 - **"How do you choose a model?"** On the eval, not on the leaderboard: task success, tool selection, latency and cost on your own cases. Here the smaller model won.

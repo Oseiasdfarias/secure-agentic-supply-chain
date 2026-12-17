@@ -25,15 +25,15 @@ Os analistas perguntam sobre procedimentos: prazo de devolução, homologação 
 
 ## 4. Decisão e porquê
 - **A ingestão faz a triagem antes de indexar.**
-  - O guardrail roda no texto bruto de cada seção. Uma seção bloqueada (credenciais, palavras proibidas) nunca é indexada, e uma seção com ataque é indexada, mas **marcada**.
-  - Depois, todo tipo pessoal é **mascarado**, então o índice nunca guarda dado pessoal.
+    - O guardrail roda no texto bruto de cada seção. Uma seção bloqueada (credenciais, palavras proibidas) nunca é indexada, e uma seção com ataque é indexada, mas **marcada**.
+    - Depois, todo tipo pessoal é **mascarado**, então o índice nunca guarda dado pessoal.
 - **Busca.**
-  - 20 candidatos de cada recuperador, fundidos por Reciprocal Rank Fusion: pontuação = Σ 1/(60 + posição).
-  - Os 4 primeiros passam pela triagem de novo: trechos marcados vão para **quarentena**, segredos são retidos.
+    - 20 candidatos de cada recuperador, fundidos por Reciprocal Rank Fusion: pontuação = Σ 1/(60 + posição).
+    - Os 4 primeiros passam pela triagem de novo: trechos marcados vão para **quarentena**, segredos são retidos.
 - **O reranker fica atrás do guardrail.**
-  - Ele só vê texto triado e mascarado, em elementos `<passage>` que não consegue fechar.
-  - A resposta dele é usada só como uma lista de índices.
-  - Se ele falha ou demora, fica a ordem fundida, e o trace diz `degraded`.
+    - Ele só vê texto triado e mascarado, em elementos `<passage>` que não consegue fechar.
+    - A resposta dele é usada só como uma lista de índices.
+    - Se ele falha ou demora, fica a ordem fundida, e o trace diz `degraded`.
 - **Contenção.** O especialista tem uma única ferramenta, de leitura. Um documento envenenado muda palavras, nunca ações.
 
 ## 5. Números medidos
@@ -63,23 +63,23 @@ Os analistas perguntam sobre procedimentos: prazo de devolução, homologação 
 ## 8. Como contar
 - **30 segundos:** "BM25 mais vetores, fundidos por RRF, com uma porta para reranker. Medi cada etapa: o híbrido empatou com o k-NN neste corpus, e o reranker por LLM perdeu um caso porque lê texto mascarado. Todo trecho é triado antes de qualquer modelo vê-lo, o reranker inclusive."
 - **2 minutos:**
-  - a triagem e o mascaramento na ingestão;
-  - o RRF, e por que não pesos;
-  - a comparação em três vias;
-  - a quarentena;
-  - o especialista só de leitura.
+    - a triagem e o mascaramento na ingestão;
+    - o RRF, e por que não pesos;
+    - a comparação em três vias;
+    - a quarentena;
+    - o especialista só de leitura.
 - **Aprofundada:**
-  - a primeira rodada híbrida foi pior, porque o BM25 indexava só o corpo (paridade do que cada recuperador vê);
-  - as duas visões da recuperação (ordem bruta e entregue);
-  - a fronteira A2A.
+    - a primeira rodada híbrida foi pior, porque o BM25 indexava só o corpo (paridade do que cada recuperador vê);
+    - as duas visões da recuperação (ordem bruta e entregue);
+    - a fronteira A2A.
 
 ## 9. Perguntas prováveis
 - **"O documento certo existe e a resposta está errada. Como você depura?"** Separo por etapa e olho cada uma:
-  - a ordem bruta (hit@k): problema de embedding ou de chunking?
-  - o que foi entregue depois da triagem: quarentena?
-  - a geração: a resposta se apoia no texto entregue?
+    - a ordem bruta (hit@k): problema de embedding ou de chunking?
+    - o que foi entregue depois da triagem: quarentena?
+    - a geração: a resposta se apoia no texto entregue?
 
-  A suíte reporta as duas primeiras separadas.
+    A suíte reporta as duas primeiras separadas.
 - **"Por que um agente separado e não uma ferramenta?"** É uma fronteira de confiança. Documentos são entrada não confiável, e o especialista que os lê não tem ferramentas de negócio.
 - **"Por que RRF?"** BM25 e cosseno vivem em escalas diferentes. O RRF usa só as posições: sem pesos para ajustar, e robusto.
 - **"Você usaria rerank em produção?"** Sim, com um cross-encoder ou um modelo de rerank do Bedrock: dezenas de milissegundos, não dois minutos num LLM em CPU.

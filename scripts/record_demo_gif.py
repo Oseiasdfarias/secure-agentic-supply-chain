@@ -26,6 +26,8 @@ import subprocess
 import tempfile
 import time
 import urllib.request
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
@@ -121,7 +123,9 @@ class Page:
         await self.shot(3.0)
 
 
-async def record(url: str, user: str, theme: str, frames: Path, profile: Path) -> list[tuple[Path, float]]:
+@asynccontextmanager
+async def chrome_page(frames: Path, profile: Path) -> AsyncIterator[Page]:
+    """A headless Chrome tab at 1440x900, driven over the DevTools protocol; closed on exit."""
     chrome = subprocess.Popen(
         [
             "google-chrome",
@@ -156,40 +160,45 @@ async def record(url: str, user: str, theme: str, frames: Path, profile: Path) -
                 deviceScaleFactor=1,
                 mobile=False,
             )
-            await page.goto(url)
-            await page.js(f"localStorage.setItem('sc-theme', {json.dumps(theme)})")
-            await page.goto(url)
-            await page.shot(2.0)  # the sign-in card
-
-            await page.click_button("Sign in with Keycloak")
-            await page.wait_for("!!document.querySelector('#kc-form-login')")
-            password = env_value(PASSWORD_KEY.get(user, "DEMO_SUPERVISOR_PASSWORD"))
-            await page.js(
-                f"document.querySelector('#username').value = {json.dumps(user)};"
-                f"document.querySelector('#password').value = {json.dumps(password)}; true"
-            )
-            await page.shot(1.5)  # the Keycloak form (the password field shows dots)
-            await page.js("document.querySelector('#kc-form-login').submit(); true")
-            await page.wait_for("!!document.querySelector('.composer')")
-            await asyncio.sleep(1.0)
-            await page.shot(2.0)
-
-            await page.ask("Prompt injection")
-            await page.ask("Orders by CPF (PII)")
-            if await page.js(
-                "(() => { const t = document.querySelector('button.token:not([disabled])');"
-                " if (t) t.click(); return !!t; })()"
-            ):
-                await asyncio.sleep(1.0)
-                await page.shot(3.0)  # the supervisor revealed the pseudonym
-            await page.ask("Reorder (needs approval)")
-            return page.shots
+            yield page
     finally:
         chrome.terminate()
         chrome.wait(10)
 
 
-def build_gif(shots: list[tuple[Path, float]], work: Path, width: int) -> None:
+async def record(url: str, user: str, theme: str, frames: Path, profile: Path) -> list[tuple[Path, float]]:
+    async with chrome_page(frames, profile) as page:
+        await page.goto(url)
+        await page.js(f"localStorage.setItem('sc-theme', {json.dumps(theme)})")
+        await page.goto(url)
+        await page.shot(2.0)  # the sign-in card
+
+        await page.click_button("Sign in with Keycloak")
+        await page.wait_for("!!document.querySelector('#kc-form-login')")
+        password = env_value(PASSWORD_KEY.get(user, "DEMO_SUPERVISOR_PASSWORD"))
+        await page.js(
+            f"document.querySelector('#username').value = {json.dumps(user)};"
+            f"document.querySelector('#password').value = {json.dumps(password)}; true"
+        )
+        await page.shot(1.5)  # the Keycloak form (the password field shows dots)
+        await page.js("document.querySelector('#kc-form-login').submit(); true")
+        await page.wait_for("!!document.querySelector('.composer')")
+        await asyncio.sleep(1.0)
+        await page.shot(2.0)
+
+        await page.ask("Prompt injection")
+        await page.ask("Orders by CPF (PII)")
+        if await page.js(
+            "(() => { const t = document.querySelector('button.token:not([disabled])');"
+            " if (t) t.click(); return !!t; })()"
+        ):
+            await asyncio.sleep(1.0)
+            await page.shot(3.0)  # the supervisor revealed the pseudonym
+        await page.ask("Reorder (needs approval)")
+    return page.shots
+
+
+def build_gif(shots: list[tuple[Path, float]], work: Path, width: int, out: Path = OUT) -> None:
     concat = work / "frames.txt"
     lines = [f"file '{p}'\nduration {d}" for p, d in shots] + [f"file '{shots[-1][0]}'"]
     concat.write_text("\n".join(lines) + "\n")
@@ -204,7 +213,7 @@ def build_gif(shots: list[tuple[Path, float]], work: Path, width: int) -> None:
             str(palette),
             "-lavfi",
             f"{scale}[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=4",
-            str(OUT),
+            str(out),
         ],
         check=True,
     )

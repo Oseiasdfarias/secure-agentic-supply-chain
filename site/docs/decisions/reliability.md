@@ -26,19 +26,19 @@ The agent loop is Strands' event loop. Tool calls go over MCP to the gateway, an
 
 ## 4. Decision and why
 - **The budget** is enforced by hooks inside the agent loop (`BudgetHooks`), across the whole loop:
-  - at most 8 tool calls, 12,000 tokens and 300 s per question (defaults, set in the environment);
-  - past a limit, the next tool call is cancelled, and the answer says the question was stopped and should be narrowed;
-  - the defaults sit well above legitimate eval cases (about 1,300 input tokens per call, at most two tool calls).
+    - at most 8 tool calls, 12,000 tokens and 300 s per question (defaults, set in the environment);
+    - past a limit, the next tool call is cancelled, and the answer says the question was stopped and should be narrowed;
+    - the defaults sit well above legitimate eval cases (about 1,300 input tokens per call, at most two tool calls).
 - **Resilience.**
-  - `ResilientModel` retries **transient** errors only: timeouts, 429, 5xx, `ModelThrottledException`. A 4xx is never retried.
-  - Backoff is exponential with full jitter.
-  - A circuit breaker per dependency opens after 5 failures, for 30 s.
-  - The reserve model is always **local**, so a fallback never sends data somewhere less trusted.
-  - The SDKs' own retries are switched off (`retry_strategy=None`, botocore `total_max_attempts=1`).
+    - `ResilientModel` retries **transient** errors only: timeouts, 429, 5xx, `ModelThrottledException`. A 4xx is never retried.
+    - Backoff is exponential with full jitter.
+    - A circuit breaker per dependency opens after 5 failures, for 30 s.
+    - The reserve model is always **local**, so a fallback never sends data somewhere less trusted.
+    - The SDKs' own retries are switched off (`retry_strategy=None`, botocore `total_max_attempts=1`).
 - **Idempotency.**
-  - Each question gets a request key, sent with every tool call.
-  - The gateway stores key + tool + arguments → result for 7 days, so a retried write returns the first result.
-  - With that in place, async execution through a queue and a worker needs no change to the agent.
+    - Each question gets a request key, sent with every tool call.
+    - The gateway stores key + tool + arguments → result for 7 days, so a retried write returns the first result.
+    - With that in place, async execution through a queue and a worker needs no change to the agent.
 
 ## 5. Measured numbers
 | What | Value |
@@ -61,16 +61,16 @@ The agent loop is Strands' event loop. Tool calls go over MCP to the gateway, an
 ## 8. How to tell it
 - **30 seconds:** "Every question has a budget of tool calls, tokens and seconds, enforced inside the agent loop. One retry layer with jitter, a breaker per dependency, and a local reserve model. Writes carry an idempotency key, so a retry never orders twice."
 - **2 minutes:**
-  - OWASP LLM10;
-  - why limits sit in the loop, not on HTTP;
-  - transient vs permanent errors;
-  - retry vs breaker;
-  - why there is only one retry layer;
-  - idempotency as the precondition for retrying writes and for async execution.
+    - OWASP LLM10;
+    - why limits sit in the loop, not on HTTP;
+    - transient vs permanent errors;
+    - retry vs breaker;
+    - why there is only one retry layer;
+    - idempotency as the precondition for retrying writes and for async execution.
 - **Deep dive:**
-  - the budget hit a legitimate case at 180 s (limits are product decisions);
-  - the fallback respects data classification;
-  - the key store's TTL.
+    - the budget hit a legitimate case at 180 s (limits are product decisions);
+    - the fallback respects data classification;
+    - the key store's TTL.
 
 ## 9. Likely questions
 - **"How do you stop an agent from looping?"** Use a hard budget in the loop (tool calls, tokens, time), a clear stop message, and evals that track the mean number of tool calls.

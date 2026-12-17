@@ -22,20 +22,20 @@ O modelo precisa raciocinar sobre "o mesmo cliente" ao longo da conversa, e as f
 
 ## 4. Decisão e porquê
 - **Detecção.**
-  - Presidio com regras brasileiras para CPF, CNPJ, CNH, placas, telefones e endereços. **O dígito verificador é validado**, não só o formato.
-  - O spaCy é usado só para PERSON.
-  - A política é dado: `pseudonymize | mask | block | allow` por tipo.
+    - Presidio com regras brasileiras para CPF, CNPJ, CNH, placas, telefones e endereços. **O dígito verificador é validado**, não só o formato.
+    - O spaCy é usado só para PERSON.
+    - A política é dado: `pseudonymize | mask | block | allow` por tipo.
 - **Tokens.**
-  - Os tokens são numerados por **ator** (cliente OAuth): o `<CPF_1>` de uma persona não significa nada para outra.
-  - O cofre (Valkey) guarda HMAC(valor) → token, e token → valor cifrado com AES.
-  - Há um usuário de ACL por serviço. O orquestrador tokeniza, mas nunca lê um valor de volta.
+    - Os tokens são numerados por **ator** (cliente OAuth): o `<CPF_1>` de uma persona não significa nada para outra.
+    - O cofre (Valkey) guarda HMAC(valor) → token, e token → valor cifrado com AES.
+    - Há um usuário de ACL por serviço. O orquestrador tokeniza, mas nunca lê um valor de volta.
 - **Resolução na borda.** O gateway de ferramentas resolve tokens nos argumentos e pseudonimiza os resultados. O modelo e a memória só veem tokens.
 - **Revelar é ação humana.** Fica no painel, exige o escopo de escrita, é auditada e nunca é ferramenta do modelo.
 - **Apagamento:**
-  - `POST /api/erasures` com o CPF;
-  - o cofre apaga as chaves de ida e de volta num único `DEL` para cada ator, e os registros de memória que citam o token são apagados, **com os embeddings** (P08);
-  - as cópias do token nos logs ficam órfãs e não resolvem para nada;
-  - os números de token nunca são reutilizados, então um `<CPF_3>` antigo nunca passa a significar outra pessoa.
+    - `POST /api/erasures` com o CPF;
+    - o cofre apaga as chaves de ida e de volta num único `DEL` para cada ator, e os registros de memória que citam o token são apagados, **com os embeddings** (P08);
+    - as cópias do token nos logs ficam órfãs e não resolvem para nada;
+    - os números de token nunca são reutilizados, então um `<CPF_3>` antigo nunca passa a significar outra pessoa.
 
 ## 5. Números medidos
 | O quê | Valor |
@@ -57,16 +57,16 @@ O modelo precisa raciocinar sobre "o mesmo cliente" ao longo da conversa, e as f
 ## 8. Como contar
 - **30 segundos:** "O modelo nunca vê um CPF. Ele vê `<CPF_1>`, com escopo na pessoa que pergunta. As ferramentas resolvem isso na borda. O apagamento remove o vínculo no cofre numa operação, o que deixa órfã toda cópia nos logs."
 - **2 minutos:**
-  - por que a máscara quebra o raciocínio e as consultas;
-  - o escopo por ator (sem correlação entre personas);
-  - um usuário de ACL por serviço;
-  - revelar como ação humana;
-  - o apagamento, e por que os números de token nunca se repetem.
+    - por que a máscara quebra o raciocínio e as consultas;
+    - o escopo por ator (sem correlação entre personas);
+    - um usuário de ACL por serviço;
+    - revelar como ação humana;
+    - o apagamento, e por que os números de token nunca se repetem.
 - **Aprofundada:**
-  - a validação do dígito verificador;
-  - uma forma canônica por valor (dígitos de largura total);
-  - a ACL do Valkey do usuário de apagamento (`+get +del`, sem `SET`, nunca lê um valor);
-  - memória e vetores dentro do escopo.
+    - a validação do dígito verificador;
+    - uma forma canônica por valor (dígitos de largura total);
+    - a ACL do Valkey do usuário de apagamento (`+get +del`, sem `SET`, nunca lê um valor);
+    - memória e vetores dentro do escopo.
 
 ## 9. Perguntas prováveis
 - **"Um modelo hospedado não é transferência de dado pessoal?"** Só saem tokens. Além disso, as conversas classificadas como confidenciais vão para um modelo local (ADR 0021).

@@ -77,9 +77,9 @@ Every number an interviewer might ask about, with the report it comes from. The 
 ## How to quote them
 
 - **Lead with the comparison, not the absolute value.**
-  - "The cascade took guardrail recall from 0.61 to 0.95 on a hold-out set" is a decision.
-  - "Recall 0.95" alone is a boast.
+    - "The cascade took guardrail recall from 0.61 to 0.95 on a hold-out set" is a decision.
+    - "Recall 0.95" alone is a boast.
 - **Give the dataset size with the number.** For example, 20 agent cases or 116 guardrail cases. Small sets are regression gates, not benchmarks, and saying so first earns trust.
 - **Have one surprising result ready:**
-  - the 8B model was worse than the 3B one at tool calling (task success 0.65 vs 0.85);
-  - the LLM reranker lost a case because it reads masked text.
+    - the 8B model was worse than the 3B one at tool calling (task success 0.65 vs 0.85);
+    - the LLM reranker lost a case because it reads masked text.

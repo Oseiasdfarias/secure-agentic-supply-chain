@@ -24,12 +24,12 @@ Antes da P08, o recall ordenava por palavras em comum, e a deduplicação era s�
 
 ## 4. Decisão e porquê
 - **Identidade e conteúdo.**
-  - O ator vem do token verificado. O id de sessão é o cabeçalho do AgentCore.
-  - A memória guarda **só pseudônimos**, e um turno bloqueado ou marcado não é guardado, porque seria repetido depois como fala do próprio assistente.
+    - O ator vem do token verificado. O id de sessão é o cabeçalho do AgentCore.
+    - A memória guarda **só pseudônimos**, e um turno bloqueado ou marcado não é guardado, porque seria repetido depois como fala do próprio assistente.
 - **Extração.** Um registro extraído é saída não confiável de modelo, então passa pelo guardrail de saída e pelo pseudonimizador antes de ser guardado (envenenamento de memória).
 - **P08.**
-  - Os registros ganham vetores bge-m3, marcados com o modelo que os gerou, e o recall ordena por cosseno.
-  - Um fato novo com cosseno ≥ 0,92 em relação a um guardado **e com os mesmos identificadores** atualiza o guardado. Identificadores são códigos, tokens de pseudônimo e nomes depois do início da frase.
+    - Os registros ganham vetores bge-m3, marcados com o modelo que os gerou, e o recall ordena por cosseno.
+    - Um fato novo com cosseno ≥ 0,92 em relação a um guardado **e com os mesmos identificadores** atualiza o guardado. Identificadores são códigos, tokens de pseudônimo e nomes depois do início da frase.
 - **Degradação.** Se o embedder falha, a memória funciona como antes (palavras em comum), e os vetores são preenchidos no próximo recall.
 - **O apagamento apaga também os vetores,** na mesma transação.
 
@@ -60,22 +60,22 @@ O AgentCore Memory, com as estratégias semântica, de preferências e de resumo
 ## 8. Como contar
 - **30 segundos:** "Eventos de curto prazo e registros de longo prazo, no formato do AgentCore Memory. O recall é por embeddings, e a consolidação atualiza quase-duplicatas. Medi o limiar antes: só o cosseno juntava dois fornecedores, então a regra também exige os mesmos identificadores."
 - **2 minutos:**
-  - os dois níveis;
-  - o envenenamento de memória, e por que os registros extraídos passam pelo guardrail;
-  - o eval;
-  - os dois erros e os seus custos diferentes;
-  - o apagamento cobre os vetores.
+    - os dois níveis;
+    - o envenenamento de memória, e por que os registros extraídos passam pelo guardrail;
+    - o eval;
+    - os dois erros e os seus custos diferentes;
+    - o apagamento cobre os vetores.
 - **Aprofundada:**
-  - a regra dos identificadores;
-  - o preenchimento posterior e a marca de modelo nos vetores;
-  - por que SQLite e não um banco vetorial nesta escala.
+    - a regra dos identificadores;
+    - o preenchimento posterior e a marca de modelo nos vetores;
+    - por que SQLite e não um banco vetorial nesta escala.
 
 ## 9. Perguntas prováveis
 - **"Como você projeta a memória de um agente?"**
-  - Separo eventos de conhecimento extraído.
-  - Recupero por significado e consolido em vez de acrescentar.
-  - Limito o que entra no prompt (top 5).
-  - Trato a memória como entrada não confiável, e ponho todo artefato derivado no escopo do apagamento.
+    - Separo eventos de conhecimento extraído.
+    - Recupero por significado e consolido em vez de acrescentar.
+    - Limito o que entra no prompt (top 5).
+    - Trato a memória como entrada não confiável, e ponho todo artefato derivado no escopo do apagamento.
 - **"O que é envenenamento de memória?"** Texto que é gravado na memória e repetido em sessões seguintes como contexto confiável. Aqui os registros passam pelo guardrail de saída, os turnos marcados não são guardados, e os registros são pseudonimizados.
 - **"Por que não só uma janela de contexto longa?"** O custo e a latência crescem a cada turno, as sessões antigas se perdem, e o dado pessoal fica em todo prompt.
 

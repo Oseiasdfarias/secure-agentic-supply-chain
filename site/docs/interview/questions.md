@@ -22,9 +22,9 @@ The questions that interview guides and job postings for 2026 keep repeating (th
 **3. A RAG answer is wrong but the right document exists. How do you debug it?**
 
 - Split it into stages:
-  - the raw ranking (hit@k): embedding or chunking?
-  - the delivered set after screening: quarantine?
-  - generation: is the answer grounded?
+    - the raw ranking (hit@k): embedding or chunking?
+    - the delivered set after screening: quarantine?
+    - generation: is the answer grounded?
 - My suite reports the first two separately.
 - My first hybrid run was worse than k-NN because BM25 indexed only the body.
 
@@ -40,12 +40,12 @@ The questions that interview guides and job postings for 2026 keep repeating (th
 **5. How do you stop prompt injection?**
 
 - In layers:
-  - normalized heuristics, then a model judge in a cascade (recall 0.61 → 0.95);
-  - documents screened and quarantined;
-  - a read-only specialist;
-  - the caller's token;
-  - a person approves writes;
-  - no route out of the network.
+    - normalized heuristics, then a model judge in a cascade (recall 0.61 → 0.95);
+    - documents screened and quarantined;
+    - a read-only specialist;
+    - the caller's token;
+    - a person approves writes;
+    - no route out of the network.
 - No single layer is trusted.
 
 → [Guardrails](../decisions/guardrails.md)
@@ -115,10 +115,10 @@ Follow the [45-minute walk-through](system-design.md):
 **14. Where does governance live in your design?**
 
 - In code and data, not in documents:
-  - a guardrail policy file shared by the local pipeline and the Bedrock Guardrail;
-  - a data-classification file that decides routing;
-  - a network policy checked in CI;
-  - audit events for reveal, erasure and approvals.
+    - a guardrail policy file shared by the local pipeline and the Bedrock Guardrail;
+    - a data-classification file that decides routing;
+    - a network policy checked in CI;
+    - audit events for reveal, erasure and approvals.
 
 → [Platform](../decisions/platform.md)
 
@@ -166,10 +166,10 @@ Follow the [45-minute walk-through](system-design.md):
 **20. What would you do differently at scale?**
 
 - Each decision page ends with this. The short list:
-  - a vector index for memory, a cross-encoder reranker;
-  - virtual keys with budgets, tail-sampled traces;
-  - a shared breaker state;
-  - one account per environment, with SCPs against internet gateways.
+    - a vector index for memory, a cross-encoder reranker;
+    - virtual keys with budgets, tail-sampled traces;
+    - a shared breaker state;
+    - one account per environment, with SCPs against internet gateways.
 
 ## Hard follow-ups to rehearse
 

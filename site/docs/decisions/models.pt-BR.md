@@ -20,11 +20,11 @@ A fábrica de modelos suportava Ollama e OpenAI por configuração. Não havia u
 
 ## 4. Decisão e porquê
 - **Aliases.**
-  - `local-small` é o qwen2.5:3b, `local-large` é o aya-expanse:8b, `external` é o gpt-4o-mini.
-  - O fallback vai de `local-small` para `local-large`, nunca para `external`.
+    - `local-small` é o qwen2.5:3b, `local-large` é o aya-expanse:8b, `external` é o gpt-4o-mini.
+    - O fallback vai de `local-small` para `local-large`, nunca para `external`.
 - **Roteamento.**
-  - Antes de o agente rodar, o orquestrador varre tudo o que o modelo veria (prompt, histórico, notas de memória). Se aparece um pseudônimo confidencial, um alias externo vira `local-small`.
-  - O trace registra `model_route rerouted external → local-small (confidential data: CPF)`.
+    - Antes de o agente rodar, o orquestrador varre tudo o que o modelo veria (prompt, histórico, notas de memória). Se aparece um pseudônimo confidencial, um alias externo vira `local-small`.
+    - O trace registra `model_route rerouted external → local-small (confidential data: CPF)`.
 - **O proxy confere de novo.** Um hook antes da chamada recusa com 403 qualquer alias não local cujas mensagens tragam um pseudônimo confidencial. Ele não confia no orquestrador.
 - **Custo.** O client id de quem pergunta vai no campo `user` da OpenAI, um callback grava uma linha de uso por chamada, e `make cost-report` soma por persona e por modelo.
 - **A versão do proxy é fixada** (`litellm[proxy]==1.109.1`): duas versões no PyPI em março de 2026 traziam código que roubava credenciais. É higiene de cadeia de suprimentos aplicada à pilha de IA.
@@ -51,14 +51,14 @@ A fábrica de modelos suportava Ollama e OpenAI por configuração. Não havia u
 ## 8. Como contar
 - **30 segundos:** "Os modelos são aliases atrás de um gateway. A classificação dos dados decide onde a conversa pode rodar: uma conversa com o CPF de um cliente é desviada para um modelo local, e o proxy recusa de novo se algo escapar. Toda chamada é registrada com a persona, então o custo por equipe é um relatório."
 - **2 minutos:**
-  - aliases e fallbacks (nunca para um lugar menos confiável);
-  - as duas checagens independentes;
-  - por que o prompt não escolhe o modelo;
-  - o relatório de custo;
-  - a versão fixada e o porquê.
+    - aliases e fallbacks (nunca para um lugar menos confiável);
+    - as duas checagens independentes;
+    - por que o prompt não escolhe o modelo;
+    - o relatório de custo;
+    - a versão fixada e o porquê.
 - **Aprofundada:**
-  - qual retentativa mora onde: o orquestrador repete o proxy, e o proxy cai entre modelos com `num_retries: 0`;
-  - o modelo de 8B foi pior que o de 3B em chamadas de ferramenta.
+    - qual retentativa mora onde: o orquestrador repete o proxy, e o proxy cai entre modelos com `num_retries: 0`;
+    - o modelo de 8B foi pior que o de 3B em chamadas de ferramenta.
 
 ## 9. Perguntas prováveis
 - **"Como você escolhe um modelo?"** Pelo eval, não pelo ranking público: sucesso da tarefa, escolha de ferramenta, latência e custo nos seus próprios casos. Aqui o modelo menor venceu.

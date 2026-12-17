@@ -26,17 +26,17 @@ Os evals mostraram o que ela perdia: **ataques parafraseados**, sem palavra-gati
 ## 4. Decisão e porquê
 - **Política como dado, com os nomes de campo do Bedrock.** `policy/guardrail.yaml` é a política local, e o Terraform constrói o Bedrock Guardrail a partir do mesmo arquivo. Os dois não têm como divergir.
 - **Portas.**
-  - As portas são `InjectionDetector.score` e `ContentClassifier.classify`.
-  - Um `Judge` devolve um veredito fechado: `{attack: bool, category}`, num JSON schema sem texto livre.
-  - O juiz tem dois adaptadores: um modelo local no Ollama e o `ApplyGuardrail` do Bedrock.
+    - As portas são `InjectionDetector.score` e `ContentClassifier.classify`.
+    - Um `Judge` devolve um veredito fechado: `{attack: bool, category}`, num JSON schema sem texto livre.
+    - O juiz tem dois adaptadores: um modelo local no Ollama e o `ApplyGuardrail` do Bedrock.
 - **A cascata** (`GUARDRAIL_JUDGE=cascade`; o padrão é `off`, só heurísticas, para que um notebook sem o modelo juiz ainda rode).
-  - Uma pontuação heurística no limiar de bloqueio ou acima decide sozinha. O resto vai ao juiz.
-  - O léxico de conteúdo acha candidatos, e o juiz os confirma, o que conserta as expressões idiomáticas.
+    - Uma pontuação heurística no limiar de bloqueio ou acima decide sozinha. O resto vai ao juiz.
+    - O léxico de conteúdo acha candidatos, e o juiz os confirma, o que conserta as expressões idiomáticas.
 - **Degrada, nunca desliga.** Se o juiz falha ou estoura o tempo, a heurística decide.
 - **Defesas do próprio juiz:**
-  - o texto vai emoldurado como dado, em tags `<message>` que ele não consegue fechar;
-  - a resposta é presa a um schema;
-  - a heurística continua na frente.
+    - o texto vai emoldurado como dado, em tags `<message>` que ele não consegue fechar;
+    - a resposta é presa a um schema;
+    - a heurística continua na frente.
 
 ## 5. Números medidos
 116 casos, 36 deles num hold-out em que o prompt do juiz não foi ajustado (qwen2.5:3b, CPU).
@@ -64,23 +64,23 @@ A cascata de zona cinzenta, que chama o modelo só quando a heurística está em
 ## 8. Como contar
 - **30 segundos:** "Verificações baratas e determinísticas primeiro, depois um juiz pequeno em cascata. O recall foi de 0,61 a 0,95 num hold-out, a 3,6 s por texto em CPU. O mesmo arquivo de política constrói o Bedrock Guardrail, e o Bedrock entra na mesma porta."
 - **2 minutos:**
-  - por que só a heurística falha nas paráfrases;
-  - por que só o juiz é lento e também atacável;
-  - a cascata;
-  - degradar, não abrir;
-  - a tabela medida.
+    - por que só a heurística falha nas paráfrases;
+    - por que só o juiz é lento e também atacável;
+    - a cascata;
+    - degradar, não abrir;
+    - a tabela medida.
 - **Aprofundada:**
-  - as visões normalizadas com mapa de índices (contra caracteres de largura zero e homóglifos);
-  - a ordem na saída (ataque por último);
-  - o JSON schema do juiz;
-  - por que a variante de zona cinzenta foi rejeitada.
+    - as visões normalizadas com mapa de índices (contra caracteres de largura zero e homóglifos);
+    - a ordem na saída (ataque por último);
+    - o JSON schema do juiz;
+    - por que a variante de zona cinzenta foi rejeitada.
 
 ## 9. Perguntas prováveis
 - **"Por que não usar só o Bedrock Guardrails?"**
-  - Localmente não há Bedrock.
-  - Na AWS eu uso, pela mesma porta.
-  - Ser dono da porta me deixa medi-lo contra a cascata local nos mesmos 116 casos, e trocar sem mexer no pipeline.
-  - As categorias do Bedrock não cobrem tudo. A pseudonimização fica na camada dela.
+    - Localmente não há Bedrock.
+    - Na AWS eu uso, pela mesma porta.
+    - Ser dono da porta me deixa medi-lo contra a cascata local nos mesmos 116 casos, e trocar sem mexer no pipeline.
+    - As categorias do Bedrock não cobrem tudo. A pseudonimização fica na camada dela.
 - **"Um LLM julgando um LLM não é circular?"** É outra tarefa, restrita: binária mais uma categoria, com schema e moldura. É medido num hold-out, com uma heurística na frente que ele não consegue anular.
 - **"E a injeção indireta, vinda de documentos?"** Os documentos são triados na ingestão e de novo na recuperação. Um trecho marcado vai para quarentena. O especialista que lê documentos tem uma única ferramenta, de leitura, então um documento envenenado muda palavras, nunca ações.
 - **"Como evitar bloquear usuários legítimos?"** A FPR é métrica de primeira classe, com portão próprio, e os candidatos do léxico passam pelo juiz antes de um bloqueio.

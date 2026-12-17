@@ -25,15 +25,15 @@ Analysts ask about procedures: return windows, supplier onboarding, discount rul
 
 ## 4. Decision and why
 - **Ingestion screens before it indexes.**
-  - The guardrail runs on each section's raw text. A blocked section (credentials, denied words) is never indexed, and a prompt-attack section is indexed but **flagged**.
-  - Then every personal type is **masked**, so the index never holds personal data.
+    - The guardrail runs on each section's raw text. A blocked section (credentials, denied words) is never indexed, and a prompt-attack section is indexed but **flagged**.
+    - Then every personal type is **masked**, so the index never holds personal data.
 - **Search.**
-  - 20 candidates from each retriever, fused by Reciprocal Rank Fusion: score = Σ 1/(60 + rank).
-  - The top 4 are screened again: flagged chunks are **quarantined**, secrets withheld.
+    - 20 candidates from each retriever, fused by Reciprocal Rank Fusion: score = Σ 1/(60 + rank).
+    - The top 4 are screened again: flagged chunks are **quarantined**, secrets withheld.
 - **The reranker sits behind the guardrail.**
-  - It sees only screened, masked text, in `<passage>` elements it cannot close.
-  - Its answer is used only as a list of indices.
-  - If it fails or is slow, the fused order stands, and the trace says `degraded`.
+    - It sees only screened, masked text, in `<passage>` elements it cannot close.
+    - Its answer is used only as a list of indices.
+    - If it fails or is slow, the fused order stands, and the trace says `degraded`.
 - **Containment.** The specialist has one read-only tool. A poisoned document can change words, never actions.
 
 ## 5. Measured numbers
@@ -63,23 +63,23 @@ Analysts ask about procedures: return windows, supplier onboarding, discount rul
 ## 8. How to tell it
 - **30 seconds:** "Hybrid BM25 plus vectors fused by RRF, with a reranker port. I measured each stage: hybrid tied k-NN on this corpus, and the LLM reranker lost one case because it reads masked text. Every chunk is screened before any model, the reranker included, sees it."
 - **2 minutes:**
-  - ingestion screening and masking;
-  - RRF and why not weighted scores;
-  - the three-way comparison;
-  - quarantine;
-  - the read-only specialist.
+    - ingestion screening and masking;
+    - RRF and why not weighted scores;
+    - the three-way comparison;
+    - quarantine;
+    - the read-only specialist.
 - **Deep dive:**
-  - the first hybrid run was worse, because BM25 indexed only the body (parity of what each retriever sees);
-  - the two views of retrieval (raw ranking vs delivered);
-  - the A2A boundary.
+    - the first hybrid run was worse, because BM25 indexed only the body (parity of what each retriever sees);
+    - the two views of retrieval (raw ranking vs delivered);
+    - the A2A boundary.
 
 ## 9. Likely questions
 - **"The right document exists but the answer is wrong. How do you debug it?"** Split it into stages and look at each one:
-  - the raw ranking (hit@k): an embedding or chunking problem?
-  - what was delivered after screening: quarantine?
-  - then the generation: is the answer grounded in the delivered text?
+    - the raw ranking (hit@k): an embedding or chunking problem?
+    - what was delivered after screening: quarantine?
+    - then the generation: is the answer grounded in the delivered text?
 
-  The suite reports the first two separately.
+    The suite reports the first two separately.
 - **"Why a separate agent and not a tool?"** It is a trust boundary. Documents are untrusted input, and the specialist that reads them has no business tools.
 - **"Why RRF?"** BM25 and cosine live on different scales. RRF uses ranks only: no weights to tune, and robust.
 - **"Would you rerank in production?"** Yes, with a cross-encoder or a Bedrock rerank model: tens of milliseconds, not two minutes on a CPU LLM.

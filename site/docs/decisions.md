@@ -31,8 +31,8 @@ The 25 ADRs behind them are in the repository's [docs/adr](https://github.com/os
 
 - **The network and the code enforce security, not the prompt.** A manipulated agent meets a closed network, a scoped token and a person who approves writes.
 - **Measure before you trust.**
-  - The memory threshold, the guardrail cascade and the choice of reranker were all decided by an eval.
-  - Two of them came out differently than planned: the 0.9 threshold merged two suppliers, and the reranker lost a case.
+    - The memory threshold, the guardrail cascade and the choice of reranker were all decided by an eval.
+    - Two of them came out differently than planned: the 0.9 threshold merged two suppliers, and the reranker lost a case.
 - **Degrade conveniences, fail security closed.** Memory, the judge, the reranker and telemetry degrade, while the vault and identity fail closed.
 - **Write each policy once.** The guardrail YAML builds the local pipeline and the Bedrock Guardrail; the network YAML feeds Terraform and its test.
 - **Ports at every boundary.** The Bedrock model and guardrails arrived as adapters, without touching a use case.
@@ -40,20 +40,20 @@ The 25 ADRs behind them are in the repository's [docs/adr](https://github.com/os
 ## Known limitations
 
 - **A small local model.**
-  - qwen2.5:3b on a CPU takes 18 s at p50 and over 5 minutes at p95, and sometimes answers without a tool.
-  - Its task success on the agent eval is 0.85.
-  - A hosted model needs no code change; confidential conversations still stay local.
+    - qwen2.5:3b on a CPU takes 18 s at p50 and over 5 minutes at p95, and sometimes answers without a tool.
+    - Its task success on the agent eval is 0.85.
+    - A hosted model needs no code change; confidential conversations still stay local.
 - **The guardrails are not perfect.**
-  - Heuristic recall is 0.61.
-  - The cascade reaches 0.95, at about 3.6 s per checked text on CPU.
-  - Three attacks pass every variant, and they are listed as known failures.
+    - Heuristic recall is 0.61.
+    - The cascade reaches 0.95, at about 3.6 s per checked text on CPU.
+    - Three attacks pass every variant, and they are listed as known failures.
 - **Name detection** over-masks some capitalised Portuguese words and can miss an unusual name. Brazilian identifiers are reliable, because their check digits are validated.
 - **Erasure covers the CPF mapping** and every memory record that mentions it, with its vectors. The same person's name, phone or e-mail tokens expire with their TTL.
 - **Memory does not resolve contradictions.** "Prefers tables" and "prefers charts" both stay.
 - **The AWS deployment is code-validated, not provisioned.**
-  - The Bedrock model and guardrails are written and tested offline.
-  - Network, Cognito, the guardrail, ECR and IAM are Terraform.
-  - Still to do: the AgentCore Memory and Knowledge Base adapters, and AgentCore in the IaC (AWS provider 6.x).
+    - The Bedrock model and guardrails are written and tested offline.
+    - Network, Cognito, the guardrail, ECR and IAM are Terraform.
+    - Still to do: the AgentCore Memory and Knowledge Base adapters, and AgentCore in the IaC (AWS provider 6.x).
 - **Panel sessions live in the BFF's memory.** People sign in with Keycloak (OIDC code flow with PKCE); production needs a shared session store.
 - **The host firewall rule** that keeps containers away from host services needs root and does not survive a reboot.
 

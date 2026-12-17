@@ -110,6 +110,11 @@ demo-gif:
 	cd web && npm run build --silent
 	uv run python scripts/record_demo_gif.py $(if $(URL),--url $(URL)) $(if $(THEME),--theme $(THEME))
 
+# re-record docs/img/langfuse-demo.gif and the annotated langfuse-*.png the site's observability page
+# describes. Needs make traces-up and traced runs of the last day (make eval SUITE=agent TRACE=1)
+demo-gif-langfuse:
+	uv run python scripts/record_langfuse_gif.py $(if $(URL),--url $(URL))
+
 logs:
 	docker compose logs -f --tail=50
 
@@ -127,4 +132,4 @@ traces-up:
 traces-down:
 	docker compose --env-file .env -f deploy/observability.compose.yaml down
 
-.PHONY: traces-up traces-down check lint fmt typecheck test diagrams diagrams-check diagrams-aws data run-tools run-kb ingest run-orchestrator run-worker run-litellm cost-report demo-gif ask integration up host-firewall down logs token eval eval-check iac-check
+.PHONY: traces-up traces-down check lint fmt typecheck test diagrams diagrams-check diagrams-aws data run-tools run-kb ingest run-orchestrator run-worker run-litellm cost-report demo-gif demo-gif-langfuse ask integration up host-firewall down logs token eval eval-check iac-check

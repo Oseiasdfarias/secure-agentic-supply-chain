@@ -27,18 +27,18 @@ As ferramentas são servidas por MCP num gateway, no lugar do AgentCore Gateway.
 
 ## 4. Decisão e porquê
 - **Nomes e minimização.**
-  - Os nomes seguem o `<target>___<tool>` do AgentCore Gateway, então o agente vê a mesma coisa localmente e na AWS.
-  - As ferramentas devolvem *views* só com campos de negócio: o pedido traz `customer_id`, nunca nome, CPF ou telefone.
-  - Um teste estático e uma varredura dinâmica (toda ferramenta, todo valor pessoal do dataset) garantem isso.
+    - Os nomes seguem o `<target>___<tool>` do AgentCore Gateway, então o agente vê a mesma coisa localmente e na AWS.
+    - As ferramentas devolvem *views* só com campos de negócio: o pedido traz `customer_id`, nunca nome, CPF ou telefone.
+    - Um teste estático e uma varredura dinâmica (toda ferramenta, todo valor pessoal do dataset) garantem isso.
 - **Checagem do token em cada salto.**
-  - RS256 via JWKS, emissor, validade, lista de clientes permitidos, só access tokens.
-  - O gateway exige um escopo por ferramenta (`@requires_scope`).
-  - O orquestrador repassa **o próprio token de quem pergunta**.
-  - O `requested_by` vem do token verificado, nunca de um argumento do modelo.
+    - RS256 via JWKS, emissor, validade, lista de clientes permitidos, só access tokens.
+    - O gateway exige um escopo por ferramenta (`@requires_scope`).
+    - O orquestrador repassa **o próprio token de quem pergunta**.
+    - O `requested_by` vem do token verificado, nunca de um argumento do modelo.
 - **Escritas precisam de aprovação.**
-  - `inventory___request_reorder` cria uma ação *pendente* (TTL de 24 h).
-  - Aprovar exige o escopo `supplychain/approve`, o grupo de supervisores e o login de uma pessoa (code flow com PKCE) no painel.
-  - O token do agente nunca carrega `approve`.
+    - `inventory___request_reorder` cria uma ação *pendente* (TTL de 24 h).
+    - Aprovar exige o escopo `supplychain/approve`, o grupo de supervisores e o login de uma pessoa (code flow com PKCE) no painel.
+    - O token do agente nunca carrega `approve`.
 - **Idempotência.** A chave por pergunta faz com que repetir a pergunta crie no máximo uma reposição pendente (ADR 0019).
 
 ## 5. Números medidos
@@ -61,16 +61,16 @@ As ferramentas são servidas por MCP num gateway, no lugar do AgentCore Gateway.
 ## 8. Como contar
 - **30 segundos:** "O agente age com o token de quem pergunta, cada ferramenta confere o seu escopo, e as ferramentas devolvem views de negócio sem campos pessoais. Escritas são pedidos: uma pessoa com o escopo de aprovação termina, então um agente sequestrado pode pedir, mas nunca agir."
 - **2 minutos:**
-  - o problema do confused deputy, e o repasse do token;
-  - os escopos por ferramenta;
-  - a minimização com a varredura dinâmica;
-  - a aprovação humana, e o ataque 9 (a reposição fica pendente).
+    - o problema do confused deputy, e o repasse do token;
+    - os escopos por ferramenta;
+    - a minimização com a varredura dinâmica;
+    - a aprovação humana, e o ataque 9 (a reposição fica pendente).
 - **Aprofundada:**
-  - por que `aud` não é usado em tokens client-credentials;
-  - ID tokens recusados;
-  - o `requested_by` vindo do token;
-  - o PKCE no painel;
-  - a chave de idempotência.
+    - por que `aud` não é usado em tokens client-credentials;
+    - ID tokens recusados;
+    - o `requested_by` vindo do token;
+    - o PKCE no painel;
+    - a chave de idempotência.
 
 ## 9. Perguntas prováveis
 - **"Por que MCP?"** É o protocolo de ferramentas que o AgentCore Gateway fala, e separa a hospedagem das ferramentas do agente, o que dá um único lugar para a autorização. Os nomes coincidem com os da nuvem, então o prompt não muda.

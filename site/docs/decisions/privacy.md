@@ -22,20 +22,20 @@ The model needs to reason about "the same customer" across a conversation, and t
 
 ## 4. Decision and why
 - **Detection.**
-  - Presidio with Brazilian rules for CPF, CNPJ, CNH, plates, phones and addresses. **Check digits are validated**, not just the shape.
-  - spaCy is used for PERSON only.
-  - The policy is data: `pseudonymize | mask | block | allow` per type.
+    - Presidio with Brazilian rules for CPF, CNPJ, CNH, plates, phones and addresses. **Check digits are validated**, not just the shape.
+    - spaCy is used for PERSON only.
+    - The policy is data: `pseudonymize | mask | block | allow` per type.
 - **Tokens.**
-  - Tokens are numbered per **actor** (OAuth client): `<CPF_1>` for one persona means nothing to another.
-  - The vault (Valkey) maps HMAC(value) → token, and token → AES-encrypted value.
-  - There is one ACL user per service. The orchestrator can tokenize but never read a value back.
+    - Tokens are numbered per **actor** (OAuth client): `<CPF_1>` for one persona means nothing to another.
+    - The vault (Valkey) maps HMAC(value) → token, and token → AES-encrypted value.
+    - There is one ACL user per service. The orchestrator can tokenize but never read a value back.
 - **Resolution at the edge.** The tools gateway resolves tokens in tool arguments and pseudonymizes the results. The model and memory only ever see tokens.
 - **Reveal is a human action.** It lives in the panel, needs the write scope, is audited, and is never a tool of the model.
 - **Erasure:**
-  - `POST /api/erasures` with the CPF;
-  - the vault deletes the forward and reverse keys in one `DEL` for every actor, and memory records that mention the token are purged, **including their embeddings** (P08);
-  - copies of the token in logs become orphans that resolve to nothing;
-  - token numbers are never reused, so an old `<CPF_3>` can never come to mean someone else.
+    - `POST /api/erasures` with the CPF;
+    - the vault deletes the forward and reverse keys in one `DEL` for every actor, and memory records that mention the token are purged, **including their embeddings** (P08);
+    - copies of the token in logs become orphans that resolve to nothing;
+    - token numbers are never reused, so an old `<CPF_3>` can never come to mean someone else.
 
 ## 5. Measured numbers
 | What | Value |
@@ -57,16 +57,16 @@ The model needs to reason about "the same customer" across a conversation, and t
 ## 8. How to tell it
 - **30 seconds:** "The model never sees a CPF. It sees `<CPF_1>`, scoped to the person asking. The tools resolve it at the edge. Erasure deletes the vault link in one operation, which orphans every copy in logs."
 - **2 minutes:**
-  - why masking breaks reasoning and queries;
-  - actor scoping (no cross-persona correlation);
-  - one ACL user per service;
-  - reveal as a human action;
-  - erasure and why token numbers are never reused.
+    - why masking breaks reasoning and queries;
+    - actor scoping (no cross-persona correlation);
+    - one ACL user per service;
+    - reveal as a human action;
+    - erasure and why token numbers are never reused.
 - **Deep dive:**
-  - check-digit validation;
-  - one canonical form per value (fullwidth digits);
-  - the eraser's Valkey ACL (`+get +del`, no `SET`, never reads a value);
-  - memory and vectors in scope.
+    - check-digit validation;
+    - one canonical form per value (fullwidth digits);
+    - the eraser's Valkey ACL (`+get +del`, no `SET`, never reads a value);
+    - memory and vectors in scope.
 
 ## 9. Likely questions
 - **"Isn't a hosted model a transfer of personal data?"** Only tokens leave. On top of that, conversations classified as confidential are routed to a local model (ADR 0021).

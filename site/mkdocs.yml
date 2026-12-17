@@ -28,6 +28,7 @@ plugins:
             Architecture: Arquitetura
             Agentic AI techniques: Técnicas de IA agêntica
             Security: Segurança
+            Observability with Langfuse: Observabilidade com o Langfuse
             Technologies: Tecnologias
             On AWS: Na AWS
             AWS services: Serviços da AWS
@@ -97,6 +98,7 @@ nav:
   - Architecture: architecture.md
   - Agentic AI techniques: agentic-ai.md
   - Security: security.md
+  - Observability with Langfuse: observability.md
   - Technologies: technologies.md
   - For business:
       - The business problem: business/index.md
