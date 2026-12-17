@@ -6,10 +6,13 @@ from supplychain.bff.adapters.http_api import Features, Site, build_api
 from supplychain.bff.adapters.keycloak_tokens import KeycloakTokens
 from supplychain.bff.adapters.orchestrator_client import HttpOrchestrator
 from supplychain.bff.application.model import Persona
+from supplychain.bff.application.ports import Asker
 from supplychain.bff.application.sessions import Sessions
 from supplychain.bff.application.use_cases import Chat, Reveal
 from supplychain.security.auth.model import Credentials
+from supplychain.security.auth.person import PersonAssertions
 
+PEOPLE = PersonAssertions("k" * 43)
 TEST_HOSTS = ("localhost", "127.0.0.1", "testserver")
 
 
@@ -99,7 +102,7 @@ def test_config_flags_external_providers():
 
 def test_unknown_persona_is_rejected():
     c, _ = client()
-    assert c.post("/api/sessions", json={"persona": "admin"}).status_code == 422
+    assert c.post("/api/sessions", json={"persona": "root"}).status_code == 422
 
 
 def test_keycloak_tokens_are_cached_until_expiry():
@@ -125,8 +128,12 @@ def test_orchestrator_client_sends_token_and_session_header():
         seen.update(request.headers)
         return httpx.Response(200, json={"result": "ok", "trace": []})
 
-    orch = HttpOrchestrator(httpx.Client(transport=httpx.MockTransport(handler), base_url="http://o"))
-    assert orch.ask("oi", Credentials("abc"), "sess-1") == {"result": "ok", "trace": []}
+    orch = HttpOrchestrator(httpx.Client(transport=httpx.MockTransport(handler), base_url="http://o"), PEOPLE)
+    asker = Asker(Credentials("abc"), "analyst-client")
+    assert orch.ask("oi", asker, "sess-1") == {
+        "result": "ok",
+        "trace": [],
+    }
     assert seen["authorization"] == "Bearer abc"
     assert seen["x-amzn-bedrock-agentcore-runtime-session-id"] == "sess-1"
 
@@ -460,8 +467,8 @@ def test_orchestrator_client_streams_sse_and_accepts_a_plain_json_refusal():
             return httpx.Response(200, json={"error": "expected a JSON object with a prompt"})
         return httpx.Response(200, content=bodies[True], headers={"content-type": "text/event-stream"})
 
-    orch = HttpOrchestrator(httpx.Client(transport=httpx.MockTransport(handler), base_url="http://o"))
-    creds = Credentials("t")
+    orch = HttpOrchestrator(httpx.Client(transport=httpx.MockTransport(handler), base_url="http://o"), PEOPLE)
+    creds = Asker(Credentials("t"), "analyst-client")
     assert list(orch.ask_stream("hi", creds, "s" * 33)) == [
         {"type": "status", "stage": "thinking"},
         {"type": "final", "result": "ok"},

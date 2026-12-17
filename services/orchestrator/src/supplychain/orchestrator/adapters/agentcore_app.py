@@ -9,20 +9,28 @@ from __future__ import annotations
 import logging
 import queue
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from contextvars import copy_context
+from dataclasses import replace
 from typing import Any
 
 from bedrock_agentcore.runtime import BedrockAgentCoreApp
 from bedrock_agentcore.runtime.context import RequestContext
 
 from supplychain.orchestrator.adapters.tracing import TracedAnswerQuestion
+from supplychain.orchestrator.application.conversations import (
+    ConversationNotFoundError,
+    Conversations,
+    InvalidTitleError,
+)
 from supplychain.orchestrator.application.errors import AgentUnavailableError, InvalidPromptError
 from supplychain.orchestrator.application.memory import InvalidPurgeError, InvalidSessionError, PurgeMemory
 from supplychain.orchestrator.application.progress import streaming
 from supplychain.orchestrator.application.use_cases import Answer, AnswerQuestion
-from supplychain.security.auth.errors import ForbiddenError
+from supplychain.security.auth.errors import ForbiddenError, InvalidTokenError
 from supplychain.security.auth.middleware import BearerAuthMiddleware
+from supplychain.security.auth.model import Principal
+from supplychain.security.auth.person import PERSON_HEADER, PersonAssertions
 from supplychain.security.auth.ports import TokenVerifier
 from supplychain.security.pii.errors import PiiBlockedError, SecurityLayerUnavailableError
 
@@ -33,11 +41,19 @@ UNAVAILABLE = {"error": "tools or model unavailable"}
 FORBIDDEN = {"error": "forbidden"}
 SECURITY_DOWN = {"error": "security layer unavailable"}
 INTERNAL = {"error": "internal error"}
+CLIENT_ERRORS = (
+    InvalidPromptError,
+    PiiBlockedError,
+    InvalidSessionError,
+    InvalidPurgeError,
+    ConversationNotFoundError,
+    InvalidTitleError,
+)
 
 
 def _error_payload(error: Exception) -> dict[str, Any] | None:
     """The safe answer for a known failure (never internal details, the prompt or the token)."""
-    if isinstance(error, (InvalidPromptError, PiiBlockedError, InvalidSessionError, InvalidPurgeError)):
+    if isinstance(error, CLIENT_ERRORS):
         return {"error": str(error)}
     if isinstance(error, ForbiddenError):
         return FORBIDDEN
@@ -62,6 +78,56 @@ def _purge(purge: PurgeMemory, caller: Any, request: Any) -> dict[str, Any]:
         if known is None:
             raise
         return known
+
+
+def _conversations(use: Conversations, caller: Principal, request: Any) -> dict[str, Any]:
+    """``{"conversations": {"op": "list" | "read" | "rename" | "delete", "id": …, "title": …}}``."""
+    fields = request if isinstance(request, dict) else {}
+    operation = (fields.get("op"), fields.get("id"), fields.get("title"))
+    try:
+        match operation:
+            case ("list", _, _):
+                found = [
+                    {"id": c.id, "title": c.title, "updated_at": c.updated_at.isoformat()}
+                    for c in use.latest(caller)
+                ]
+                body: dict[str, Any] = {"conversations": found}
+            case ("read", str(target), _):
+                turns = [
+                    {"role": t.role, "text": t.text, "at": t.at.isoformat(), "trace": list(t.trace)}
+                    for t in use.read(caller, target)
+                ]
+                body = {"messages": turns}
+            case ("rename", str(target), str(title)):
+                body = {"title": use.rename(caller, target, title)}
+            case ("delete", str(target), _):
+                use.delete(caller, target)
+                body = {"deleted": True}
+            case _:
+                body = BAD_REQUEST
+    except Exception as e:
+        known = _error_payload(e)
+        if known is None:
+            raise
+        return known
+    return body
+
+
+def _with_person(
+    caller: Principal, headers: Mapping[str, str], people: PersonAssertions | None
+) -> Principal | None:
+    """The caller with the person the BFF vouches for, or none; None if the statement does not hold.
+
+    A machine token's own username is never a person, so it is dropped here."""
+    assertion = headers.get(PERSON_HEADER.lower())
+    if assertion is None:
+        return replace(caller, subject="")
+    if people is None:
+        return None
+    try:
+        return replace(caller, subject=people.verify(assertion, caller.client_id))
+    except InvalidTokenError:
+        return None
 
 
 def _final(reply: Answer) -> dict[str, Any]:
@@ -101,11 +167,23 @@ def _stream(run: Callable[[], Answer]) -> Iterator[dict[str, Any]]:
 
 
 def build_app(
-    use_case: AnswerQuestion, verifier: TokenVerifier, purge: PurgeMemory | None = None
+    use_case: AnswerQuestion,
+    verifier: TokenVerifier,
+    purge: PurgeMemory | None = None,
+    conversations: Conversations | None = None,
+    people: PersonAssertions | None = None,
 ) -> BedrockAgentCoreApp:
     answer = TracedAnswerQuestion(use_case)  # one span per request, continuing the caller's trace
     app = BedrockAgentCoreApp()
     app.add_middleware(BearerAuthMiddleware, verifier=verifier)
+
+    def side_request(caller: Principal, payload: dict[str, Any]) -> dict[str, Any] | None:
+        """Requests about the memory rather than to the agent; None for a question."""
+        if conversations is not None and "conversations" in payload:
+            return _conversations(conversations, caller, payload["conversations"])
+        if purge is not None and "purge" in payload:
+            return _purge(purge, caller, payload["purge"])
+        return None
 
     @app.entrypoint
     def invoke(
@@ -113,16 +191,18 @@ def build_app(
     ) -> dict[str, Any] | Iterator[dict[str, Any]]:  # any JSON value may arrive
         state = context.request.state if context.request is not None else None
         caller, credentials = getattr(state, "principal", None), getattr(state, "credentials", None)
-        if caller is None or credentials is None:  # the middleware guarantees both; refuse if bypassed
+        headers = dict(context.request.headers) if context.request is not None else {}
+        # the middleware guarantees both; refuse if bypassed
+        caller = _with_person(caller, headers, people) if caller is not None else None
+        if caller is None or credentials is None:
             return FORBIDDEN
-        if purge is not None and isinstance(payload, dict) and "purge" in payload:
-            return _purge(purge, caller, payload["purge"])
+        if isinstance(payload, dict) and (housekeeping := side_request(caller, payload)) is not None:
+            return housekeeping
         if not isinstance(payload, dict) or not isinstance(payload.get("prompt", ""), str):
             return BAD_REQUEST if not isinstance(payload, dict) else {"error": "empty prompt"}
-        # AgentCore Runtime passes the conversation id in a header; the SDK exposes it as session_id
-        headers = dict(context.request.headers) if context.request is not None else None
 
         def run() -> Answer:
+            # AgentCore Runtime passes the conversation id in a header; the SDK exposes it as session_id
             return answer(payload.get("prompt", ""), caller, credentials, context.session_id, headers)
 
         if payload.get("stream") is True:  # a generator: the SDK sends it as Server-Sent Events

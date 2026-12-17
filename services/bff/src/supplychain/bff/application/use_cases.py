@@ -17,7 +17,7 @@ from supplychain.bff.application.errors import (
     RevealForbiddenError,
 )
 from supplychain.bff.application.model import Session
-from supplychain.bff.application.ports import Orchestrator, TokenProvider
+from supplychain.bff.application.ports import Asker, Orchestrator, TokenProvider
 from supplychain.domain.identifiers import Cpf
 from supplychain.security.auth.model import WRITE, Principal
 from supplychain.security.auth.ports import TokenVerifier
@@ -47,24 +47,36 @@ def _allowed(event: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
     return str(kind), {k: event[k] for k in fields if k in event}
 
 
+def asker_of(tokens: TokenProvider, session: Session) -> Asker:
+    """The persona's machine token plus the signed-in person, whose memory and conversations these are."""
+    return Asker(tokens.credentials(session.persona), session.persona.client_id, session.username)
+
+
+def _conversation(session: Session, conversation_id: str | None) -> str:
+    """The chat to continue. A dev persona-picker session has no person, so it only ever sees its own."""
+    return conversation_id if conversation_id and session.username else session.agent_session_id
+
+
 class Chat:
     def __init__(self, tokens: TokenProvider, orchestrator: Orchestrator) -> None:
         self._tokens = tokens
         self._orchestrator = orchestrator
 
-    def __call__(self, session: Session, prompt: str) -> dict[str, Any]:
+    def __call__(self, session: Session, prompt: str, conversation_id: str | None = None) -> dict[str, Any]:
         try:
-            return self._orchestrator.ask(
-                prompt.strip(), self._tokens.credentials(session.persona), session.agent_session_id
-            )
+            asker = asker_of(self._tokens, session)
+            return self._orchestrator.ask(prompt.strip(), asker, _conversation(session, conversation_id))
         except Exception as e:
             raise AgentUnavailableError from e
 
-    def stream(self, session: Session, prompt: str) -> Iterator[tuple[str, dict[str, Any]]]:
+    def stream(
+        self, session: Session, prompt: str, conversation_id: str | None = None
+    ) -> Iterator[tuple[str, dict[str, Any]]]:
         """The whitelisted progress events, then exactly one ``final``, whatever happens upstream."""
         try:
-            credentials = self._tokens.credentials(session.persona)
-            for event in self._orchestrator.ask_stream(prompt.strip(), credentials, session.agent_session_id):
+            asker = asker_of(self._tokens, session)
+            target = _conversation(session, conversation_id)
+            for event in self._orchestrator.ask_stream(prompt.strip(), asker, target):
                 allowed = _allowed(event)
                 if allowed is None:
                     continue
@@ -90,14 +102,16 @@ class Reveal:
     def __call__(self, session: Session, token: str) -> str:
         principal = _principal(self._tokens, self._verifier, session)
         if not principal.has(WRITE):
-            audit.warning("reveal refused for %s: no write scope", principal.client_id)
+            audit.warning("reveal refused for %s: no write scope", _who(principal, session))
             raise RevealForbiddenError
         match = TOKEN.fullmatch(token)
         value = self._vault.resolve(principal.client_id, token) if match else None
         if value is None:
-            audit.info("reveal miss by %s", principal.client_id)  # enumeration attempts leave a trace
+            audit.info("reveal miss by %s", _who(principal, session))  # enumeration attempts leave a trace
             raise NotFoundError
-        audit.info("reveal by %s of a %s pseudonym", principal.client_id, token.strip("<>").rsplit("_", 1)[0])
+        audit.info(
+            "reveal by %s of a %s pseudonym", _who(principal, session), token.strip("<>").rsplit("_", 1)[0]
+        )
         return value
 
 
@@ -134,7 +148,7 @@ class EraseSubject:
     def __call__(self, session: Session, cpf: str) -> Erasure:
         principal = _principal(self._tokens, self._verifier, session)
         if not principal.has(WRITE):
-            audit.warning("erasure refused for %s: no write scope", principal.client_id)
+            audit.warning("erasure refused for %s: no write scope", _who(principal, session))
             raise ErasureForbiddenError
         value = canonical(PiiType.CPF, cpf)
         if not Cpf.is_valid(value):
@@ -152,19 +166,26 @@ class EraseSubject:
                 )
             except Exception as e:  # nothing is erased yet for this actor, so a retry finds everything
                 audit.warning(
-                    "erasure %s by %s: memory purge failed, vault untouched", receipt, principal.client_id
+                    "erasure %s by %s: memory purge failed, vault untouched",
+                    receipt,
+                    _who(principal, session),
                 )
                 raise AgentUnavailableError from e
             removed += self._eraser.erase(actor, PiiType.CPF, value)
         audit.info(
             "erasure %s by %s: CPF unlinked for %d of %d actors, %d memory items forgotten",
             receipt,
-            principal.client_id,
+            _who(principal, session),
             removed,
             len(self._actors),
             forgotten,
         )
         return Erasure(receipt, removed, forgotten)
+
+
+def _who(principal: Principal, session: Session) -> str:
+    """For the audit log: the role's client, and the person behind it when one signed in."""
+    return f"{principal.client_id} ({session.username})" if session.username else principal.client_id
 
 
 def _principal(tokens: TokenProvider, verifier: TokenVerifier, session: Session) -> Principal:

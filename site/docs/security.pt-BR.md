@@ -69,7 +69,7 @@ sequenceDiagram
 
 - **Duas personas, dois clientes OAuth2:** o analista tem `supplychain/read`, e o supervisor tem `read` e `write`.
 - **Repasse do token:** cada serviço verifica o token por conta própria, o gateway de ferramentas confere o escopo de cada ferramenta, e o especialista A2A só aceita quem tem `read`.
-- **A identidade vem do token:** memória e pseudônimos são identificados pelo cliente do token, então o corpo de uma requisição não consegue se passar por outra pessoa.
+- **A identidade vem do token:** os pseudônimos são identificados pelo cliente do token, e a memória por esse cliente mais a pessoa que o BFF declara em um cabeçalho assinado, então o corpo de uma requisição não consegue se passar por outra pessoa.
 
 ## Dados pessoais (LGPD)
 

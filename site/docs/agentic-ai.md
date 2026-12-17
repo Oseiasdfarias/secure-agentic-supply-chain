@@ -74,7 +74,7 @@ Memory is a classic path for **memory poisoning**: whatever is stored is replaye
 - a turn blocked on input or output is never stored, and neither is a reply the guardrail flagged;
 - extracted records pass the output guardrail and the pseudonymizer before they are saved;
 - recalled records enter the prompt inside a `<memory>` block that is declared as data and cannot be closed from inside;
-- memory is keyed by the identity in the token, so two personas sending the same session id see different memories.
+- memory is keyed by the identity in the token and the signed-in person, so two personas sending the same session id see different memories.
 
 ## Guardrails as a pipeline
 

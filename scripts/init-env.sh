@@ -10,7 +10,7 @@ while IFS= read -r line; do
   grep -qE "^${key}=" .env || echo "$line" >> .env
 done < .env.example
 for key in KEYCLOAK_ADMIN_PASSWORD ANALYST_CLIENT_SECRET SUPERVISOR_CLIENT_SECRET \
-           PANEL_CLIENT_SECRET DEMO_ANALYST_PASSWORD DEMO_SUPERVISOR_PASSWORD \
+           PANEL_CLIENT_SECRET PANEL_ADMIN_CLIENT_SECRET DEMO_ADMIN_PASSWORD DEMO_ANALYST_PASSWORD DEMO_SUPERVISOR_PASSWORD \
            VALKEY_ORCHESTRATOR_PASSWORD VALKEY_GATEWAY_PASSWORD VALKEY_BFF_PASSWORD \
            VALKEY_ERASER_PASSWORD LANGFUSE_ADMIN_PASSWORD LANGFUSE_NEXTAUTH_SECRET LANGFUSE_SALT \
            LANGFUSE_DB_PASSWORD LANGFUSE_CLICKHOUSE_PASSWORD LANGFUSE_MINIO_PASSWORD; do
@@ -35,6 +35,7 @@ gen() {  # gen KEY python-expression: fill KEY once with the expression's value 
     echo "generated $1"
   fi
 }
+gen PERSON_ASSERTION_KEY "secrets.token_urlsafe(32)"  # the BFF signs who is asking, the orchestrator checks it
 gen LITELLM_MASTER_KEY "'sk-' + secrets.token_urlsafe(24)"  # the LiteLLM proxy's key (P11)
 gen LANGFUSE_ENCRYPTION_KEY "secrets.token_hex(32)"  # 256-bit, hex, as Langfuse expects
 gen LANGFUSE_PUBLIC_KEY "'pk-lf-' + str(uuid.uuid4())"

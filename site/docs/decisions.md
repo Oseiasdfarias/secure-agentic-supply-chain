@@ -21,7 +21,7 @@ The 25 ADRs behind them are in the repository's [docs/adr](https://github.com/os
 | [Privacy by design](decisions/privacy.md) | Actor-scoped pseudonyms, resolved at the edge; erasure deletes one link | 0006, 0012 |
 | [Tools and identity](decisions/tools-and-identity.md) | The caller's token at every hop, a scope per tool, a person approves writes | 0004, 0005, 0018 |
 | [Retrieval](decisions/retrieval.md) | A read-only specialist over A2A; BM25 + k-NN fused by RRF; the reranker behind the guardrail | 0009, 0023 |
-| [Memory](decisions/memory.md) | The AgentCore Memory shape; semantic recall; consolidation guarded by identifiers | 0008, 0024 |
+| [Memory](decisions/memory.md) | The AgentCore Memory shape; semantic recall; consolidation guarded by identifiers | 0008, 0024, 0026 |
 | [Reliability and cost control](decisions/reliability.md) | A budget per question, one retry layer, breakers, idempotent writes | 0017, 0019, 0020 |
 | [Models](decisions/models.md) | Aliases behind a gateway; the data's classification decides where it may run | 0021, 0025 |
 | [Observability and streaming](decisions/observability.md) | OpenTelemetry to Langfuse; stream the work, show the answer only after the guardrail | 0016, 0022 |

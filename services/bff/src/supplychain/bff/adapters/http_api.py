@@ -8,6 +8,9 @@ Local-only defences (M7 review):
 - **Erasure:** rate-limited per session too; the CPF is never echoed, only a receipt and a count.
 - **Sign-in (P04):** OIDC code + PKCE run by the BFF; the state is bound to the browser by a short-lived
   SameSite=Lax cookie (login CSRF), the person's tokens never leave the server.
+- **Conversations (ADR 0026):** an id names a chat of the signed-in person; anyone else's does not exist.
+- **Administration (ADR 0026):** the admin role reaches the people routes and no other; a temporary password
+  is answered once, never cached and never logged.
 - **Approvals (P04):** only a signed-in supervisor; the gateway checks the person's token again.
 """
 
@@ -30,7 +33,10 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from supplychain.bff.adapters.http_conversations import CONVERSATION_ID, add_conversations
+from supplychain.bff.adapters.http_people import add_administration
 from supplychain.bff.application.approvals import DecideApproval, ListApprovals
+from supplychain.bff.application.conversations import SavedConversations
 from supplychain.bff.application.errors import (
     AgentUnavailableError,
     AlreadyDecidedError,
@@ -46,6 +52,7 @@ from supplychain.bff.application.errors import (
 )
 from supplychain.bff.application.login import STATE_TTL_SECONDS, Login, StepUp
 from supplychain.bff.application.model import Persona, Session
+from supplychain.bff.application.people import ManagePeople
 from supplychain.bff.application.sessions import Sessions
 from supplychain.bff.application.use_cases import Chat, EraseSubject, Reveal
 from supplychain.security.pii.errors import SecurityLayerUnavailableError
@@ -72,6 +79,7 @@ class StartSession(BaseModel):
 
 class ChatRequest(BaseModel):
     prompt: str = Field(max_length=4000)
+    conversation_id: str | None = Field(default=None, pattern=CONVERSATION_ID)
 
 
 class RevealRequest(BaseModel):
@@ -107,6 +115,8 @@ class People:
 class Features:
     erase: EraseSubject | None = None
     people: People | None = None
+    conversations: SavedConversations | None = None
+    manage: ManagePeople | None = None
 
 
 class Limits:
@@ -153,6 +163,27 @@ class Limits:
             recent.append(now)
 
 
+def _protect(api: FastAPI, site: Site) -> None:
+    """Host allowlist, same-origin writes, security headers, and no cached API answer."""
+
+    @api.middleware("http")
+    async def same_origin(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+        origin = request.headers.get("origin")
+        if (
+            request.method not in ("GET", "HEAD")
+            and origin
+            and urlsplit(origin).hostname not in site.allowed_hosts
+        ):
+            return JSONResponse({"detail": "cross-origin request refused"}, status_code=403)
+        response = await call_next(request)
+        response.headers.update(SECURITY_HEADERS)
+        if request.url.path.startswith("/api/"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
+    api.add_middleware(TrustedHostMiddleware, allowed_hosts=list(site.allowed_hosts))
+
+
 def build_api(
     sessions: Sessions, chat: Chat, reveal: Reveal, site: Site, features: Features | None = None
 ) -> FastAPI:
@@ -160,21 +191,19 @@ def build_api(
     api = FastAPI(title="supply-chain BFF", docs_url=None, redoc_url=None, openapi_url=None)
     limits = Limits()
 
-    @api.middleware("http")
-    async def same_origin(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
-        origin = request.headers.get("origin")
-        if request.method == "POST" and origin and urlsplit(origin).hostname not in site.allowed_hosts:
-            return JSONResponse({"detail": "cross-origin request refused"}, status_code=403)
-        response = await call_next(request)
-        response.headers.update(SECURITY_HEADERS)
-        return response
+    _protect(api, site)
 
-    api.add_middleware(TrustedHostMiddleware, allowed_hosts=list(site.allowed_hosts))
-
-    def current(sid: str | None) -> Session:
+    def signed_in(sid: str | None) -> Session:
         session = sessions.get(sid)
         if session is None:
             raise HTTPException(401, "no session")
+        return session
+
+    def current(sid: str | None) -> Session:
+        """An operator's session: an administrator has no agent, no data and no approvals."""
+        session = signed_in(sid)
+        if not session.persona.operates:
+            raise HTTPException(403, "operators only")
         return session
 
     @api.get("/api/config")
@@ -190,13 +219,15 @@ def build_api(
 
         @api.post("/api/sessions")
         def start(body: StartSession, response: Response) -> dict[str, str]:
+            if not body.persona.operates:  # administration always needs a real person
+                raise HTTPException(403, "sign in")
             session = sessions.start(body.persona)
             _set_session_cookie(response, session)
             return {"persona": session.persona.value}
 
     @api.get("/api/me")
     def me(sid: str | None = Cookie(default=None)) -> dict[str, str]:
-        session = current(sid)
+        session = signed_in(sid)
         return {"username": session.username, "persona": session.persona.value}
 
     @api.post("/api/chat", response_model=None)
@@ -204,7 +235,7 @@ def build_api(
         session = current(sid)
         with limits.chat(session.id):
             try:
-                reply = chat(session, body.prompt)
+                reply = chat(session, body.prompt, body.conversation_id)
             except AgentUnavailableError:
                 return JSONResponse({"error": "agent unavailable"}, status_code=503)
         return {
@@ -213,6 +244,28 @@ def build_api(
 
     _add_stream(api, chat, current, limits)
 
+    _add_reveal(api, reveal, current, limits)
+    if features.erase is not None:
+        _add_erasure(api, features.erase, current, limits)
+    if features.people is not None:
+        _add_people(api, features.people, current, signed_in)
+    if features.conversations is not None:
+        add_conversations(api, features.conversations, current)
+    if features.manage is not None:
+        add_administration(api, features.manage, signed_in)
+
+    @api.get("/ping")
+    async def ping() -> dict[str, str]:  # async: never queued behind slow chats on the thread pool
+        return {"status": "Healthy"}
+
+    if site.web_dir is not None and site.web_dir.is_dir():
+        api.mount("/", StaticFiles(directory=site.web_dir, html=True), name="web")
+    return api
+
+
+def _add_reveal(
+    api: FastAPI, reveal: Reveal, current: Callable[[str | None], Session], limits: Limits
+) -> None:
     @api.post("/api/reveal")
     def reveal_value(body: RevealRequest, sid: str | None = Cookie(default=None)) -> dict[str, str]:
         session = current(sid)
@@ -227,19 +280,6 @@ def build_api(
             raise HTTPException(503, "identity provider unavailable") from e
         except SecurityLayerUnavailableError as e:  # fail closed, and say nothing about why
             raise HTTPException(503, "vault unavailable") from e
-
-    if features.erase is not None:
-        _add_erasure(api, features.erase, current, limits)
-    if features.people is not None:
-        _add_people(api, features.people, current)
-
-    @api.get("/ping")
-    async def ping() -> dict[str, str]:  # async: never queued behind slow chats on the thread pool
-        return {"status": "Healthy"}
-
-    if site.web_dir is not None and site.web_dir.is_dir():
-        api.mount("/", StaticFiles(directory=site.web_dir, html=True), name="web")
-    return api
 
 
 def _add_erasure(
@@ -293,7 +333,7 @@ def _add_stream(api: FastAPI, chat: Chat, current: Callable[[str | None], Sessio
         limits.acquire(session.id)  # refused before the stream starts: a plain 429/503
 
         def events() -> Iterator[str]:
-            for kind, data in chat.stream(session, body.prompt):
+            for kind, data in chat.stream(session, body.prompt, body.conversation_id):
                 yield f"event: {kind}\ndata: {json.dumps(data)}\n\n"
 
         return _ReleasingStream(
@@ -308,7 +348,12 @@ def _set_session_cookie(response: Response, session: Session) -> None:
     response.set_cookie(COOKIE, session.id, httponly=True, samesite="strict", secure=False, path="/api")
 
 
-def _add_people(api: FastAPI, people: People, current: Callable[[str | None], Session]) -> None:
+def _add_people(
+    api: FastAPI,
+    people: People,
+    current: Callable[[str | None], Session],
+    signed_in: Callable[[str | None], Session],
+) -> None:
     """Sign-in, sign-out and the supervisor's decisions on pending writes."""
 
     def to_idp(state: str, url: str) -> RedirectResponse:
@@ -349,7 +394,7 @@ def _add_people(api: FastAPI, people: People, current: Callable[[str | None], Se
 
     @api.post("/api/logout")
     def logout(response: Response, sid: str | None = Cookie(default=None)) -> dict[str, str]:
-        session = current(sid)
+        session = signed_in(sid)
         url = people.login.logout(session.id)
         response.delete_cookie(COOKIE, path="/api")
         return {"logout_url": url}

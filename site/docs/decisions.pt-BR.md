@@ -21,7 +21,7 @@ Os 25 ADRs por trás delas estão em [docs/adr](https://github.com/oseiasdfarias
 | [Privacidade desde o projeto](decisions/privacy.md) | Pseudônimos por ator, resolvidos na borda; o apagamento remove um vínculo | 0006, 0012 |
 | [Ferramentas e identidade](decisions/tools-and-identity.md) | O token de quem pergunta em cada salto, um escopo por ferramenta, uma pessoa aprova as escritas | 0004, 0005, 0018 |
 | [Recuperação](decisions/retrieval.md) | Um especialista só de leitura por A2A; BM25 + k-NN fundidos por RRF; o reranker atrás do guardrail | 0009, 0023 |
-| [Memória](decisions/memory.md) | O formato do AgentCore Memory; recall semântico; consolidação protegida por identificadores | 0008, 0024 |
+| [Memória](decisions/memory.md) | O formato do AgentCore Memory; recall semântico; consolidação protegida por identificadores | 0008, 0024, 0026 |
 | [Confiabilidade e controle de custo](decisions/reliability.md) | Orçamento por pergunta, uma camada de retentativa, disjuntores, escritas idempotentes | 0017, 0019, 0020 |
 | [Modelos](decisions/models.md) | Aliases atrás de um gateway; a classificação dos dados decide onde a conversa pode rodar | 0021, 0025 |
 | [Observabilidade e streaming](decisions/observability.md) | OpenTelemetry para o Langfuse; streaming do trabalho, a resposta só depois do guardrail | 0016, 0022 |

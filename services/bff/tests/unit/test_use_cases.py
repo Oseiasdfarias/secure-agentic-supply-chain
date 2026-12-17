@@ -269,3 +269,11 @@ def test_an_actor_without_a_token_for_the_cpf_costs_no_purge_call():
         Sessions().start(Persona.SUPERVISOR), "529.982.247-25"
     )
     assert orchestrator.purges == []
+
+
+def test_a_reveal_is_audited_under_the_persons_name(caplog):
+    caplog.set_level("INFO", logger="supplychain.audit")
+    vault, token = vault_with()
+    session = Sessions().start(Persona.SUPERVISOR, "sergio.supervisor")
+    Reveal(FakeTokens(), FakeVerifier(), vault)(session, token)
+    assert "reveal by supervisor-client (sergio.supervisor) of a PERSON pseudonym" in caplog.text

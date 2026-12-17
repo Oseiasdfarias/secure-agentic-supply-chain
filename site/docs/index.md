@@ -36,7 +36,7 @@ hide:
 <p class="kicker">The idea</p>
 <h2>An agent you can attack, and that holds.</h2>
 <p class="lead">The six challenges of the AWS <em>Agentic AI</em> lab, rebuilt to run on a laptop with an open-source stand-in for each AWS service, plus the security a real deployment needs, with Brazilian personal data and the LGPD in mind.</p>
-<div class="hm-frame"><img src="assets/img/panel-demo.gif" alt="The panel: a prompt injection is blocked; a CPF reaches the model only as a pseudonym and the supervisor reveals it; the security trace lists what every layer did"></div>
+<div class="hm-frame"><img src="assets/img/panel-demo.gif" alt="The panel: a prompt injection is blocked; a CPF reaches the model only as a pseudonym and the supervisor reveals it; the security trace lists what every layer did; after a reload the conversation is still there; an administrator manages the operators"></div>
 <p class="kicker" style="margin-top:.6rem">An injection is blocked before the model · a CPF reaches the model only as &lt;CPF_1&gt; · only the supervisor can reveal it, audited · synthetic data</p>
 </div>
 

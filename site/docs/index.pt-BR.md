@@ -36,7 +36,7 @@ hide:
 <p class="kicker">A ideia</p>
 <h2>Um agente que você pode atacar, e que resiste.</h2>
 <p class="lead">Os seis desafios do lab de <em>Agentic AI</em> da AWS, reconstruídos para rodar num notebook, com um substituto open source para cada serviço da AWS. Por cima, a segurança que uma implantação real precisa, pensando em dados pessoais brasileiros e na LGPD.</p>
-<div class="hm-frame"><img src="../assets/img/panel-demo.gif" alt="O painel: uma injeção de prompt é bloqueada; um CPF chega ao modelo só como pseudônimo e o supervisor o revela; o trace de segurança lista o que cada camada fez"></div>
+<div class="hm-frame"><img src="../assets/img/panel-demo.gif" alt="O painel: uma injeção de prompt é bloqueada; um CPF chega ao modelo só como pseudônimo e o supervisor o revela; o trace de segurança lista o que cada camada fez; depois de recarregar, a conversa continua lá; uma administradora gerencia os operadores"></div>
 <p class="kicker" style="margin-top:.6rem">Uma injeção é bloqueada antes do modelo · um CPF chega ao modelo só como &lt;CPF_1&gt; · só o supervisor pode revelá-lo, com auditoria · dados sintéticos</p>
 </div>
 

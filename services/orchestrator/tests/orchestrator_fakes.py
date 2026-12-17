@@ -59,6 +59,9 @@ class SimpleDetector:
 
 
 class DownVault:
+    def epoch(self):
+        raise SecurityLayerUnavailableError
+
     def tokenize(self, actor, kind, value):
         raise SecurityLayerUnavailableError
 
@@ -107,7 +110,10 @@ class FakeMemoryStore:
         self.events: list[tuple[str, str, object]] = []
         self.records: list = []
 
-    def create_event(self, actor_id, session_id, turns):
+    def align_vault(self, epoch):
+        self.epochs = [*getattr(self, "epochs", []), epoch]
+
+    def create_event(self, actor_id, session_id, turns, trace=()):
         self.events += [(actor_id, session_id, t) for t in turns]
 
     def list_events(self, actor_id, session_id, max_results):

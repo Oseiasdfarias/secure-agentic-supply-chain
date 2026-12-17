@@ -1,4 +1,4 @@
-# Local development stack only (Keycloak runs in start-dev mode: in-memory DB, no TLS, bootstrap admin).
+# Local development stack only (Keycloak runs in start-dev mode: file DB, no TLS, bootstrap admin).
 # Never expose it beyond localhost. Secrets come from .env (git-ignored, chmod 600): make up
 name: secure-agentic-supply-chain
 
@@ -6,6 +6,7 @@ name: secure-agentic-supply-chain
 # container sends can leave the machine (ports are still published on 127.0.0.1 for development). The only
 # way out is `egress-proxy`, the one container also on `egress`, with a deny-by-default allowlist.
 volumes:
+  keycloak:  # accounts created from the panel. The realm file is imported only when this volume is empty
   memory:  # the orchestrator's AgentCore-style memory (pseudonyms only)
 
 networks:
@@ -37,11 +38,14 @@ services:
       ANALYST_CLIENT_SECRET: ${ANALYST_CLIENT_SECRET:?set it in .env}
       SUPERVISOR_CLIENT_SECRET: ${SUPERVISOR_CLIENT_SECRET:?set it in .env}
       PANEL_CLIENT_SECRET: ${PANEL_CLIENT_SECRET:?run scripts/init-env.sh}
+      PANEL_ADMIN_CLIENT_SECRET: ${PANEL_ADMIN_CLIENT_SECRET:?run scripts/init-env.sh}
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:?run scripts/init-env.sh}
       DEMO_ANALYST_PASSWORD: ${DEMO_ANALYST_PASSWORD:?run scripts/init-env.sh}
       DEMO_SUPERVISOR_PASSWORD: ${DEMO_SUPERVISOR_PASSWORD:?run scripts/init-env.sh}
     ports:
       - "127.0.0.1:8180:8080"
     volumes:
+      - keycloak:/opt/keycloak/data
       - ./infra/keycloak:/opt/keycloak/data/import:ro
     networks: [private]
     dns: [127.0.0.1]  # no external lookups: DNS would be a way out
@@ -233,6 +237,7 @@ services:
       VAULT_AES_KEY: ${VAULT_AES_KEY:?run scripts/init-env.sh}
       PSEUDONYM_TTL_SECONDS: ${PSEUDONYM_TTL_SECONDS:-2592000}
       MEMORY_DB_PATH: /memory/memory.sqlite3
+      PERSON_ASSERTION_KEY: ${PERSON_ASSERTION_KEY:?run scripts/init-env.sh}
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
@@ -272,6 +277,8 @@ services:
       ANALYST_CLIENT_SECRET: ${ANALYST_CLIENT_SECRET:?set it in .env}
       SUPERVISOR_CLIENT_SECRET: ${SUPERVISOR_CLIENT_SECRET:?set it in .env}
       PANEL_CLIENT_SECRET: ${PANEL_CLIENT_SECRET:?run scripts/init-env.sh}
+      PANEL_ADMIN_CLIENT_SECRET: ${PANEL_ADMIN_CLIENT_SECRET:?run scripts/init-env.sh}
+      PERSON_ASSERTION_KEY: ${PERSON_ASSERTION_KEY:?run scripts/init-env.sh}
       PANEL_URL: http://localhost:8088  # where Keycloak sends the browser back after login
       APPROVALS_URL: http://tools-gateway:8101
       ALLOW_PERSONA_PICKER: ${ALLOW_PERSONA_PICKER:-false}  # dev only: scripted sessions without sign-in

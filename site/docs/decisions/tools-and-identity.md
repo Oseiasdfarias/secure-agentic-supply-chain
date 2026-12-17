@@ -1,6 +1,6 @@
 # Tools and identity: MCP, per-tool scopes, the caller's token, a human approves writes
 
-<small>ADRs [0004](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0004-mcp-tool-naming-and-data-minimisation.md), [0005](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0005-oauth2-jwt-and-per-tool-scopes.md), [0018](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0018-human-approval-of-writes.md)</small>
+<small>ADRs [0004](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0004-mcp-tool-naming-and-data-minimisation.md), [0005](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0005-oauth2-jwt-and-per-tool-scopes.md), [0018](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0018-human-approval-of-writes.md), [0026](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0026-people-conversations-and-operators.md)</small>
 
 ## 1. The business problem
 An agent with tools is an employee with system access who can be talked into things. The risks:
@@ -39,6 +39,7 @@ Tools are served over MCP by a gateway, in the place of AgentCore Gateway. Ident
     - `inventory___request_reorder` creates a *pending* action (24 h TTL).
     - Approving it needs the `supplychain/approve` scope, the supervisor group and a person's sign-in (code flow with PKCE) in the panel.
     - The agent's token never carries `approve`.
+- **Operators are managed by a separate role (ADR 0026).** An `admin` creates accounts, changes roles and disables people, and has no agent, no data and no approvals. Keycloak keeps the passwords; the BFF uses a service account that can only manage users. Taking access away ends the person's open sessions.
 - **Idempotency.** The request key per question means a re-run creates at most one pending reorder (ADR 0019).
 
 ## 5. Measured numbers

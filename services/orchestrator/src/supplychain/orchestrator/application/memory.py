@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -39,7 +39,15 @@ NAMESPACES = {
 }
 
 
-ACTOR_ID = re.compile(r"[A-Za-z0-9_.@-]{1,128}")  # OAuth client ids; never '/' or '{…}'
+ACTOR_ID = re.compile(r"[A-Za-z0-9_.@-]{1,128}")  # client, or client@person; never '/' or '{…}'
+
+
+def memory_actor(caller: Principal) -> str:
+    """Whose memory this is: the person, when the BFF vouched for one, inside the persona's client.
+
+    The client stays in the key because pseudonyms are numbered per client (the gateway resolves them with the
+    machine token): the same <CPF_1> means another customer under another role."""
+    return f"{caller.client_id}@{caller.subject}" if caller.subject else caller.client_id
 
 
 def namespace(strategy: Strategy, actor_id: str, session_id: str) -> str:
@@ -63,7 +71,11 @@ class MemoryRecord:
 
 
 class MemoryStore(Protocol):
-    def create_event(self, actor_id: str, session_id: str, turns: Sequence[Turn]) -> None: ...
+    def create_event(
+        self, actor_id: str, session_id: str, turns: Sequence[Turn], trace: Sequence[TraceEvent] = ()
+    ) -> None:
+        """Store the turns of one exchange; ``trace`` is what the security layers did for its answer."""
+        ...
 
     def list_events(self, actor_id: str, session_id: str, max_results: int) -> list[Turn]:
         """The last ``max_results`` unexpired turns of the session, oldest first."""
@@ -78,7 +90,13 @@ class MemoryStore(Protocol):
         ...
 
     def purge_token(self, actor_id: str, token: str) -> int:
-        """Delete the actor's events and records that mention ``token``; how many were removed."""
+        """Delete the events and records that mention ``token``, of the actor and of every person under it
+        (``actor`` and ``actor@…``: they share the client's pseudonyms); how many were removed."""
+        ...
+
+    def align_vault(self, epoch: str) -> None:
+        """If the vault was emptied since the last call, unlink the pseudonyms stored before: their numbers
+        will be given to other people."""
         ...
 
 
@@ -222,7 +240,10 @@ class ConversationMemory:
         scheduler: ExtractionScheduler,
         history_turns: int = HISTORY_TURNS,
         top_k: int = TOP_K,
+        *,
+        vault_epoch: Callable[[], str] | None = None,
     ) -> None:
+        self._vault_epoch = vault_epoch
         self._store = store
         self._scheduler = scheduler
         self._history_turns = history_turns
@@ -232,6 +253,8 @@ class ConversationMemory:
         self, actor_id: str, session_id: str | None, query: str
     ) -> tuple[AgentContext, list[TraceEvent]]:
         try:
+            if self._vault_epoch is not None:
+                self._store.align_vault(self._vault_epoch())
             history = self._store.list_events(actor_id, session_id, self._history_turns) if session_id else []
             strategies = [Strategy.PREFERENCES, Strategy.SEMANTIC] + (
                 [Strategy.SUMMARY] if session_id else []
@@ -247,17 +270,24 @@ class ConversationMemory:
         detail = f"{len(history)} turns, {len(notes)} records"
         return AgentContext(tuple(history), tuple(notes)), [TraceEvent("memory", "recalled", detail)]
 
-    def remember(self, actor_id: str, session_id: str | None, user_text: str, reply: str) -> list[TraceEvent]:
+    def remember(
+        self,
+        actor_id: str,
+        session_id: str | None,
+        user_text: str,
+        reply: str,
+        trace: Sequence[TraceEvent] = (),
+    ) -> list[TraceEvent]:
         if session_id is None:  # events belong to a session (AgentCore requires one)
             return []
+        stored = TraceEvent("memory", "stored", "1 event")
         try:
-            self._store.create_event(
-                actor_id, session_id, [Turn("user", user_text), Turn("assistant", reply)]
-            )
+            turns = [Turn("user", user_text), Turn("assistant", reply)]
+            self._store.create_event(actor_id, session_id, turns, (*trace, stored))
             self._scheduler.schedule(actor_id, session_id)
         except Exception as e:
             return [TraceEvent("memory", "unavailable", type(e).__name__)]
-        return [TraceEvent("memory", "stored", "1 event")]
+        return [stored]
 
 
 class PurgeMemory:

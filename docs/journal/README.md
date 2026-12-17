@@ -52,3 +52,4 @@ A running record of **how** this project was built, written while each step is i
 | M10 | 11 | [Hybrid retrieval and a reranker, measured](m10/11-hybrid-retrieval.md) | 2026-12-17 |
 | M10 | 12 | [Semantic memory and consolidation, measured](m10/12-semantic-memory.md) | 2026-12-17 |
 | M10 | 13 | [The AWS path made real, without an AWS account](m10/13-bedrock-local.md) | 2026-12-17 |
+| M10 | 14 | [Memory belongs to a person: saved conversations and operators](m10/14-people-and-conversations.md) | 2026-12-17 |

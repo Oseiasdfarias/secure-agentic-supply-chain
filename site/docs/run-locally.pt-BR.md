@@ -32,7 +32,7 @@ O `make up` sobe todos os serviços em contêineres na rede privada: Keycloak, V
 
 ## Experimente
 
-Entre no painel como `ana.analista` (analista) ou `sergio.supervisor` (supervisor). As senhas são `DEMO_ANALYST_PASSWORD` e `DEMO_SUPERVISOR_PASSWORD` no `.env`, geradas pelo `scripts/init-env.sh`. Depois use os prompts de exemplo:
+Entre no painel como `ana.analista` (analista), `sergio.supervisor` (supervisor) ou `alice.admin` (administradora). As senhas são `DEMO_ANALYST_PASSWORD`, `DEMO_SUPERVISOR_PASSWORD` e `DEMO_ADMIN_PASSWORD` no `.env`, geradas pelo `scripts/init-env.sh`. Os operadores mantêm as conversas na lista à esquerda, mesmo depois de recarregar ou sair; a administradora só cria e gerencia operadores. Depois use os prompts de exemplo:
 
 | Prompt | Entrou como | O que observar |
 |---|---|---|
@@ -93,9 +93,11 @@ A tarefa recompila o painel e conduz um Chrome headless por um roteiro fixo:
 1. login como `sergio.supervisor` na página real do Keycloak;
 2. um prompt injection é bloqueado;
 3. um CPF chega ao modelo como pseudônimo, e o supervisor o revela;
-4. um pedido de reposição fica aguardando aprovação no painel lateral.
+4. a página é recarregada, e a conversa salva continua lá;
+5. um pedido de reposição fica aguardando aprovação no painel lateral;
+6. a `alice.admin` entra e vê os operadores.
 
-O resultado é `docs/img/panel-demo.gif`. Cada cena é um quadro exibido por um tempo fixo, então um modelo lento na CPU não deixa o GIF mais longo. Precisa de `google-chrome`, `ffmpeg` e do ambiente no ar. Se travar, `DEMO_DEBUG_DIR=/alguma/pasta` salva ali um screenshot e os erros da página.
+O resultado é `docs/img/panel-demo.gif` e as duas capturas de [Como usar o painel](panel.md). Cada cena é um quadro exibido por um tempo fixo, então um modelo lento na CPU não deixa o GIF mais longo. Precisa de `google-chrome`, `ffmpeg` e do ambiente no ar. Se travar, `DEMO_DEBUG_DIR=/alguma/pasta` salva ali um screenshot e os erros da página.
 
 O `make demo-gif-langfuse` faz o mesmo para o Langfuse (rode `make traces-up` antes): grava `docs/img/langfuse-demo.gif` e as capturas anotadas descritas em [Observabilidade com o Langfuse](observability.md).
 

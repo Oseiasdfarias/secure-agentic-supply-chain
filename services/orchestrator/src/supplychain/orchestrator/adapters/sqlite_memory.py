@@ -9,6 +9,7 @@ adding a near-copy. Memory is a convenience: if the embedder fails, the store wo
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
@@ -19,6 +20,7 @@ from contextlib import closing, contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from supplychain.orchestrator.application.conversations import Conversation, StoredTurn
 from supplychain.orchestrator.application.memory import (
     Embedder,
     MemoryRecord,
@@ -26,8 +28,11 @@ from supplychain.orchestrator.application.memory import (
     Turn,
     consolidates,
     cosine,
+    namespace,
     relevance,
 )
+from supplychain.security.guardrails.model import TraceEvent
+from supplychain.security.pii.model import TOKEN
 
 log = logging.getLogger(__name__)
 
@@ -44,6 +49,12 @@ CREATE TABLE IF NOT EXISTS records (
   UNIQUE (memory_id, namespace, content));
 CREATE TABLE IF NOT EXISTS record_vectors (
   record_id INTEGER PRIMARY KEY, model TEXT NOT NULL, vector BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS event_details (
+  event_id INTEGER PRIMARY KEY, at TEXT NOT NULL, trace TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS conversation_titles (
+  memory_id TEXT NOT NULL, actor_id TEXT NOT NULL, session_id TEXT NOT NULL, title TEXT NOT NULL,
+  PRIMARY KEY (memory_id, actor_id, session_id));
+CREATE TABLE IF NOT EXISTS vault_epoch (memory_id TEXT PRIMARY KEY, epoch TEXT NOT NULL);
 """
 
 Vector = list[float]
@@ -91,15 +102,22 @@ class SqliteMemoryStore:
         with closing(sqlite3.connect(self._path, timeout=5)) as db, db:
             yield db
 
-    def create_event(self, actor_id: str, session_id: str, turns: Sequence[Turn]) -> None:
-        expires = (self._clock() + self._expiry).isoformat()
-        rows = [(self._id, actor_id, session_id, t.role, t.text, expires) for t in turns]
+    def create_event(
+        self, actor_id: str, session_id: str, turns: Sequence[Turn], trace: Sequence[TraceEvent] = ()
+    ) -> None:
+        now = self._clock()
+        expires, steps = (now + self._expiry).isoformat(), json.dumps([e.to_dict() for e in trace])
         with self._connect() as db:
-            db.executemany(
-                "INSERT INTO events (memory_id, actor_id, session_id, role, text, expires_at)"
-                " VALUES (?, ?, ?, ?, ?, ?)",
-                rows,
-            )
+            for t in turns:
+                event = db.execute(
+                    "INSERT INTO events (memory_id, actor_id, session_id, role, text, expires_at)"
+                    " VALUES (?, ?, ?, ?, ?, ?)",
+                    (self._id, actor_id, session_id, t.role, t.text, expires),
+                ).lastrowid
+                db.execute(
+                    "INSERT INTO event_details (event_id, at, trace) VALUES (?, ?, ?)",
+                    (event, now.isoformat(), steps if t.role == "assistant" else "[]"),
+                )
 
     def list_events(self, actor_id: str, session_id: str, max_results: int) -> list[Turn]:
         with self._connect() as db:
@@ -116,23 +134,155 @@ class SqliteMemoryStore:
                 "DELETE FROM events WHERE memory_id = ? AND expires_at <= ?",
                 (self._id, self._clock().isoformat()),
             )
+            self._drop_leftovers(db)
             return cur.rowcount
 
+    @staticmethod
+    def _drop_leftovers(db: sqlite3.Connection) -> None:
+        """Details and titles of events that are gone."""
+        db.execute("DELETE FROM event_details WHERE event_id NOT IN (SELECT id FROM events)")
+        db.execute(
+            "DELETE FROM conversation_titles WHERE NOT EXISTS (SELECT 1 FROM events e WHERE"
+            " e.memory_id = conversation_titles.memory_id AND e.actor_id = conversation_titles.actor_id"
+            " AND e.session_id = conversation_titles.session_id)"
+        )
+
     def purge_token(self, actor_id: str, token: str) -> int:
-        # instr, not LIKE: '_' in a token is a LIKE wildcard. The actor's records live under its own prefix.
-        prefix = f"supplychain/user/{actor_id}/"
+        # instr and substr, not LIKE: '_' in a token or an actor is a LIKE wildcard. A client's pseudonyms are
+        # shared by its people, so their memories ("client@person") are purged with the client's own.
+        people = f"{actor_id}@"
+        whose = "(actor_id = ? OR substr(actor_id, 1, ?) = ?)"
+        owner = (self._id, actor_id, len(people), people)
+        root = f"supplychain/user/{actor_id}"
         with self._connect() as db:
             events = db.execute(
-                "DELETE FROM events WHERE memory_id = ? AND actor_id = ? AND instr(text, ?) > 0",
-                (self._id, actor_id, token),
+                f"DELETE FROM events WHERE memory_id = ? AND {whose} AND instr(text, ?) > 0",  # noqa: S608
+                (*owner, token),
             ).rowcount
-            mentions = (
-                "FROM records WHERE memory_id = ? AND substr(namespace, 1, ?) = ? AND instr(content, ?) > 0"
+            db.execute(
+                f"DELETE FROM conversation_titles WHERE memory_id = ? AND {whose} AND instr(title, ?) > 0",  # noqa: S608
+                (*owner, token),
             )
-            args = (self._id, len(prefix), prefix, token)
+            mentions = (
+                "FROM records WHERE memory_id = ? AND substr(namespace, 1, ?) IN (?, ?)"
+                " AND instr(content, ?) > 0"
+            )
+            args = (self._id, len(root) + 1, f"{root}/", f"{root}@", token)
             db.execute(f"DELETE FROM record_vectors WHERE record_id IN (SELECT id {mentions})", args)  # noqa: S608
             records = db.execute(f"DELETE {mentions}", args).rowcount
+            self._drop_leftovers(db)
         return events + records
+
+    def align_vault(self, epoch: str) -> None:
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")  # two requests may notice the new epoch at once
+            known = db.execute("SELECT epoch FROM vault_epoch WHERE memory_id = ?", (self._id,)).fetchone()
+            if known is not None and known[0] == epoch:
+                return
+            for table, key, column in (
+                ("events", "id", "text"),
+                ("conversation_titles", "rowid", "title"),
+            ):
+                rows = db.execute(
+                    f"SELECT {key}, {column} FROM {table} WHERE memory_id = ?",  # noqa: S608
+                    (self._id,),
+                ).fetchall()
+                db.executemany(
+                    f"UPDATE {table} SET {column} = ? WHERE {key} = ?",  # noqa: S608
+                    [(TOKEN.sub(r"[\1]", text), row) for row, text in rows if TOKEN.search(text)],
+                )
+            stale = [
+                (row,)
+                for row, text in db.execute(
+                    "SELECT id, content FROM records WHERE memory_id = ?", (self._id,)
+                )
+                if TOKEN.search(text)
+            ]  # a fact about someone nobody can name any more is of no use
+            db.executemany("DELETE FROM record_vectors WHERE record_id = ?", stale)
+            db.executemany("DELETE FROM records WHERE id = ?", stale)
+            db.execute(
+                "INSERT OR REPLACE INTO vault_epoch (memory_id, epoch) VALUES (?, ?)", (self._id, epoch)
+            )
+
+    # --- conversations: the same events, seen as a list of chats ---------------------------------------
+
+    def list_conversations(self, actor_id: str, limit: int) -> list[Conversation]:
+        now = self._clock().isoformat()
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT e.session_id, MAX(e.id),"
+                " (SELECT title FROM conversation_titles t WHERE t.memory_id = e.memory_id"
+                "  AND t.actor_id = e.actor_id AND t.session_id = e.session_id),"
+                " (SELECT f.text FROM events f WHERE f.memory_id = e.memory_id AND f.actor_id = e.actor_id"
+                "  AND f.session_id = e.session_id AND f.role = 'user' AND f.expires_at > ?"
+                "  ORDER BY f.id LIMIT 1),"
+                " MAX(e.expires_at)"
+                " FROM events e WHERE e.memory_id = ? AND e.actor_id = ? AND e.expires_at > ?"
+                " GROUP BY e.session_id ORDER BY MAX(e.id) DESC LIMIT ?",
+                (now, self._id, actor_id, now, limit),
+            ).fetchall()
+        return [
+            Conversation(session, title or first or "", datetime.fromisoformat(expires) - self._expiry)
+            for session, _, title, first, expires in rows
+        ]
+
+    def read_conversation(self, actor_id: str, session_id: str, limit: int) -> list[StoredTurn]:
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT e.role, e.text, e.expires_at, d.at, d.trace FROM events e"
+                " LEFT JOIN event_details d ON d.event_id = e.id"
+                " WHERE e.memory_id = ? AND e.actor_id = ? AND e.session_id = ? AND e.expires_at > ?"
+                " ORDER BY e.id DESC LIMIT ?",
+                (self._id, actor_id, session_id, self._clock().isoformat(), limit),
+            ).fetchall()
+        return [
+            StoredTurn(
+                role,
+                text,
+                datetime.fromisoformat(at) if at else datetime.fromisoformat(expires) - self._expiry,
+                tuple(json.loads(trace or "[]")),
+            )
+            for role, text, expires, at, trace in reversed(rows)
+        ]
+
+    def rename_conversation(self, actor_id: str, session_id: str, title: str) -> bool:
+        with self._connect() as db:
+            if not self._owns(db, actor_id, session_id):
+                return False
+            db.execute(
+                "INSERT OR REPLACE INTO conversation_titles (memory_id, actor_id, session_id, title)"
+                " VALUES (?, ?, ?, ?)",
+                (self._id, actor_id, session_id, title),
+            )
+        return True
+
+    def delete_conversation(self, actor_id: str, session_id: str) -> bool:
+        summary = namespace(Strategy.SUMMARY, actor_id, session_id)
+        with self._connect() as db:
+            if not self._owns(db, actor_id, session_id):
+                return False
+            db.execute(
+                "DELETE FROM events WHERE memory_id = ? AND actor_id = ? AND session_id = ?",
+                (self._id, actor_id, session_id),
+            )
+            mine = "FROM records WHERE memory_id = ? AND namespace = ?"
+            db.execute(
+                f"DELETE FROM record_vectors WHERE record_id IN (SELECT id {mine})",  # noqa: S608
+                (self._id, summary),
+            )
+            db.execute(f"DELETE {mine}", (self._id, summary))
+            self._drop_leftovers(db)
+        return True
+
+    def _owns(self, db: sqlite3.Connection, actor_id: str, session_id: str) -> bool:
+        return (
+            db.execute(
+                "SELECT 1 FROM events WHERE memory_id = ? AND actor_id = ? AND session_id = ?"
+                " AND expires_at > ? LIMIT 1",
+                (self._id, actor_id, session_id, self._clock().isoformat()),
+            ).fetchone()
+            is not None
+        )
 
     def _embed(self, texts: list[str]) -> list[Vector] | None:
         if self._embedder is None or not texts:

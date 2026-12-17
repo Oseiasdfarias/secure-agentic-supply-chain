@@ -1,6 +1,6 @@
 # Memória: eventos de curto prazo, registros de longo prazo, recall semântico e consolidação
 
-<small>ADRs [0008](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0008-memory.md), [0024](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0024-semantic-memory-and-consolidation.md) · relatório [memory-compare.md](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/evals/reports/memory-compare.md)</small>
+<small>ADRs [0008](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0008-memory.md), [0024](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0024-semantic-memory-and-consolidation.md), [0026](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0026-people-conversations-and-operators.md) · relatório [memory-compare.md](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/evals/reports/memory-compare.md)</small>
 
 ## 1. O problema de negócio
 Um assistente que esquece que "o fornecedor S001 atrasa às sextas" faz as pessoas se repetirem. Um que lembra errado, juntando o atraso do S001 ao do S002, dá uma resposta errada com toda a segurança. A memória também guarda o que as pessoas disseram, que é dado pessoal com prazo de retenção e dever de eliminação.
@@ -26,6 +26,8 @@ Antes da P08, o recall ordenava por palavras em comum, e a deduplicação era s�
 - **Identidade e conteúdo.**
     - O ator vem do token verificado. O id de sessão é o cabeçalho do AgentCore.
     - A memória guarda **só pseudônimos**, e um turno bloqueado ou marcado não é guardado, porque seria repetido depois como fala do próprio assistente.
+- **O ator é uma pessoa (ADR 0026).** O agente roda com um token de máquina que todos os analistas compartilham, então o BFF assina uma declaração curta de quem está perguntando, e a memória é identificada por `cliente@pessoa`. As conversas salvas do painel são os mesmos eventos lidos como chat: pseudonimizados, por 30 dias, e alcançados pelo mesmo apagamento.
+- **Um cofre esvaziado desliga os pseudônimos antigos.** Se o Valkey local reinicia, a numeração recomeça, então os tokens guardados viram `[CPF]` em vez de apontar para outro cliente.
 - **Extração.** Um registro extraído é saída não confiável de modelo, então passa pelo guardrail de saída e pelo pseudonimizador antes de ser guardado (envenenamento de memória).
 - **P08.**
     - Os registros ganham vetores bge-m3, marcados com o modelo que os gerou, e o recall ordena por cosseno.

@@ -1,6 +1,9 @@
-import { useEffect, useRef, useState } from "react";
-import { api, type Config, type Me, type Persona, type TraceEvent } from "./api";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { api, type Config, type Conversation, type Me, type Persona, type TraceEvent } from "./api";
 import { Approvals } from "./Approvals";
+import { Conversations } from "./Conversations";
+import { hashFor, idFromHash } from "./conversations";
+import { People } from "./People";
 import { shownAnswer, tone } from "./format";
 import { applyTheme, nextTheme, type Theme } from "./theme";
 import { split } from "./tokens";
@@ -16,7 +19,8 @@ const RUNBOOK: { label: string; prompt: string }[] = [
   { label: "Reorder (needs approval)", prompt: "Request a reorder of 50 units of SKU-0013." },
 ];
 
-const ROLE_LABEL: Record<Persona, string> = { analyst: "Analyst", supervisor: "Supervisor" };
+const ROLE_LABEL: Record<Persona, string> = { analyst: "Analyst", supervisor: "Supervisor", admin: "Administrator" };
+const newId = () => crypto.randomUUID();
 const time = (d: Date) => d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
 function ThemeToggle({ theme, onChange }: { theme: Theme; onChange: (t: Theme) => void }) {
@@ -49,13 +53,14 @@ function SignIn({ theme, onTheme }: { theme: Theme; onTheme: (t: Theme) => void 
         <p>
           Sign-in goes through the company identity provider (Keycloak). Your role decides what you can do:
           analysts read and ask; supervisors also reveal pseudonymized values and approve the writes the agent
-          asks for.
+          asks for; administrators manage the operators.
         </p>
         <button className="btn primary wide" onClick={api.signIn}>Sign in with Keycloak</button>
         <dl className="demo">
           <dt>Demo users</dt>
           <dd><span className="mono">ana.analista</span> · analyst</dd>
           <dd><span className="mono">sergio.supervisor</span> · supervisor</dd>
+          <dd><span className="mono">alice.admin</span> · administrator</dd>
           <dd className="muted">Passwords: <span className="mono">DEMO_*_PASSWORD</span> in <span className="mono">.env</span></dd>
         </dl>
         <div className="signin-foot">
@@ -129,13 +134,47 @@ function Trace({ events, at, live, pinned, onLatest }: {
   );
 }
 
-function Workspace({ me, config, theme, onTheme, onSignOut, onPersona }: {
+function TopBar({ me, config, theme, onTheme, onSignOut, onPersona }: {
   me: Me;
   config: Config;
   theme: Theme;
   onTheme: (t: Theme) => void;
   onSignOut: () => void;
   onPersona: (p: Persona) => void;
+}) {
+  return (
+    <header className="topbar">
+      <Brand />
+      <div className="topbar-right">
+        <span className="badge env" title="Local stack: synthetic data, local model">LOCAL · {config.provider}</span>
+        {config.persona_picker && !me.username ? (
+          <label className="picker">
+            <span>Persona (dev)</span>
+            <select value={me.persona} onChange={(e) => onPersona(e.target.value as Persona)}>
+              <option value="analyst">Analyst</option>
+              <option value="supervisor">Supervisor</option>
+            </select>
+          </label>
+        ) : (
+          <span className="user" aria-label={`Signed in as ${me.username}, ${ROLE_LABEL[me.persona]}`}>
+            <span className="avatar" aria-hidden="true">{me.username.slice(0, 1).toUpperCase()}</span>
+            <span className="who">
+              <span className="mono">{me.username}</span>
+              <span className={`role ${me.persona}`}>{ROLE_LABEL[me.persona]}</span>
+            </span>
+          </span>
+        )}
+        <ThemeToggle theme={theme} onChange={onTheme} />
+        {me.username && <button className="btn ghost" onClick={onSignOut}>Sign out</button>}
+      </div>
+    </header>
+  );
+}
+
+function Workspace({ me, config, topbar }: {
+  me: Me;
+  config: Config;
+  topbar: ReactNode;
 }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [prompt, setPrompt] = useState("");
@@ -146,6 +185,51 @@ function Workspace({ me, config, theme, onTheme, onSignOut, onPersona }: {
   const [live, setLive] = useState<Live>(IDLE); // P07: what the agent is doing right now
   const end = useRef<HTMLDivElement>(null);
   const supervisor = me.persona === "supervisor";
+  const saves = me.username !== ""; // a dev persona is nobody: nothing of theirs is listed
+  const [conversation, setConversation] = useState(() => idFromHash(window.location.hash) ?? newId());
+  const [saved, setSaved] = useState<Conversation[] | null>(null);
+  const [savedError, setSavedError] = useState("");
+  const [opening, setOpening] = useState(false);
+  const shownId = useRef(conversation); // a slow read must not replace a conversation opened after it
+
+  const refresh = useCallback(async () => {
+    if (!saves) return;
+    const { status, body } = await api.conversations();
+    if (status === 200) setSaved(body.conversations ?? []);
+    setSavedError(status === 200 ? "" : body.detail ?? `Conversations unavailable (${status})`);
+  }, [saves]);
+
+  const open = useCallback(async (id: string) => {
+    shownId.current = id;
+    setConversation(id);
+    setMessages([]);
+    setSelected(null);
+    window.history.replaceState(null, "", hashFor(id));
+    setOpening(true);
+    const { status, body } = await api.conversation(id);
+    if (shownId.current !== id) return;
+    setOpening(false);
+    if (status === 200) setMessages((body.messages ?? []).map((m) => ({ ...m, at: new Date(m.at) })));
+    else if (status === 404) window.history.replaceState(null, "", window.location.pathname); // new, or expired
+    else setSavedError(body.detail ?? `Could not open the conversation (${status})`);
+  }, []);
+
+  const startNew = () => {
+    const id = newId();
+    shownId.current = id;
+    setConversation(id);
+    setMessages([]);
+    setSelected(null);
+    setOpening(false);
+    window.history.replaceState(null, "", window.location.pathname);
+  };
+
+  useEffect(() => {
+    if (!saves) return;
+    refresh();
+    const id = idFromHash(window.location.hash);
+    if (id) open(id); // after a reload
+  }, [saves, refresh, open]);
 
   useEffect(() => {
     // a block body: Chrome's scrollIntoView now returns a Promise, and React would call it as the cleanup
@@ -153,17 +237,19 @@ function Workspace({ me, config, theme, onTheme, onSignOut, onPersona }: {
   }, [messages, busy]);
 
   const send = async (text: string) => {
-    if (!text.trim() || busy) return;
+    if (!text.trim() || busy || opening) return;
     setBusy(true);
     setPrompt("");
     setSelected(null);
     setMessages((m) => [...m, { role: "user", text, trace: [], at: new Date() }]);
     try {
       setLive(IDLE);
-      const { status, body } = await chatStream(text, (e) => setLive((l) => progress(l, e)));
+      const { status, body } = await chatStream(text, saves ? conversation : undefined, (e) => setLive((l) => progress(l, e)));
       const answer = status === 401 ? "Your session ended. Sign in again." : body.result ?? body.error ?? body.detail ?? `No answer (${status}).`;
       setMessages((m) => [...m, { role: "assistant", text: answer, trace: body.trace ?? [], at: new Date() }]);
       setRefreshKey((k) => k + 1); // the agent may have asked for a write
+      if (saves) window.history.replaceState(null, "", hashFor(conversation));
+      refresh();
     } finally {
       setBusy(false);
       setLive(IDLE);
@@ -176,38 +262,20 @@ function Workspace({ me, config, theme, onTheme, onSignOut, onPersona }: {
   return (
     <div className="app">
       <a className="skip" href="#composer">Skip to the question box</a>
-      <header className="topbar">
-        <Brand />
-        <div className="topbar-right">
-          <span className="badge env" title="Local stack: synthetic data, local model">LOCAL · {config.provider}</span>
-          {config.persona_picker && !me.username ? (
-            <label className="picker">
-              <span>Persona (dev)</span>
-              <select value={me.persona} onChange={(e) => onPersona(e.target.value as Persona)}>
-                <option value="analyst">Analyst</option>
-                <option value="supervisor">Supervisor</option>
-              </select>
-            </label>
-          ) : (
-            <span className="user" aria-label={`Signed in as ${me.username}, ${ROLE_LABEL[me.persona]}`}>
-              <span className="avatar" aria-hidden="true">{me.username.slice(0, 1).toUpperCase()}</span>
-              <span className="who">
-                <span className="mono">{me.username}</span>
-                <span className={`role ${me.persona}`}>{ROLE_LABEL[me.persona]}</span>
-              </span>
-            </span>
-          )}
-          <ThemeToggle theme={theme} onChange={onTheme} />
-          {me.username && <button className="btn ghost" onClick={onSignOut}>Sign out</button>}
-        </div>
-      </header>
+      {topbar}
       {config.synthetic_only && (
         <div className="banner warn" role="note">External model provider: use synthetic data only.</div>
       )}
-      <main className="grid">
+      <main className={saves ? "grid with-conversations" : "grid"}>
+        {saves && (
+          <Conversations items={saved} error={savedError} open={conversation} disabled={busy} onOpen={open}
+                         onNew={startNew} onChanged={refresh}
+                         onDeleted={(id) => { if (id === conversation) startNew(); refresh(); }} />
+        )}
         <section className="chat" aria-label="Conversation with the agent">
           <div className="messages" aria-live="polite">
-            {messages.length === 0 && (
+            {messages.length === 0 && opening && <p className="empty">Opening the conversation…</p>}
+            {messages.length === 0 && !opening && (
               <div className="welcome">
                 <h1>What do you need to check?</h1>
                 <p>Ask about stock, suppliers, orders, quality inspections or company procedures. Personal data is
@@ -228,7 +296,7 @@ function Workspace({ me, config, theme, onTheme, onSignOut, onPersona }: {
                     <time className="num">{time(m.at)}</time>
                   )}
                 </header>
-                {m.role === "assistant" ? <Answer text={m.text} canReveal={supervisor} /> : <p>{m.text}</p>}
+                <Answer text={m.text} canReveal={supervisor} />
                 {m.role === "assistant" && m.trace.some((e) => tone(e.action) === "bad") && (
                   <p className="flag">Stopped or withheld by a security layer: see the trace.</p>
                 )}
@@ -252,11 +320,11 @@ function Workspace({ me, config, theme, onTheme, onSignOut, onPersona }: {
             <label htmlFor="composer" className="sr-only">Your question</label>
             <input id="composer" value={prompt} onChange={(e) => setPrompt(e.target.value)} maxLength={4000}
                    placeholder="Ask about stock, orders, suppliers or documents" autoComplete="off" />
-            <button className="btn primary" disabled={busy || !prompt.trim()}>Send</button>
+            <button className="btn primary" disabled={busy || opening || !prompt.trim()}>Send</button>
           </form>
           <div className="runbook" role="group" aria-label="Example questions">
             {RUNBOOK.map((r) => (
-              <button key={r.label} className="btn small" onClick={() => send(r.prompt)} disabled={busy} title={r.prompt}>
+              <button key={r.label} className="btn small" onClick={() => send(r.prompt)} disabled={busy || opening} title={r.prompt}>
                 {r.label}
               </button>
             ))}
@@ -335,8 +403,10 @@ export function App({ initialTheme }: { initialTheme: Theme }) {
   if (state === "error")
     return <div className="center"><p className="alert bad" role="alert">The panel's backend is unreachable.</p></div>;
   if (state === "signed-out" || !me || !config) return <SignIn theme={theme} onTheme={changeTheme} />;
-  return (
-    <Workspace key={`${me.username}:${me.persona}`} me={me} config={config} theme={theme} onTheme={changeTheme}
-               onSignOut={signOut} onPersona={pick} />
+  const topbar = (
+    <TopBar me={me} config={config} theme={theme} onTheme={changeTheme} onSignOut={signOut} onPersona={pick} />
   );
+  if (me.persona === "admin")
+    return <div className="app">{topbar}<People me={me.username} /></div>;
+  return <Workspace key={`${me.username}:${me.persona}`} me={me} config={config} topbar={topbar} />;
 }

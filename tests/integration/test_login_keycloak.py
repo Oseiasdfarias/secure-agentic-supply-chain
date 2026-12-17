@@ -23,7 +23,7 @@ pytestmark = [
         os.environ.get("RUN_INTEGRATION") != "1", reason="set RUN_INTEGRATION=1 (needs Keycloak)"
     ),
 ]
-ISSUER = "http://localhost:8180/realms/supplychain"
+ISSUER = os.environ.get("KEYCLOAK_TEST_ISSUER", "http://localhost:8180/realms/supplychain")
 JWKS = f"{ISSUER}/protocol/openid-connect/certs"
 
 
@@ -67,6 +67,16 @@ class Browser:
             return self._keep(
                 c.post(action, data={"username": username, "password": password}, headers=self._header())
             )
+
+    def update_password(self, url: str, new: str) -> httpx.Response:
+        """Keycloak's page after a temporary password."""
+        page = self.get(url)
+        action = html.unescape(
+            re.search(r'id="kc-passwd-update-form"[^>]*action="([^"]+)"', page.text).group(1)
+        )
+        form = {"password-new": new, "password-confirm": new}
+        with httpx.Client(follow_redirects=False, timeout=10) as c:
+            return self._keep(c.post(action, data=form, headers=self._header()))
 
 
 def post_form(url: str, username: str, password: str) -> httpx.Response:

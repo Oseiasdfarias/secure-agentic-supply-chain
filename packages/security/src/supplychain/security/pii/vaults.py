@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import secrets
 import threading
 import time
 from collections.abc import Callable
@@ -15,9 +16,13 @@ class InMemoryVault:
         self._ttl = ttl_seconds
         self._clock = clock
         self._lock = threading.Lock()
+        self._epoch = secrets.token_hex(16)
         self._forward: dict[tuple[str, PiiType, str], tuple[str, float]] = {}
         self._reverse: dict[tuple[str, str], tuple[str, float]] = {}
         self._sequence: dict[tuple[str, PiiType], int] = {}
+
+    def epoch(self) -> str:
+        return self._epoch
 
     def _expiry(self) -> float:
         return self._clock() + self._ttl if self._ttl is not None else float("inf")

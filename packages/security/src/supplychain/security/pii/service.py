@@ -50,6 +50,9 @@ class Pseudonymizer:
             out = out[: f.start] + token + out[f.end :]
         return Redaction(out, dict(counts))
 
+    def vault_epoch(self) -> str:
+        return self._vault.epoch()
+
     def resolve_text(self, text: str, actor: str) -> str:
         def real(match: re.Match[str]) -> str:
             token = match.group(0)

@@ -133,3 +133,10 @@ def test_lookup_finds_the_token_without_creating_one_and_never_after_erasure(mak
     assert eraser_for(vault).lookup(actor, PiiType.CPF, "52998224725") == token  # any surface form
     eraser_for(vault).erase(actor, PiiType.CPF, "529.982.247-25")
     assert eraser_for(vault).lookup(actor, PiiType.CPF, "529.982.247-25") is None
+
+
+def test_the_epoch_is_stable_while_the_vault_keeps_its_data(make_vault):
+    vault = make_vault(3600)
+    assert vault.epoch() == vault.epoch()
+    vault.tokenize(unique_actor(), PiiType.CPF, "529.982.247-25")
+    assert vault.epoch() == vault.epoch()

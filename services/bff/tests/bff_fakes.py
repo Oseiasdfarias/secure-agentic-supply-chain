@@ -1,8 +1,11 @@
+from urllib.parse import parse_qs, urlsplit
+
 from supplychain.security.auth.errors import InvalidTokenError
 from supplychain.security.auth.model import READ, WRITE, Credentials, Principal
 from supplychain.security.pii.model import PiiType
 from supplychain.security.pii.vaults import InMemoryVault
 
+HOSTS = ("localhost", "127.0.0.1", "testserver")
 PRINCIPALS = {
     "analyst-token": Principal("analyst-client", frozenset({READ})),
     "supervisor-token": Principal("supervisor-client", frozenset({READ, WRITE})),
@@ -35,16 +38,22 @@ class FakeOrchestrator:
             "trace": [{"layer": "pii", "action": "pseudonymized", "detail": "PERSON x1"}],
         }
         self.error = error
+        self.people: list[str] = []  # who each question was for
+        self.saved: dict[str, dict[str, dict]] = {}  # person -> conversation id -> {title, messages}
         self.stream: list[dict] | None = None  # the events ask_stream yields (default: from reply)
 
-    def ask(self, prompt, credentials, session_id):
-        self.calls.append((prompt, credentials.token, session_id))
+    def _asked(self, prompt, asker, session_id):
+        self.calls.append((prompt, asker.credentials.token, session_id))
+        self.people.append(asker.person)
+
+    def ask(self, prompt, asker, session_id):
+        self._asked(prompt, asker, session_id)
         if self.error:
             raise self.error
         return self.reply
 
-    def ask_stream(self, prompt, credentials, session_id):
-        self.calls.append((prompt, credentials.token, session_id))
+    def ask_stream(self, prompt, asker, session_id):
+        self._asked(prompt, asker, session_id)
         if self.error and self.stream is None:
             raise self.error
         events = self.stream or [
@@ -55,6 +64,22 @@ class FakeOrchestrator:
         yield from events
         if self.error:  # the connection drops after the given events
             raise self.error
+
+    def conversations(self, asker, request):
+        if self.error:
+            raise self.error
+        mine = self.saved.get(asker.person, {})
+        if request["op"] == "list":
+            return {"conversations": [{"id": k, "title": v["title"]} for k, v in mine.items()]}
+        if request["id"] not in mine:
+            return {"error": "conversation not found"}
+        if request["op"] == "read":
+            return {"messages": mine[request["id"]]["messages"]}
+        if request["op"] == "rename":
+            mine[request["id"]]["title"] = request["title"]
+            return {"title": request["title"]}
+        del mine[request["id"]]
+        return {"deleted": True}
 
     def purge_memory(self, credentials, actor, token, session_id):
         self.purges.append((credentials.token, actor, token))
@@ -77,6 +102,9 @@ PEOPLE = {
     "ana-access": Principal(
         "panel", frozenset({"supplychain/approve"}), "ana.analista", frozenset({"analyst"})
     ),
+    "alice-access": Principal("panel", frozenset(), "alice.admin", frozenset({"admin"})),
+    "alice-openid": Principal("panel", frozenset(), "alice.admin", frozenset({"admin", "supervisor"})),
+    "odd-openid": Principal("panel", frozenset(), "a/b", frozenset({"analyst"})),
     "nobody-access": Principal("panel", frozenset(), "nobody", frozenset()),
     # tokens of the plain sign-in hop: no approve scope
     "sergio-openid": Principal("panel", frozenset(), "sergio.supervisor", frozenset({"supervisor"})),
@@ -98,6 +126,8 @@ class FakeIdentityProvider:
             "ana-code": "ana",
             "ana-code-2": "ana",
             "nobody-code": "nobody",
+            "alice-code": "alice",
+            "odd-code": "odd",
         }
         self.challenges: dict[str, str] = {}
         self.approve: dict[str, bool] = {}  # state -> asked for the approve scope
@@ -159,3 +189,78 @@ class FakeApprovals:
             raise AlreadyDecidedError
         self.decided.add(approval_id)
         return {"approval_id": approval_id, "decision": decision, "decided_by": "sergio.supervisor"}
+
+
+# --- ADR 0026: operators' accounts -------------------------------------------------------------------------
+class FakeDirectory:
+    """The identity provider's accounts in memory, recording passwords set and people signed out."""
+
+    def __init__(self) -> None:
+        from supplychain.bff.application.ports import Person
+
+        self.accounts = {
+            i: Person(i, username, "First", "Last", role, True, "2026-12-17T00:00:00+00:00")
+            for i, username, role in (
+                ("1", "sergio.supervisor", "supervisor"),
+                ("2", "ana.analista", "analyst"),
+                ("3", "alice.admin", "admin"),
+            )
+        }
+        self.passwords: dict[str, str] = {}
+        self.signed_out: list[str] = []
+
+    def people(self):
+        return list(self.accounts.values())
+
+    def get(self, person_id):
+        from supplychain.bff.application.errors import NotFoundError
+
+        if person_id not in self.accounts:
+            raise NotFoundError
+        return self.accounts[person_id]
+
+    def create(self, person, temporary_password):
+        from dataclasses import replace
+
+        from supplychain.bff.application.errors import UsernameTakenError
+
+        if person.username in {p.username for p in self.accounts.values()}:
+            raise UsernameTakenError
+        new = replace(person, id=str(len(self.accounts) + 1))
+        self.accounts[new.id] = new
+        self.passwords[new.id] = temporary_password
+        return new
+
+    def _change(self, person_id, **fields):
+        from dataclasses import replace
+
+        self.accounts[person_id] = replace(self.get(person_id), **fields)
+
+    def set_role(self, person_id, role):
+        self._change(person_id, role=role)
+
+    def set_enabled(self, person_id, enabled):
+        self._change(person_id, enabled=enabled)
+
+    def set_temporary_password(self, person_id, password):
+        self.get(person_id)
+        self.passwords[person_id] = password
+
+    def sign_out(self, person_id):
+        self.signed_out.append(person_id)
+
+
+def sign_in(c, code):
+    start = c.get("/api/login")
+    assert start.status_code == 302
+    state = parse_qs(urlsplit(start.headers["location"]).query)["state"][0]
+    cookie = start.headers["set-cookie"].lower()
+    assert "httponly" in cookie
+    assert "samesite=lax" in cookie
+    assert "path=/api" in cookie
+    done = c.get(f"/api/callback?code={code}&state={state}")
+    if done.status_code == 302:  # a supervisor's silent step-up for the approve scope
+        state = parse_qs(urlsplit(done.headers["location"]).query)["state"][0]
+        assert f"login_state={state}" in done.headers["set-cookie"]
+        done = c.get(f"/api/callback?code={code}-2&state={state}")
+    return done

@@ -46,13 +46,33 @@ def test_panel_login_is_code_flow_with_pkce_only():
 def test_demo_people_have_one_role_and_no_literal_password():
     roles = {r["name"] for r in REALM["roles"]["realm"]}
     assert {"analyst", "supervisor"} <= roles
-    people = {u["username"]: u for u in REALM["users"]}
+    people = {u["username"]: u for u in REALM["users"] if "serviceAccountClientId" not in u}
+    assert people["alice.admin"]["realmRoles"] == ["admin"]
     assert people["ana.analista"]["realmRoles"] == ["analyst"]
     assert people["sergio.supervisor"]["realmRoles"] == ["supervisor"]
     for user in people.values():
         [credential] = user["credentials"]
         assert PLACEHOLDER.fullmatch(credential["value"])  # filled from .env at import, never committed
         assert credential["temporary"] is False
+
+
+def test_the_accounts_service_client_can_only_manage_users():
+    """ADR 0026: if its secret leaked, the realm's clients, scopes and roles would still be out of reach."""
+    client = CLIENTS["panel-admin"]
+    assert PLACEHOLDER.fullmatch(client["secret"])
+    assert client["serviceAccountsEnabled"] is True
+    assert not any(client[f] for f in ("publicClient", "standardFlowEnabled", "directAccessGrantsEnabled"))
+    assert client["fullScopeAllowed"] is False
+    only_users = {"manage-users", "view-users", "query-users"}
+    [account] = [u for u in REALM["users"] if u.get("serviceAccountClientId") == "panel-admin"]
+    assert {k: set(v) for k, v in account["clientRoles"].items()} == {"realm-management": only_users}
+    [scope] = REALM["clientScopeMappings"]["realm-management"]
+    assert (scope["client"], set(scope["roles"])) == ("panel-admin", only_users)
+
+
+def test_sign_in_resists_password_guessing():
+    assert REALM["bruteForceProtected"] is True
+    assert "length(12)" in REALM["passwordPolicy"]
 
 
 def test_persona_tokens_outlive_the_longest_request():

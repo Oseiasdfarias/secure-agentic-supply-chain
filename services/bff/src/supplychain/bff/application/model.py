@@ -1,4 +1,4 @@
-"""The panel's personas: each is an OAuth2 client (machine-to-machine) of the lab's Cognito / our Keycloak."""
+"""Who uses the panel. An operator's persona is also the OAuth2 machine client the agent runs with."""
 
 from __future__ import annotations
 
@@ -9,6 +9,11 @@ from enum import StrEnum
 class Persona(StrEnum):
     ANALYST = "analyst"  # supplychain/read
     SUPERVISOR = "supervisor"  # supplychain/read + supplychain/write
+    ADMIN = "admin"  # manages the operators and nothing else: no machine client, so no agent and no data
+
+    @property
+    def operates(self) -> bool:
+        return self is not Persona.ADMIN
 
     @property
     def client_id(self) -> str:

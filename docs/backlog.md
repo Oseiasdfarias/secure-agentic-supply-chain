@@ -27,6 +27,7 @@ bem. As pendências abaixo atacam principalmente isso.
 | P11 | [Gateway de modelos com LiteLLM e roteamento por classificação de dados](#p11-gateway-de-modelos-com-litellm-e-roteamento-por-classificação-de-dados) | Modelos | **Feita** (2026-12-17) | — |
 | P12 | [Execução assíncrona e idempotência das ferramentas](#p12-execução-assíncrona-e-idempotência-das-ferramentas) | Arquitetura | **Feita** (2026-12-17) | P04 |
 | P13 | [Diagramas em padrão profissional](#p13-diagramas-em-padrão-profissional) | Documentação | **Feita** (2026-12-16) | — |
+| P14 | [Conversas salvas e gestão de operadores](adr/0026-people-conversations-and-operators.md) | Experiência / identidade | **Feita** (2026-12-17) | P04, P08 |
 
 **Ordem sugerida.** P13 e P01 (feitas) primeiro: os diagramas são a primeira impressão do repositório, e os
 evals dão a régua para medir tudo que vem depois. Depois P02 e P05, que juntos respondem "quanto custa e

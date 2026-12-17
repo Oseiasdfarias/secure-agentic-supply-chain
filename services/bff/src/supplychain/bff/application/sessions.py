@@ -40,6 +40,14 @@ class Sessions:
         with self._lock:
             self._sessions.pop(session_id, None)
 
+    def end_person(self, username: str) -> int:
+        """Sign a person out everywhere (account disabled, role or password changed); how many sessions."""
+        with self._lock:
+            gone = [k for k, (s, _) in self._sessions.items() if username and s.username == username]
+            for key in gone:
+                del self._sessions[key]
+            return len(gone)
+
     def _evict(self) -> None:
         now = self._clock()
         for key in [k for k, (_, expires) in self._sessions.items() if expires <= now]:

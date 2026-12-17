@@ -26,6 +26,7 @@ describe("chatStream (P07 8.4)", () => {
     const seen: string[] = [];
     const final = await chatStream(
       "stock?",
+      undefined,
       (e) => seen.push(e.type),
       fakeFetch(200, [
         'event: status\ndata: {"stage":"thinking"}\n\nevent: tool_',
@@ -38,18 +39,18 @@ describe("chatStream (P07 8.4)", () => {
   });
 
   it("turns a refusal before the stream into a final with the detail", async () => {
-    const final = await chatStream("x", () => {}, fakeFetch(429, ['{"detail":"one question at a time"}'], "application/json"));
+    const final = await chatStream("x", undefined, () => {}, fakeFetch(429, ['{"detail":"one question at a time"}'], "application/json"));
     expect(final).toEqual({ status: 429, body: { detail: "one question at a time" } });
   });
 
   it("a stream cut before its final still resolves, with an error", async () => {
-    const final = await chatStream("x", () => {}, fakeFetch(200, ['event: status\ndata: {"stage":"thinking"}\n\n']));
+    const final = await chatStream("x", undefined, () => {}, fakeFetch(200, ['event: status\ndata: {"stage":"thinking"}\n\n']));
     expect(final.body.error).toMatch(/interrupted/);
   });
 
   it("a network failure resolves with status 0", async () => {
     const failing = (async () => { throw new TypeError("network"); }) as typeof fetch;
-    expect((await chatStream("x", () => {}, failing)).status).toBe(0);
+    expect((await chatStream("x", undefined, () => {}, failing)).status).toBe(0);
   });
 });
 

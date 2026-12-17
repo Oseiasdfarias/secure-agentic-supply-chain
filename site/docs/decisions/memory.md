@@ -1,6 +1,6 @@
 # Memory: short-term events, long-term records, semantic recall and consolidation
 
-<small>ADRs [0008](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0008-memory.md), [0024](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0024-semantic-memory-and-consolidation.md) · report [memory-compare.md](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/evals/reports/memory-compare.md)</small>
+<small>ADRs [0008](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0008-memory.md), [0024](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0024-semantic-memory-and-consolidation.md), [0026](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0026-people-conversations-and-operators.md) · report [memory-compare.md](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/evals/reports/memory-compare.md)</small>
 
 ## 1. The business problem
 An assistant that forgets that "supplier S001 is late on Fridays" makes people repeat themselves. One that remembers wrongly, merging S001's delay into S002, gives a confident, wrong answer. Memory also stores what people said, which is personal data with a retention period and an erasure duty.
@@ -26,6 +26,8 @@ Before P08, recall ranked by shared words, and deduplication was exact only.
 - **Identity and content.**
     - The actor comes from the verified token. The session id is AgentCore's header.
     - Memory stores **only pseudonyms**, and a blocked or flagged turn is not stored, because it would be replayed later as the assistant's own words.
+- **The actor is a person (ADR 0026).** The agent runs on a machine token that every analyst shares, so the BFF signs a short statement of who is asking, and the memory is keyed by `client@person`. The panel's saved conversations are the same events read as a chat: pseudonymized, 30 days, and reached by the same erasure.
+- **An emptied vault unlinks old pseudonyms.** After a local Valkey restart the numbering starts again, so stored tokens become `[CPF]` instead of naming another customer.
 - **Extraction.** An extracted record is untrusted model output, so it passes the output guardrail and the pseudonymizer before it is stored (memory poisoning).
 - **P08.**
     - Records get bge-m3 vectors, tagged with the model that made them, and recall ranks by cosine.

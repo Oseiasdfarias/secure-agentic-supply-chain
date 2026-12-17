@@ -69,7 +69,7 @@ sequenceDiagram
 
 - **Two personas, two OAuth2 clients:** the analyst has `supplychain/read`, and the supervisor has `read` and `write`.
 - **Token forwarding:** every service verifies the token itself, the tools gateway checks the scope of each tool, and the A2A specialist accepts only callers with `read`.
-- **Identity comes from the token:** memory and pseudonyms are keyed by the token's client, so a request body cannot claim to be someone else.
+- **Identity comes from the token:** pseudonyms are keyed by the token's client, and memory by that client plus the person the BFF vouches for in a signed header, so a request body cannot claim to be someone else.
 
 ## Personal data (LGPD)
 

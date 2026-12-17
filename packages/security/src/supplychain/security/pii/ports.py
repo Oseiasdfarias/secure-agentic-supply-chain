@@ -22,6 +22,10 @@ class PseudonymVault(Protocol):
         """The real value behind the actor's ``token``, or None if unknown, expired or foreign."""
         ...
 
+    def epoch(self) -> str:
+        """An id of the vault's data: a different one means it was emptied and its numbering restarted."""
+        ...
+
 
 class PseudonymEraser(Protocol):
     def lookup(self, actor: str, kind: PiiType, value: str) -> str | None:

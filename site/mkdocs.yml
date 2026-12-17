@@ -25,6 +25,7 @@ plugins:
           nav_translations:
             Overview: Visão geral
             How it works: Como funciona
+            Using the panel: Como usar o painel
             Architecture: Arquitetura
             Agentic AI techniques: Técnicas de IA agêntica
             Security: Segurança
@@ -95,6 +96,7 @@ theme:
 nav:
   - Overview: index.md
   - How it works: how-it-works.md
+  - Using the panel: panel.md
   - Architecture: architecture.md
   - Agentic AI techniques: agentic-ai.md
   - Security: security.md

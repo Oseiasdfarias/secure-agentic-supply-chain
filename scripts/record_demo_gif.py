@@ -1,4 +1,4 @@
-"""Record docs/img/panel-demo.gif from the running panel (make demo-gif).
+"""Record docs/img/panel-demo.gif (and two stills the site shows) from the running panel (make demo-gif).
 
 usage: python scripts/record_demo_gif.py [--url URL] [--user sergio.supervisor] [--theme light|dark]
 
@@ -6,12 +6,14 @@ Drives a headless Chrome over the DevTools protocol through a fixed script:
 1. sign in on the real Keycloak page;
 2. a prompt injection is blocked;
 3. a CPF reaches the model as a pseudonym, and the supervisor reveals it;
-4. a reorder waits for approval in the rail.
+4. the page is reloaded and the conversation is still there, holding only the pseudonym;
+5. a reorder waits for approval in the rail;
+6. an administrator signs in and sees the operators, and nothing else.
 
 Each scene is one screenshot shown for a set time, so the minute a 3B model on CPU may take never reaches
-the GIF. The password is read from .env (DEMO_SUPERVISOR_PASSWORD or DEMO_ANALYST_PASSWORD) and never
-printed. Needs the stack up (gateway, orchestrator, BFF serving the panel, Keycloak, Valkey, Ollama),
-google-chrome and ffmpeg.
+the GIF. The passwords are read from .env (DEMO_*_PASSWORD) and never printed. No account is created. Needs
+the stack up (gateway, orchestrator, BFF serving the panel, Keycloak, Valkey, Ollama), google-chrome and
+ffmpeg.
 """
 
 from __future__ import annotations
@@ -36,8 +38,13 @@ import websockets
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs" / "img" / "panel-demo.gif"
 PORT = 9333
-ANSWER_TIMEOUT_S = 300
-PASSWORD_KEY = {"sergio.supervisor": "DEMO_SUPERVISOR_PASSWORD", "ana.analista": "DEMO_ANALYST_PASSWORD"}
+ANSWER_TIMEOUT_S = 900  # a 3B model on a busy CPU
+ADMIN = "alice.admin"
+PASSWORD_KEY = {
+    "sergio.supervisor": "DEMO_SUPERVISOR_PASSWORD",
+    "ana.analista": "DEMO_ANALYST_PASSWORD",
+    ADMIN: "DEMO_ADMIN_PASSWORD",
+}
 
 
 def env_value(key: str) -> str:
@@ -173,15 +180,7 @@ async def record(url: str, user: str, theme: str, frames: Path, profile: Path) -
         await page.goto(url)
         await page.shot(2.0)  # the sign-in card
 
-        await page.click_button("Sign in with Keycloak")
-        await page.wait_for("!!document.querySelector('#kc-form-login')")
-        password = env_value(PASSWORD_KEY.get(user, "DEMO_SUPERVISOR_PASSWORD"))
-        await page.js(
-            f"document.querySelector('#username').value = {json.dumps(user)};"
-            f"document.querySelector('#password').value = {json.dumps(password)}; true"
-        )
-        await page.shot(1.5)  # the Keycloak form (the password field shows dots)
-        await page.js("document.querySelector('#kc-form-login').submit(); true")
+        await sign_in(page, user, hold_s=1.5)
         await page.wait_for("!!document.querySelector('.composer')")
         await asyncio.sleep(1.0)
         await page.shot(2.0)
@@ -192,10 +191,57 @@ async def record(url: str, user: str, theme: str, frames: Path, profile: Path) -
             "(() => { const t = document.querySelector('button.token:not([disabled])');"
             " if (t) t.click(); return !!t; })()"
         ):
-            await asyncio.sleep(1.0)
+            # the first reveal opens the vault connection: wait for the value, not for a fixed time
+            await page.wait_for(
+                "![...document.querySelectorAll('.msg.assistant:last-of-type .token')]"
+                ".some(t => t.textContent.trim().startsWith('<'))"
+            )
+            await asyncio.sleep(0.3)
             await page.shot(3.0)  # the supervisor revealed the pseudonym
+        await page.cmd("Page.reload")
+        await page.wait_for(
+            "!!document.querySelector('.conversation-list li.open') && "
+            "document.querySelectorAll('.msg.assistant').length > 0"
+        )
+        await asyncio.sleep(1.0)
+        await page.shot(3.0)  # reloaded: the saved conversation, with the pseudonym and its trace
+        keep_still(page, "panel-conversations.png")
         await page.ask("Reorder (needs approval)")
+
+        await sign_out(page, url)
+        await sign_in(page, ADMIN)
+        await page.wait_for("!!document.querySelector('.people-table tbody tr')")
+        await asyncio.sleep(0.5)
+        await page.shot(3.5)  # the administrator: operators only
+        keep_still(page, "panel-operators.png")
     return page.shots
+
+
+async def sign_in(page: Page, user: str, hold_s: float = 0) -> None:
+    """Through the real Keycloak page; with ``hold_s``, also one scene of the form (password as dots)."""
+    await page.click_button("Sign in with Keycloak")
+    await page.wait_for("!!document.querySelector('#kc-form-login')")
+    await page.js(
+        f"document.querySelector('#username').value = {json.dumps(user)};"
+        f"document.querySelector('#password').value = {json.dumps(env_value(PASSWORD_KEY[user]))}; true"
+    )
+    if hold_s:
+        await page.shot(hold_s)
+    await page.js("document.querySelector('#kc-form-login').submit(); true")
+
+
+async def sign_out(page: Page, url: str) -> None:
+    await page.click_button("Sign out")
+    await page.wait_for("!!document.querySelector('#kc-logout, .signin')")
+    if await page.js("!!document.querySelector('#kc-logout')"):  # Keycloak asks for confirmation
+        await page.js("document.querySelector('#kc-logout').click(); true")
+        await asyncio.sleep(1.5)
+    await page.goto(url)
+    await page.wait_for("!!document.querySelector('.signin')")
+
+
+def keep_still(page: Page, name: str) -> None:
+    shutil.copyfile(page.shots[-1][0], OUT.parent / name)
 
 
 def build_gif(shots: list[tuple[Path, float]], work: Path, width: int, out: Path = OUT) -> None:
@@ -222,7 +268,9 @@ def build_gif(shots: list[tuple[Path, float]], work: Path, width: int, out: Path
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--url", default="http://localhost:8000")
-    parser.add_argument("--user", default="sergio.supervisor", choices=sorted(PASSWORD_KEY))
+    parser.add_argument(
+        "--user", default="sergio.supervisor", choices=sorted(k for k in PASSWORD_KEY if k != ADMIN)
+    )
     parser.add_argument("--theme", default="light", choices=["light", "dark"])
     parser.add_argument("--width", type=int, default=900)
     args = parser.parse_args()

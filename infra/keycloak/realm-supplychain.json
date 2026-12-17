@@ -3,6 +3,11 @@
   "enabled": true,
   "sslRequired": "none",
   "accessTokenLifespan": 300,
+  "bruteForceProtected": true,
+  "failureFactor": 10,
+  "passwordPolicy": "length(12) and notUsername(undefined)",
+  "eventsEnabled": true,
+  "adminEventsEnabled": true,
   "clientScopes": [
     {
       "name": "supplychain/read",
@@ -30,6 +35,28 @@
         "include.in.token.scope": "true",
         "display.on.consent.screen": "false"
       }
+    },
+    {
+      "name": "kc-admin-api",
+      "description": "Keycloak's own scope for its admin REST API; declared here so that the panel-admin client can have it at import",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "admin-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-admin-api-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "lightweight.claim": "true",
+            "introspection.token.claim": "true",
+            "access.token.claim": "true"
+          }
+        }
+      ]
     }
   ],
   "clients": [
@@ -134,6 +161,50 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "panel-admin",
+      "name": "Operator accounts (service account of the BFF: user management only)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${PANEL_ADMIN_CLIENT_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [
+        "kc-admin-api"
+      ],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "subject",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-sub-mapper",
+          "consentRequired": false,
+          "config": {
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "realm-management roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "jsonType.label": "String",
+            "claim.name": "resource_access.${client_id}.roles",
+            "multivalued": "true",
+            "usermodel.clientRoleMapping.clientId": "realm-management"
+          }
+        }
+      ]
     }
   ],
   "roles": {
@@ -145,10 +216,32 @@
       {
         "name": "supervisor",
         "description": "Approves or rejects writes the agent asked for"
+      },
+      {
+        "name": "admin",
+        "description": "Manages the operators' accounts; no agent, no data, no approvals"
       }
     ]
   },
   "users": [
+    {
+      "username": "alice.admin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Alice",
+      "lastName": "Admin",
+      "email": "alice.admin@example.invalid",
+      "realmRoles": [
+        "admin"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_ADMIN_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
     {
       "username": "ana.analista",
       "enabled": true,
@@ -184,6 +277,30 @@
           "temporary": false
         }
       ]
+    },
+    {
+      "username": "service-account-panel-admin",
+      "enabled": true,
+      "serviceAccountClientId": "panel-admin",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users",
+          "view-users",
+          "query-users"
+        ]
+      }
     }
-  ]
+  ],
+  "clientScopeMappings": {
+    "realm-management": [
+      {
+        "client": "panel-admin",
+        "roles": [
+          "manage-users",
+          "view-users",
+          "query-users"
+        ]
+      }
+    ]
+  }
 }

@@ -4,6 +4,7 @@ Keys (fwd/rev expire after ``ttl_seconds``, refreshed on use):
   pii:{actor}:fwd:{HMAC(kind|value)} → token        the value itself is never a key name
   pii:{actor}:rev:{token}            → AES-GCM(value) nonce‖ciphertext, aad = actor|token
   pii:{actor}:seq:{kind}             → counter for token numbers (no TTL: numbers are never reused)
+  pii:vault:seq:epoch                → random id of this vault's data (a new one means the counters restarted)
 Values are stored and looked up in their canonical form (``canonical.py``), so erasure finds every token.
 The orchestrator's Valkey user may write ``rev`` but never read it; only the gateway resolves.
 The ``eraser`` user may read ``fwd`` and delete ``fwd``/``rev``, but never read or write a value.
@@ -15,6 +16,7 @@ import base64
 import hashlib
 import hmac
 import os
+import secrets
 from dataclasses import dataclass
 
 import redis
@@ -87,6 +89,18 @@ class ValkeyVault:
             return token
         except redis.RedisError as e:
             raise SecurityLayerUnavailableError from e
+
+    def epoch(self) -> str:
+        """Identifies this vault's data. If it changes, the vault was emptied (no persistence locally) and its
+        counters restarted: a token stored elsewhere before that may now name another person."""
+        try:
+            self.client.set("pii:vault:seq:epoch", secrets.token_hex(16), nx=True)
+            epoch = self._decode(self.client.get("pii:vault:seq:epoch"))
+        except redis.RedisError as e:
+            raise SecurityLayerUnavailableError from e
+        if epoch is None:
+            raise SecurityLayerUnavailableError
+        return epoch
 
     def _claim_new_token(self, actor: str, kind: PiiType, value: str) -> str:
         """A token number never used by this actor: the counter has no TTL, and ``rev`` is written with NX,

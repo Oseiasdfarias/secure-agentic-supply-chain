@@ -34,6 +34,7 @@ type Final = { status: number; body: Reply & { stopped?: string; detail?: string
 /** Never throws: resolves with the `final` event, or with a status and a message when there is none. */
 export async function chatStream(
   prompt: string,
+  conversation: string | undefined, // undefined: the session's own (a dev persona has no saved conversations)
   onEvent: (e: StreamEvent) => void,
   fetchImpl: typeof fetch = fetch,
 ): Promise<Final> {
@@ -43,7 +44,7 @@ export async function chatStream(
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
       credentials: "same-origin",
-      body: JSON.stringify({ prompt }),
+      body: JSON.stringify({ prompt, conversation_id: conversation }),
     });
   } catch {
     return { status: 0, body: { detail: "the panel's backend is unreachable" } };

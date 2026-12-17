@@ -3,12 +3,14 @@
 from urllib.parse import parse_qs, urlsplit
 
 from bff_fakes import (
+    HOSTS,
     FakeApprovals,
     FakeIdentityProvider,
     FakeOrchestrator,
     FakeTokens,
     FakeVerifier,
     PeopleVerifier,
+    sign_in,
     vault_with,
 )
 from fastapi.testclient import TestClient
@@ -18,8 +20,6 @@ from supplychain.bff.application.approvals import DecideApproval, ListApprovals
 from supplychain.bff.application.login import Login
 from supplychain.bff.application.sessions import Sessions
 from supplychain.bff.application.use_cases import Chat, Reveal
-
-HOSTS = ("localhost", "127.0.0.1", "testserver")
 
 
 def panel(picker=False):
@@ -36,22 +36,6 @@ def panel(picker=False):
         Features(people=People(login, ListApprovals(login, gateway), DecideApproval(login, gateway))),
     )
     return TestClient(api, follow_redirects=False), gateway, orchestrator
-
-
-def sign_in(c, code):
-    start = c.get("/api/login")
-    assert start.status_code == 302
-    state = parse_qs(urlsplit(start.headers["location"]).query)["state"][0]
-    cookie = start.headers["set-cookie"].lower()
-    assert "httponly" in cookie
-    assert "samesite=lax" in cookie
-    assert "path=/api" in cookie
-    done = c.get(f"/api/callback?code={code}&state={state}")
-    if done.status_code == 302:  # a supervisor's silent step-up for the approve scope
-        state = parse_qs(urlsplit(done.headers["location"]).query)["state"][0]
-        assert f"login_state={state}" in done.headers["set-cookie"]
-        done = c.get(f"/api/callback?code={code}-2&state={state}")
-    return done
 
 
 def test_sign_in_sets_the_session_and_me_tells_who():

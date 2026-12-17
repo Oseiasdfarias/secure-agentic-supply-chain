@@ -112,3 +112,8 @@ def test_the_gateway_may_delete_idempotency_keys_and_nothing_else():
     gateway.set("pii:acl-probe:fwd:x", "1", ex=60)
     with pytest.raises(redis.exceptions.NoPermissionError):
         gateway.delete("pii:acl-probe:fwd:x")
+
+
+def test_the_orchestrator_may_read_the_vaults_epoch(vaults):
+    gateway, orchestrator, _ = vaults
+    assert orchestrator.epoch() == orchestrator.epoch() == gateway.epoch()

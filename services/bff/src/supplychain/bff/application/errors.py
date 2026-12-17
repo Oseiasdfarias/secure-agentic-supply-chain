@@ -51,3 +51,37 @@ class AlreadyDecidedError(Exception):
 class ApprovalsUnavailableError(Exception):
     def __init__(self) -> None:
         super().__init__("approvals unavailable")
+
+
+class OperatorsOnlyError(Exception):
+    def __init__(self) -> None:
+        super().__init__("operators only")
+
+
+class AdminsOnlyError(Exception):
+    def __init__(self) -> None:
+        super().__init__("administrators only")
+
+
+class InvalidTitleError(Exception):
+    def __init__(self) -> None:
+        super().__init__("invalid title")
+
+
+class UsernameTakenError(Exception):
+    def __init__(self) -> None:
+        super().__init__("this username is in use")
+
+
+class InvalidPersonError(Exception):
+    """The message says which field, never its value."""
+
+
+class OwnAccountError(Exception):
+    def __init__(self) -> None:
+        super().__init__("another administrator must change your account")
+
+
+class DirectoryUnavailableError(Exception):
+    def __init__(self) -> None:
+        super().__init__("identity provider unavailable")

@@ -8,7 +8,6 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from datetime import timedelta
 from pathlib import Path
-from typing import Any
 
 import boto3
 import httpx
@@ -29,10 +28,12 @@ from supplychain.orchestrator.adapters.resilient_model import ResilientModel
 from supplychain.orchestrator.adapters.sqlite_memory import SqliteMemoryStore
 from supplychain.orchestrator.adapters.strands_agent import AgentOptions, ModelSource, StrandsChatAgent
 from supplychain.orchestrator.adapters.tracing import TracedAnswerQuestion
+from supplychain.orchestrator.application.conversations import Conversations
 from supplychain.orchestrator.application.memory import ConversationMemory, ExtractMemories, PurgeMemory
 from supplychain.orchestrator.application.resilience import Backoff, Breakers, CircuitBreaker
 from supplychain.orchestrator.application.use_cases import AnswerQuestion
 from supplychain.security.auth.jwks import JwksTokenVerifier
+from supplychain.security.auth.person import PersonAssertions
 from supplychain.security.auth.ports import TokenVerifier
 from supplychain.security.budget import (
     DEFAULT_MAX_SECONDS,
@@ -101,6 +102,8 @@ class Settings(BaseSettings):
     memory_extraction_delay_seconds: float = 5.0
     # P08 (ADR 0024): record embeddings on Ollama, for recall by meaning and consolidation; "" = words only
     memory_embedding_model: str = "bge-m3"
+    # ADR 0026: verifies the BFF's statement of who is asking; memory and conversations belong to that person
+    person_assertion_key: SecretStr = SecretStr("")
     # Knowledge base (lab challenge D): the kb-specialist's A2A URL (KB_SPECIALIST_RUNTIME_ARN in the lab);
     # empty turns delegation off
     kb_specialist_url: str = "http://127.0.0.1:9000/"
@@ -241,11 +244,21 @@ def memory_embedder(s: Settings) -> tuple[OllamaEmbedder | None, str]:
     return OllamaEmbedder(client, s.memory_embedding_model), s.memory_embedding_model
 
 
+@dataclass(frozen=True)
+class _Memory:
+    """Everything built on the memory store; all None when memory is off."""
+
+    recall: ConversationMemory | None = None
+    scheduler: ThreadExtractionScheduler | None = None
+    purge: PurgeMemory | None = None
+    conversations: Conversations | None = None
+
+
 def make_memory(
     s: Settings, model: Model, pseudonymizer: Pseudonymizer, outbound: GuardrailPipeline
-) -> tuple[ConversationMemory | None, ThreadExtractionScheduler | None, PurgeMemory | None]:
+) -> _Memory:
     if not s.memory_id:
-        return None, None, None
+        return _Memory()
     embedder, name = memory_embedder(s)
     store = SqliteMemoryStore(
         s.memory_db_path,
@@ -257,7 +270,13 @@ def make_memory(
     store.purge_expired()
     extract = ExtractMemories(store, LlmMemoryExtractor(model), pseudonymizer, outbound)
     scheduler = ThreadExtractionScheduler(extract, s.memory_extraction_delay_seconds)
-    return ConversationMemory(store, scheduler), scheduler, PurgeMemory(store)
+    epoch = pseudonymizer.vault_epoch
+    return _Memory(
+        ConversationMemory(store, scheduler, vault_epoch=epoch),
+        scheduler,
+        PurgeMemory(store),
+        Conversations(store, pseudonymizer, epoch),
+    )
 
 
 def telemetry_settings(s: Settings) -> TelemetrySettings:
@@ -277,8 +296,10 @@ def create_app(
 ) -> BedrockAgentCoreApp:
     s = settings or Settings()
     parts = _build(s, verifier, pseudonymizer)
-    app = build_app(parts.answer, parts.verifier, parts.purge)
-    app.state.memory_scheduler = parts.scheduler  # tests flush pending extractions; shutdown could too
+    key = s.person_assertion_key.get_secret_value()
+    people = PersonAssertions(key) if key else None  # without the key no person is ever accepted
+    app = build_app(parts.answer, parts.verifier, parts.memory.purge, parts.memory.conversations, people)
+    app.state.memory_scheduler = parts.memory.scheduler  # tests flush pending extractions; shutdown could too
     return app
 
 
@@ -286,8 +307,7 @@ def create_app(
 class _Parts:
     answer: AnswerQuestion
     verifier: TokenVerifier
-    purge: Any
-    scheduler: Any
+    memory: _Memory
 
 
 def _build(s: Settings, verifier: TokenVerifier | None, pseudonymizer: Pseudonymizer | None) -> _Parts:
@@ -303,13 +323,13 @@ def _build(s: Settings, verifier: TokenVerifier | None, pseudonymizer: Pseudonym
     extractor = models if isinstance(models, Model) else models.for_context("", "memory-extractor")
     pseudonymizer = pseudonymizer or make_pseudonymizer(s)
     inbound, outbound = make_guardrails(s)
-    memory, scheduler, purge = make_memory(s, extractor, pseudonymizer, outbound)
+    memory = make_memory(s, extractor, pseudonymizer, outbound)
     kb = A2AKnowledgeBase(s.kb_specialist_url, timeout=s.request_timeout) if s.kb_specialist_url else None
     budget = RequestBudget(s.budget_max_tool_calls, s.budget_max_tokens, s.budget_max_seconds)
     options = AgentOptions(budget=budget, backoff=backoff_of(s), breakers=breakers)
     agent = StrandsChatAgent(models, s.gateway_url, knowledge_base=kb, options=options)
-    answer = AnswerQuestion(agent, pseudonymizer, (inbound, outbound), memory=memory, routing=routing)
-    return _Parts(answer, verifier, purge, scheduler)
+    answer = AnswerQuestion(agent, pseudonymizer, (inbound, outbound), memory=memory.recall, routing=routing)
+    return _Parts(answer, verifier, memory)
 
 
 def build_answer(s: Settings) -> tuple[TracedAnswerQuestion, TokenVerifier]:

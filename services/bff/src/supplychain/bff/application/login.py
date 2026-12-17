@@ -28,13 +28,15 @@ from supplychain.bff.application.model import Persona, Session
 from supplychain.bff.application.ports import IdentityProvider, LoginTokens
 from supplychain.bff.application.sessions import Sessions
 from supplychain.security.auth.model import Credentials
+from supplychain.security.auth.person import PERSON
 from supplychain.security.auth.ports import TokenVerifier
 
 audit = logging.getLogger("supplychain.audit")
 STATE_TTL_SECONDS = 600
 EARLY_REFRESH_SECONDS = 30
 MAX_PENDING_LOGINS = 1_000
-ROLE_TO_PERSONA = {"supervisor": Persona.SUPERVISOR, "analyst": Persona.ANALYST}  # strongest first
+# An account with both admin and an operator's role only manages people: the duties stay separate
+ROLE_TO_PERSONA = {"admin": Persona.ADMIN, "supervisor": Persona.SUPERVISOR, "analyst": Persona.ANALYST}
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,6 +95,9 @@ class Login:
         persona = next((p for role, p in ROLE_TO_PERSONA.items() if role in principal.roles), None)
         if persona is None or not principal.subject:
             audit.warning("sign-in refused for %s: no panel role", principal.subject or "?")
+            raise LoginFailedError
+        if not PERSON.fullmatch(principal.subject):  # it names the person's memory at the orchestrator
+            audit.warning("sign-in refused: unsupported username")
             raise LoginFailedError
         if stepped_up and persona is not Persona.SUPERVISOR:
             audit.warning("sign-in refused for %s: approve step-up without the role", principal.subject)

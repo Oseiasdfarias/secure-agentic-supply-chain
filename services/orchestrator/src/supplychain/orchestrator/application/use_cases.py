@@ -15,7 +15,12 @@ from supplychain.orchestrator.application.errors import (
     BudgetExceededError,
     InvalidPromptError,
 )
-from supplychain.orchestrator.application.memory import AgentContext, ConversationMemory, validate_session_id
+from supplychain.orchestrator.application.memory import (
+    AgentContext,
+    ConversationMemory,
+    memory_actor,
+    validate_session_id,
+)
 from supplychain.orchestrator.application.ports import ChatAgent
 from supplychain.orchestrator.application.progress import emit
 from supplychain.orchestrator.application.resilience import collect_events
@@ -104,8 +109,8 @@ class AnswerQuestion:
         redaction = self._pseudonymizer.pseudonymize(checked.text, caller.client_id)
         _add(trace, _pii_events("pii", redaction))
         context = AgentContext()
-        if self._memory is not None:  # memory is keyed by the token's identity, never by the payload
-            context, recalled = self._memory.recall(caller.client_id, session, redaction.text)
+        if self._memory is not None:  # keyed by the verified caller and person, never by the payload
+            context, recalled = self._memory.recall(memory_actor(caller), session, redaction.text)
             _add(trace, recalled)
         # one key per question: retries inside it share the key, a redelivery of it reuses it
         context = replace(
@@ -147,6 +152,7 @@ class AnswerQuestion:
         _add(trace, _pii_events("pii_output", residual))
         flagged = any(e.action == "flagged" for e in released.trace)
         if self._memory is not None and not flagged:  # only clean, released, pseudonymized text is remembered
-            _add(trace, self._memory.remember(caller.client_id, session, redaction.text, residual.text))
+            exchange = (redaction.text, residual.text, tuple(trace))
+            _add(trace, self._memory.remember(memory_actor(caller), session, *exchange))
         text = f"{residual.text}\n\n{DEGRADED_NOTICE}" if degraded else residual.text
         return Answer(text, tuple(trace))
