@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type Config, type Me, type Persona, type TraceEvent } from "./api";
 import { Approvals } from "./Approvals";
-import { tone } from "./format";
+import { shownAnswer, tone } from "./format";
 import { applyTheme, nextTheme, type Theme } from "./theme";
 import { split } from "./tokens";
 
@@ -88,13 +88,22 @@ function Answer({ text, canReveal }: { text: string; canReveal: boolean }) {
   );
 }
 
-function Trace({ events }: { events: TraceEvent[] | undefined }) {
+function Trace({ events, at, pinned, onLatest }: {
+  events: TraceEvent[] | undefined;
+  at: Date | undefined;
+  pinned: boolean;
+  onLatest: () => void;
+}) {
   return (
-    <section className="panel" aria-labelledby="trace-title">
+    <section className="panel" aria-labelledby="trace-title" aria-live="polite">
       <div className="panel-head">
         <h2 id="trace-title">Security trace</h2>
+        {pinned && <button className="btn small" onClick={onLatest}>Latest</button>}
       </div>
-      <p className="hint">What each layer did to the last answer: types and counts, never values.</p>
+      <p className="hint">
+        {at ? <>Answer at <time className="num">{time(at)}</time>{pinned ? "" : " (latest)"}. </> : null}
+        What each layer did: types and counts, never values. Click an answer to see its trace.
+      </p>
       {!events?.length ? (
         <p className="empty">Ask something to see the trace.</p>
       ) : (
@@ -130,15 +139,20 @@ function Workspace({ me, config, theme, onTheme, onSignOut, onPersona }: {
   const [busy, setBusy] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [selected, setSelected] = useState<number | null>(null); // null: follow the latest answer
   const end = useRef<HTMLDivElement>(null);
   const supervisor = me.persona === "supervisor";
 
-  useEffect(() => end.current?.scrollIntoView({ block: "end" }), [messages, busy]);
+  useEffect(() => {
+    // a block body: Chrome's scrollIntoView now returns a Promise, and React would call it as the cleanup
+    end.current?.scrollIntoView({ block: "end" });
+  }, [messages, busy]);
 
   const send = async (text: string) => {
     if (!text.trim() || busy) return;
     setBusy(true);
     setPrompt("");
+    setSelected(null);
     setMessages((m) => [...m, { role: "user", text, trace: [], at: new Date() }]);
     try {
       const { status, body } = await api.chat(text);
@@ -150,7 +164,8 @@ function Workspace({ me, config, theme, onTheme, onSignOut, onPersona }: {
     }
   };
 
-  const last = [...messages].reverse().find((m) => m.role === "assistant");
+  const shown = shownAnswer(messages.map((m) => m.role), selected);
+  const traced = shown === null ? undefined : messages[shown];
   return (
     <div className="app">
       <a className="skip" href="#composer">Skip to the question box</a>
@@ -193,10 +208,18 @@ function Workspace({ me, config, theme, onTheme, onSignOut, onPersona }: {
               </div>
             )}
             {messages.map((m, i) => (
-              <article key={i} className={`msg ${m.role}`}>
+              <article key={i} className={`msg ${m.role}${m.role === "assistant" && i === shown ? " traced" : ""}`}
+                       onClick={m.role === "assistant" ? () => setSelected(i) : undefined}>
                 <header>
                   <span>{m.role === "user" ? me.username || ROLE_LABEL[me.persona] : "Agent"}</span>
-                  <time className="num">{time(m.at)}</time>
+                  {m.role === "assistant" ? (
+                    <button className="trace-link" aria-pressed={i === shown} onClick={() => setSelected(i)}
+                            aria-label={`Show the security trace of the answer at ${time(m.at)}`}>
+                      <time className="num">{time(m.at)}</time> · trace
+                    </button>
+                  ) : (
+                    <time className="num">{time(m.at)}</time>
+                  )}
                 </header>
                 {m.role === "assistant" ? <Answer text={m.text} canReveal={supervisor} /> : <p>{m.text}</p>}
                 {m.role === "assistant" && m.trace.some((e) => tone(e.action) === "bad") && (
@@ -237,7 +260,8 @@ function Workspace({ me, config, theme, onTheme, onSignOut, onPersona }: {
               </p>
             </section>
           )}
-          <Trace events={last?.trace} />
+          <Trace events={traced?.trace} at={traced?.at} pinned={selected !== null && shown === selected}
+                 onLatest={() => setSelected(null)} />
         </aside>
       </main>
       <footer className="statusbar">

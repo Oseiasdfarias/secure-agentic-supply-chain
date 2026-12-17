@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { remaining, tone } from "./format";
+import { remaining, shownAnswer, tone } from "./format";
 
 const NOW = Date.parse("2026-12-17T12:00:00Z");
 
@@ -19,5 +19,22 @@ describe("tone", () => {
     expect(tone("flagged")).toBe("warn");
     expect(tone("pseudonymized")).toBe("info");
     expect(tone("passed")).toBe("ok");
+  });
+});
+
+describe("shownAnswer", () => {
+  const roles = ["user", "assistant", "user", "assistant"] as const;
+  it("follows the latest answer when none is selected", () => {
+    expect(shownAnswer([...roles], null)).toBe(3);
+  });
+  it("shows the answer the user picked", () => {
+    expect(shownAnswer([...roles], 1)).toBe(1);
+  });
+  it("ignores a pick that is not an answer, or no longer exists", () => {
+    expect(shownAnswer([...roles], 2)).toBe(3);
+    expect(shownAnswer([...roles], 9)).toBe(3);
+  });
+  it("has nothing to show before the first answer", () => {
+    expect(shownAnswer(["user"], null)).toBeNull();
   });
 });

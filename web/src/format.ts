@@ -22,3 +22,10 @@ export function remaining(expiresAt: string, now: number = Date.now()): string {
   const m = minutes % 60;
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
+
+/** Which message the trace panel shows: the answer the user picked, else the latest answer. */
+export function shownAnswer(roles: readonly ("user" | "assistant")[], selected: number | null): number | null {
+  if (selected !== null && roles[selected] === "assistant") return selected;
+  const last = roles.lastIndexOf("assistant");
+  return last === -1 ? null : last;
+}
