@@ -172,6 +172,8 @@ class AgentContext:
     history: tuple[Turn, ...] = ()
     notes: tuple[str, ...] = ()
     request_key: str = ""
+    model_alias: str = ""  # P11: the model this question may use, chosen by data classification ("": default)
+    actor: str = ""  # P11: who asks (the token's client id), for cost attribution at the model gateway
 
 
 class ExtractionScheduler(Protocol):

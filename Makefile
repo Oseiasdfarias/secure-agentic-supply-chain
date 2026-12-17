@@ -61,6 +61,20 @@ ingest:
 run-orchestrator:
 	uv run python -m supplychain.orchestrator
 
+# the model gateway (P11): LiteLLM proxy on :4000, aliases in config/litellm/config.yaml; usage in .data/
+# (needs: uv tool install 'litellm[proxy]==1.109.1'; then LLM_PROVIDER=litellm for the orchestrator)
+run-litellm:
+	cd config/litellm && export POLICY_PATH=../../policy/data-classification.yaml \
+	  LITELLM_USAGE_LOG=../../.data/litellm-usage.jsonl \
+	  OLLAMA_BASE_URL=$$(grep -m1 '^OLLAMA_BASE_URL=' ../../.env | cut -d= -f2-) \
+	  LITELLM_MASTER_KEY=$$(grep -m1 '^LITELLM_MASTER_KEY=' ../../.env | cut -d= -f2-) \
+	  OPENAI_API_KEY=$$(grep -m1 '^OPENAI_API_KEY=' ../../.env | cut -d= -f2-) && \
+	litellm --config config.yaml --port 4000 --host 127.0.0.1
+
+# cost and tokens per persona, from the proxy's usage log
+cost-report:
+	uv run python scripts/cost_report.py .data/litellm-usage.jsonl evals/reports/cost-by-persona.md
+
 # async mode (P12): consumes queue:questions in Valkey, keeps each answer under result:<job id> for an hour
 run-worker:
 	uv run python -m supplychain.orchestrator.worker
@@ -106,4 +120,4 @@ traces-up:
 traces-down:
 	docker compose --env-file .env -f deploy/observability.compose.yaml down
 
-.PHONY: traces-up traces-down check lint fmt typecheck test diagrams diagrams-check diagrams-aws data run-tools run-kb ingest run-orchestrator run-worker demo-gif ask integration up host-firewall down logs token eval eval-check
+.PHONY: traces-up traces-down check lint fmt typecheck test diagrams diagrams-check diagrams-aws data run-tools run-kb ingest run-orchestrator run-worker run-litellm cost-report demo-gif ask integration up host-firewall down logs token eval eval-check

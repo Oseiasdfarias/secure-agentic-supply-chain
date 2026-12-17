@@ -24,7 +24,7 @@ bem. As pendências abaixo atacam principalmente isso.
 | P08 | [Memória de longo prazo semântica](#p08-memória-de-longo-prazo-semântica) | Memória | Média | P01 |
 | P09 | [RAG híbrido com reranker](#p09-rag-híbrido-com-reranker) | Recuperação | Média | P01 |
 | P10 | [Provedor Bedrock e deploy real no AgentCore](#p10-provedor-bedrock-e-deploy-real-no-agentcore) | Nuvem | Média | P02 |
-| P11 | [Gateway de modelos com LiteLLM e roteamento por classificação de dados](#p11-gateway-de-modelos-com-litellm-e-roteamento-por-classificação-de-dados) | Modelos | Média | — |
+| P11 | [Gateway de modelos com LiteLLM e roteamento por classificação de dados](#p11-gateway-de-modelos-com-litellm-e-roteamento-por-classificação-de-dados) | Modelos | **Feita** (2026-12-17) | — |
 | P12 | [Execução assíncrona e idempotência das ferramentas](#p12-execução-assíncrona-e-idempotência-das-ferramentas) | Arquitetura | **Feita** (2026-12-17) | P04 |
 | P13 | [Diagramas em padrão profissional](#p13-diagramas-em-padrão-profissional) | Documentação | **Feita** (2026-12-16) | — |
 
@@ -251,6 +251,8 @@ infraestrutura AWS só existe como diagrama e guia.
 registra o que precisou mudar. Se algo precisou mudar, essa é a parte mais interessante para contar.
 
 ## P11 Gateway de modelos com LiteLLM e roteamento por classificação de dados
+
+> **Feita em 2026-12-17.** Decisão em [ADR 0021](adr/0021-model-gateway-litellm-and-routing.md); como foi feito no [diário M10 · 09](journal/m10/09-model-gateway.md). LiteLLM Proxy local (versão fixada), aliases `local-small`/`local-large`/`external`, fallback só entre locais, roteamento pela classificação de dados no orquestrador e de novo no proxy (403), custo e tokens por persona em [`evals/reports/cost-by-persona.md`](../evals/reports/cost-by-persona.md). Chaves virtuais com orçamento ficam para a fase AWS (precisam do banco do proxy). O texto abaixo é o diagnóstico original.
 
 **Hoje.** A troca de modelo é uma fábrica própria (Strategy) com três provedores
 ([models.py](../services/orchestrator/src/supplychain/orchestrator/adapters/models.py)). Não há

@@ -23,6 +23,7 @@ from supplychain.security.guardrails.model import TraceEvent
 from supplychain.security.guardrails.pipeline import GuardrailOutcome, GuardrailPipeline
 from supplychain.security.pii.errors import SecurityLayerUnavailableError
 from supplychain.security.pii.service import Pseudonymizer, Redaction
+from supplychain.security.routing import ModelRoutingPolicy
 
 DEFAULT_MAX_CHARS = 4000
 BUDGET_MESSAGE = "This request needed more steps than allowed. Try a narrower question."
@@ -49,14 +50,17 @@ def _guard(pipeline: GuardrailPipeline, text: str) -> GuardrailOutcome:
 
 
 class AnswerQuestion:
-    def __init__(
+    def __init__(  # noqa: PLR0913 - the agent, the security layers and three options
         self,
         agent: ChatAgent,
         pseudonymizer: Pseudonymizer,
         guardrails: tuple[GuardrailPipeline, GuardrailPipeline],  # (input, output)
+        *,
         max_chars: int = DEFAULT_MAX_CHARS,
         memory: ConversationMemory | None = None,
+        routing: tuple[ModelRoutingPolicy, str] | None = None,  # (policy, preferred model alias), P11
     ) -> None:
+        self._routing = routing
         self._memory = memory
         self._agent = agent
         self._pseudonymizer = pseudonymizer
@@ -93,7 +97,19 @@ class AnswerQuestion:
             context, recalled = self._memory.recall(caller.client_id, session, redaction.text)
             trace += recalled
         # one key per question: retries inside it share the key, a redelivery of it reuses it
-        context = replace(context, request_key=request_key or secrets.token_urlsafe(16))
+        context = replace(
+            context, request_key=request_key or secrets.token_urlsafe(16), actor=caller.client_id
+        )
+        if self._routing is not None:  # P11: the data decides where the model may run, never the prompt
+            policy, preferred = self._routing
+            seen = [redaction.text, *(t.text for t in context.history), *context.notes]
+            route = policy.route(preferred, seen)
+            context = replace(context, model_alias=route.model)
+            trace.append(
+                TraceEvent("model_route", "rerouted", f"{preferred} → {route.model} ({route.reason})")
+                if route.rerouted
+                else TraceEvent("model_route", "passed", route.model)
+            )
         try:
             with collect_events() as resilience:  # retries, fallbacks, open circuits, degradations (P06)
                 reply = self._agent.answer(redaction.text, credentials, context)

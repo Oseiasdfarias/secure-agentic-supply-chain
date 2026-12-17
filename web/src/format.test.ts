@@ -20,6 +20,9 @@ describe("tone", () => {
     expect(tone("pseudonymized")).toBe("info");
     expect(tone("passed")).toBe("ok");
   });
+  it("shows a model reroute as information: data kept local on purpose", () => {
+    expect(tone("rerouted")).toBe("info");
+  });
   it("shows resilience steps as warnings: the answer came, but not the usual way", () => {
     for (const action of ["retried", "fallback", "degraded", "circuit_open"]) expect(tone(action)).toBe("warn");
   });

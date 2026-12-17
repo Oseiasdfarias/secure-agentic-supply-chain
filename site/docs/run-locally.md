@@ -84,3 +84,14 @@ The task rebuilds the panel, then drives a headless Chrome through a fixed scrip
 4. a reorder waits in the approvals rail.
 
 It writes `docs/img/panel-demo.gif`. Each scene is one frame held for a set time, so a slow CPU model never makes the GIF longer. It needs `google-chrome`, `ffmpeg` and the stack up. If it gets stuck, `DEMO_DEBUG_DIR=/some/dir` saves a screenshot and the page's errors there.
+
+## Route models through the LiteLLM gateway
+
+```bash
+uv tool install 'litellm[proxy]==1.109.1'   # pinned: never install the proxy unpinned
+make run-litellm                            # the proxy on :4000 (aliases in config/litellm/config.yaml)
+LLM_PROVIDER=litellm make run-orchestrator  # LLM_MODEL_ALIAS picks the preferred alias
+make cost-report                            # tokens and cost per persona → evals/reports/cost-by-persona.md
+```
+
+A conversation that carries personal data (as pseudonyms) never reaches the `external` alias: the orchestrator routes it to `local-small`, and the proxy refuses it again with a 403.

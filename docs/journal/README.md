@@ -47,3 +47,4 @@ A running record of **how** this project was built, written while each step is i
 | M10 | 06 | [A person approves every write](m10/06-human-approval.md) | 2026-12-17 |
 | M10 | 07 | [Idempotent writes and a queue worker](m10/07-async-and-idempotency.md) | 2026-12-17 |
 | M10 | 08 | [Retry, circuit breaker and a reserve model](m10/08-resilience.md) | 2026-12-17 |
+| M10 | 09 | [A model gateway and routing by data classification](m10/09-model-gateway.md) | 2026-12-17 |

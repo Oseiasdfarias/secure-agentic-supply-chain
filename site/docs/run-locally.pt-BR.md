@@ -84,3 +84,14 @@ A tarefa recompila o painel e conduz um Chrome headless por um roteiro fixo:
 4. um pedido de reposição fica aguardando aprovação no painel lateral.
 
 O resultado é `docs/img/panel-demo.gif`. Cada cena é um quadro exibido por um tempo fixo, então um modelo lento na CPU não deixa o GIF mais longo. Precisa de `google-chrome`, `ffmpeg` e do ambiente no ar. Se travar, `DEMO_DEBUG_DIR=/alguma/pasta` salva ali um screenshot e os erros da página.
+
+## Passar os modelos pelo gateway LiteLLM
+
+```bash
+uv tool install 'litellm[proxy]==1.109.1'   # versão fixada: nunca instale o proxy sem fixar
+make run-litellm                            # o proxy na porta 4000 (aliases em config/litellm/config.yaml)
+LLM_PROVIDER=litellm make run-orchestrator  # LLM_MODEL_ALIAS escolhe o alias preferido
+make cost-report                            # tokens e custo por persona → evals/reports/cost-by-persona.md
+```
+
+Uma conversa com dado pessoal (em pseudônimo) nunca chega ao alias `external`: o orquestrador a manda para `local-small`, e o proxy recusa de novo com 403.

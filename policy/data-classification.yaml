@@ -10,3 +10,11 @@ entities:
   EMAIL: pseudonymize
   PERSON: pseudonymize   # names, including EI company names that carry the owner's name
   ADDRESS: pseudonymize  # street and number (a city alone is not personal data)
+
+# Model routing (P11, ADR 0021): a conversation that carries any of these types (as pseudonyms) only goes
+# to models whose alias starts with local_prefix; an external choice is replaced by local_default. The
+# orchestrator decides before the call; the LiteLLM proxy refuses again (config/litellm/barrier.py).
+routing:
+  confidential: [CPF, CNPJ, CNH, PLATE, PHONE, EMAIL, PERSON, ADDRESS]
+  local_prefix: local-
+  local_default: local-small

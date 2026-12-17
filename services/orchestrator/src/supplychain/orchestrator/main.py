@@ -19,11 +19,12 @@ from strands.models import Model
 from supplychain.orchestrator.adapters.agentcore_app import build_app
 from supplychain.orchestrator.adapters.extraction_worker import ThreadExtractionScheduler
 from supplychain.orchestrator.adapters.kb_client import A2AKnowledgeBase
+from supplychain.orchestrator.adapters.litellm_models import LiteLLMModels
 from supplychain.orchestrator.adapters.llm_extractor import LlmMemoryExtractor
 from supplychain.orchestrator.adapters.models import ModelSettings, make_model
 from supplychain.orchestrator.adapters.resilient_model import ResilientModel
 from supplychain.orchestrator.adapters.sqlite_memory import SqliteMemoryStore
-from supplychain.orchestrator.adapters.strands_agent import AgentOptions, StrandsChatAgent
+from supplychain.orchestrator.adapters.strands_agent import AgentOptions, ModelSource, StrandsChatAgent
 from supplychain.orchestrator.adapters.tracing import TracedAnswerQuestion
 from supplychain.orchestrator.application.memory import ConversationMemory, ExtractMemories, PurgeMemory
 from supplychain.orchestrator.application.resilience import Backoff, Breakers, CircuitBreaker
@@ -49,6 +50,7 @@ from supplychain.security.pii.presidio_detector import PresidioDetector
 from supplychain.security.pii.service import Pseudonymizer
 from supplychain.security.pii.valkey_vault import ValkeyVault, ValkeyVaultSettings
 from supplychain.security.pii.yaml_policy import load_policy
+from supplychain.security.routing import ModelRoutingPolicy, load_routing
 from supplychain.security.telemetry import TelemetrySettings, setup_tracing
 
 
@@ -107,6 +109,11 @@ class Settings(BaseSettings):
     breaker_failures: int = 5
     breaker_reset_seconds: float = 30.0
     ollama_fallback_model: str = ""
+    # Model gateway (P11, ADR 0021): LLM_PROVIDER=litellm sends every call to the LiteLLM proxy, by alias.
+    # LLM_MODEL_ALIAS is the preferred one; a conversation with confidential data is routed to a local one.
+    litellm_url: str = "http://127.0.0.1:4000"
+    litellm_master_key: SecretStr = SecretStr("")
+    llm_model_alias: str = "local-small"
 
 
 def model_settings(s: Settings) -> ModelSettings:
@@ -132,6 +139,24 @@ def make_resilient_model(s: Settings, breakers: Breakers) -> ResilientModel:
         local = replace(model_settings(s), provider="ollama", ollama_model=s.ollama_fallback_model)
         fallback = (s.ollama_fallback_model, make_model(local))
     return ResilientModel(primary, fallback, backoff_of(s), breakers)
+
+
+def make_models(
+    s: Settings, breakers: Breakers
+) -> tuple[Model | ModelSource, tuple[ModelRoutingPolicy, str] | None]:
+    """The model(s) and, through the LiteLLM proxy, the routing by data classification (P11)."""
+    if s.llm_provider != "litellm":
+        return make_resilient_model(s, breakers), None
+    routing = load_routing(s.policy_path)
+    source = LiteLLMModels(
+        s.litellm_url,
+        s.litellm_master_key,
+        s.request_timeout,
+        backoff_of(s),
+        breakers,
+        default_alias=routing.local_default,
+    )
+    return source, (routing, s.llm_model_alias)
 
 
 def make_pseudonymizer(s: Settings) -> Pseudonymizer:
@@ -222,15 +247,17 @@ def _build(s: Settings, verifier: TokenVerifier | None, pseudonymizer: Pseudonym
     clients = frozenset(c.strip() for c in s.allowed_clients.split(",") if c.strip())
     verifier = verifier or JwksTokenVerifier(s.keycloak_issuer, s.keycloak_jwks_url, clients)
     breakers = breakers_of(s)  # one per dependency, shared by every request of this process
-    model = make_resilient_model(s, breakers)
+    models, routing = make_models(s, breakers)
+    # memory extraction reads conversations: it always runs on the local default model
+    extractor = models if isinstance(models, Model) else models.for_context("", "memory-extractor")
     pseudonymizer = pseudonymizer or make_pseudonymizer(s)
     inbound, outbound = make_guardrails(s)
-    memory, scheduler, purge = make_memory(s, model, pseudonymizer, outbound)
+    memory, scheduler, purge = make_memory(s, extractor, pseudonymizer, outbound)
     kb = A2AKnowledgeBase(s.kb_specialist_url, timeout=s.request_timeout) if s.kb_specialist_url else None
     budget = RequestBudget(s.budget_max_tool_calls, s.budget_max_tokens, s.budget_max_seconds)
     options = AgentOptions(budget=budget, backoff=backoff_of(s), breakers=breakers)
-    agent = StrandsChatAgent(model, s.gateway_url, knowledge_base=kb, options=options)
-    answer = AnswerQuestion(agent, pseudonymizer, (inbound, outbound), memory=memory)
+    agent = StrandsChatAgent(models, s.gateway_url, knowledge_base=kb, options=options)
+    answer = AnswerQuestion(agent, pseudonymizer, (inbound, outbound), memory=memory, routing=routing)
     return _Parts(answer, verifier, purge, scheduler)
 
 

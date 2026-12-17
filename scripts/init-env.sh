@@ -27,13 +27,15 @@ for key in VAULT_HMAC_KEY VAULT_AES_KEY; do  # 32 random bytes, base64
     echo "generated ${key}"
   fi
 done
-gen() {  # gen KEY python-expression: fill KEY once with the expression's value
+gen() {  # gen KEY python-expression: fill KEY once with the expression's value (added if .env predates it)
+  grep -qE "^$1=" .env || echo "$1=" >> .env
   if grep -qE "^$1=$" .env; then
     value=$(python3 -c "import secrets, uuid; print($2)")
     sed -i "s|^$1=$|$1=${value}|" .env
     echo "generated $1"
   fi
 }
+gen LITELLM_MASTER_KEY "'sk-' + secrets.token_urlsafe(24)"  # the LiteLLM proxy's key (P11)
 gen LANGFUSE_ENCRYPTION_KEY "secrets.token_hex(32)"  # 256-bit, hex, as Langfuse expects
 gen LANGFUSE_PUBLIC_KEY "'pk-lf-' + str(uuid.uuid4())"
 gen LANGFUSE_SECRET_KEY "'sk-lf-' + str(uuid.uuid4())"

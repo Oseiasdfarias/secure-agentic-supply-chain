@@ -7,7 +7,7 @@ import random
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Protocol
 
 from strands import Agent
 from strands.models import Model
@@ -117,6 +117,12 @@ def tool_calls_of(messages: Sequence[Mapping[str, Any]]) -> tuple[ToolCall, ...]
     return tuple(ToolCall(name, args, status.get(uid, "unknown")) for uid, name, args in uses)
 
 
+class ModelSource(Protocol):
+    """A model per question (P11): the alias routing chose, billed to the caller (LiteLLMModels)."""
+
+    def for_context(self, alias: str, actor: str) -> Model: ...
+
+
 @dataclass(frozen=True)
 class AgentOptions:
     startup_timeout: int = 30  # seconds to open the MCP session
@@ -132,7 +138,7 @@ class StrandsChatAgent:
 
     def __init__(
         self,
-        model: Model,
+        model: Model | ModelSource,
         gateway_url: str,
         knowledge_base: KnowledgeBase | None = None,
         options: AgentOptions | None = None,
@@ -146,6 +152,11 @@ class StrandsChatAgent:
         self._startup_timeout = o.startup_timeout
         self._on_run = o.on_run  # an observer (evals, tracing); it gets pseudonymized text only
         self._backoff, self._breakers, self._sleep = o.backoff, o.breakers, o.sleep
+
+    def _model_for(self, context: AgentContext) -> Model:
+        if isinstance(self._model, Model):
+            return self._model
+        return self._model.for_context(context.model_alias, context.actor)
 
     def _open_session(self, headers: dict[str, str]) -> tuple[MCPClient, list[Any]]:
         """The MCP session, retried on transient failures and guarded by the gateway's circuit breaker."""
@@ -194,7 +205,7 @@ class StrandsChatAgent:
             if self._knowledge_base is not None:  # delegation over A2A, with the caller's token
                 tools.append(kb_tool(self._knowledge_base, credentials, self._breakers))
             agent = Agent(
-                model=self._model,
+                model=self._model_for(context),
                 tools=tools,
                 system_prompt=system_prompt_with(context.notes, self._system_prompt),
                 messages=to_messages(context.history),  # type: ignore[arg-type]

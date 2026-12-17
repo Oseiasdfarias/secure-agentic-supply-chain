@@ -14,6 +14,7 @@ const TONES: Record<string, Tone> = {
   circuit_open: "warn",
   pseudonymized: "info",
   recalled: "info",
+  rerouted: "info", // P11: confidential data kept on a local model
   stored: "info",
 };
 
