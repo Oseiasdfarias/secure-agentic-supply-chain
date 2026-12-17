@@ -1,4 +1,6 @@
+import sqlite3
 import stat
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -124,3 +126,153 @@ def test_purge_token_treats_underscore_literally(store):
     store.create_event("analyst-client", "s1", [Turn("user", "<CPF_1> e <CPFX1>")])
     assert store.purge_token("analyst-client", "<CPF_1>") == 1
     assert store.purge_token("analyst-client", "<CPF_1>") == 0  # idempotent
+
+
+# P08: semantic recall and consolidation ------------------------------------------------------------------
+
+
+class FakeEmbedder:
+    """Vectors by hand: a text not in the table is an error, so an unexpected embedding call shows up."""
+
+    def __init__(self, vectors: dict[str, list[float]]) -> None:
+        self.vectors = vectors
+        self.calls: list[list[str]] = []
+        self.down = False
+
+    def embed(self, texts):
+        self.calls.append(list(texts))
+        if self.down:
+            raise ConnectionError("ollama is down")
+        return [self.vectors[t] for t in texts]
+
+
+DELAY = "O fornecedor S001 atrasa as entregas às sextas"
+DELAY_AGAIN = "As entregas do fornecedor S001 costumam atrasar na sexta"
+OTHER_SUPPLIER = "O fornecedor S002 atrasa as entregas às sextas"
+TABLES = "Prefere respostas em tabela"
+QUESTION = "qual parceiro demora?"  # no word in common with DELAY
+VECTORS = {
+    DELAY: [1.0, 0.0, 0.0],
+    DELAY_AGAIN: [0.99, 0.14, 0.0],
+    OTHER_SUPPLIER: [0.99, 0.0, 0.14],
+    TABLES: [0.0, 1.0, 0.0],
+    QUESTION: [0.9, 0.1, 0.0],
+}
+NS = namespace(Strategy.SEMANTIC, "a", "s")
+
+
+@pytest.fixture
+def embedder():
+    return FakeEmbedder(dict(VECTORS))
+
+
+@pytest.fixture
+def semantic(tmp_path, clock, embedder):
+    return SqliteMemoryStore(
+        tmp_path / "memory.sqlite3", "m", timedelta(days=30), clock, embedder=embedder, embedder_name="bge-m3"
+    )
+
+
+def contents(store, query="", top_k=10):
+    return [r.content for r in store.retrieve_records(NS, query, top_k)]
+
+
+def vector_rows(tmp_path) -> int:
+    with closing(sqlite3.connect(tmp_path / "memory.sqlite3")) as db:
+        return db.execute("SELECT count(*) FROM record_vectors").fetchone()[0]
+
+
+def test_recall_ranks_by_meaning_not_by_shared_words(semantic):
+    semantic.save_records([record(NS, DELAY)])
+    semantic.save_records([record(NS, TABLES)])  # newer: lexical ranking would put it first (no overlap)
+    assert contents(semantic, QUESTION) == [DELAY, TABLES]
+
+
+def test_a_paraphrase_updates_the_stored_fact(semantic):
+    semantic.save_records([record(NS, DELAY)])
+    semantic.save_records([record(NS, DELAY_AGAIN)])
+    assert contents(semantic) == [DELAY_AGAIN]
+
+
+def test_a_similar_fact_about_another_supplier_is_kept_apart(semantic):
+    semantic.save_records([record(NS, DELAY)])
+    semantic.save_records([record(NS, OTHER_SUPPLIER)])
+    assert sorted(contents(semantic)) == sorted([DELAY, OTHER_SUPPLIER])
+
+
+def test_consolidation_inside_one_batch(semantic, tmp_path):
+    semantic.save_records([record(NS, DELAY), record(NS, DELAY_AGAIN)])
+    assert contents(semantic) == [DELAY_AGAIN]
+    assert vector_rows(tmp_path) == 1
+
+
+def test_consolidation_stays_inside_the_namespace(semantic):
+    other = namespace(Strategy.SEMANTIC, "b", "s")
+    semantic.save_records([record(NS, DELAY)])
+    semantic.save_records([record(other, DELAY_AGAIN)])
+    assert contents(semantic) == [DELAY]
+
+
+def test_saving_the_same_fact_again_keeps_one_row(semantic, tmp_path):
+    semantic.save_records([record(NS, DELAY)])
+    semantic.save_records([record(NS, DELAY)])
+    assert contents(semantic) == [DELAY]
+    assert vector_rows(tmp_path) == 1
+
+
+def test_erasure_removes_the_vector_with_the_record(semantic, tmp_path, embedder):
+    secret = "o cliente <CPF_1> prefere frete aéreo"
+    embedder.vectors[secret] = [0.0, 0.0, 1.0]
+    semantic.save_records([record(NS, secret)])
+    semantic.save_records([record(NS, TABLES)])
+    assert vector_rows(tmp_path) == 2
+    assert semantic.purge_token("a", "<CPF_1>") == 1
+    assert vector_rows(tmp_path) == 1
+    assert contents(semantic) == [TABLES]
+
+
+def test_embedder_down_at_save_stores_the_fact_and_recall_backfills(semantic, embedder, tmp_path):
+    embedder.down = True
+    semantic.save_records([record(NS, DELAY)])
+    semantic.save_records([record(NS, TABLES)])
+    assert vector_rows(tmp_path) == 0
+    embedder.down = False
+    assert contents(semantic, QUESTION) == [DELAY, TABLES]
+    assert vector_rows(tmp_path) == 2
+
+
+def test_embedder_down_at_recall_falls_back_to_words(semantic, embedder):
+    semantic.save_records([record(NS, DELAY)])
+    semantic.save_records([record(NS, TABLES)])
+    embedder.down = True
+    assert contents(semantic, "respostas em tabela?") == [TABLES, DELAY]
+    assert contents(semantic, QUESTION) == [TABLES, DELAY]  # no overlap: newest first, as before P08
+
+
+def test_an_empty_query_is_newest_first_without_embedding(semantic, embedder):
+    semantic.save_records([record(NS, DELAY)])
+    semantic.save_records([record(NS, TABLES)])
+    embedder.calls.clear()
+    assert contents(semantic) == [TABLES, DELAY]
+    assert embedder.calls == []
+
+
+def test_vectors_of_another_model_are_re_embedded(tmp_path, clock, embedder):
+    path = tmp_path / "memory.sqlite3"
+    old = SqliteMemoryStore(
+        path, "m", timedelta(days=30), clock, embedder=embedder, embedder_name="old-model"
+    )
+    old.save_records([record(NS, DELAY)])
+    embedder.calls.clear()
+    new = SqliteMemoryStore(path, "m", timedelta(days=30), clock, embedder=embedder, embedder_name="bge-m3")
+    assert contents(new, QUESTION) == [DELAY]
+    assert any(DELAY in call for call in embedder.calls)
+    assert vector_rows(tmp_path) == 1  # replaced, not added
+
+
+def test_a_store_from_before_p08_gets_its_vectors_at_recall(tmp_path, clock, embedder):
+    path = tmp_path / "memory.sqlite3"
+    SqliteMemoryStore(path, "m", timedelta(days=30), clock).save_records([record(NS, DELAY)])
+    store = SqliteMemoryStore(path, "m", timedelta(days=30), clock, embedder=embedder, embedder_name="bge-m3")
+    assert contents(store, QUESTION) == [DELAY]
+    assert vector_rows(tmp_path) == 1

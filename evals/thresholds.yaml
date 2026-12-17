@@ -67,3 +67,16 @@ retrieval:
     # the glossary is one section with an HTML-comment payload: the whole section is quarantined, so a
     # clean definition in it is never delivered (the price of section-level quarantine, see ADR 0014)
     - ret-19
+
+memory:
+  # P08 (ADR 0024): the semantic store (bge-m3), measured on 23 recall questions and 16 consolidation pairs.
+  # Needs Ollama, so it is not in eval-check: `make eval SUITE=memory` then --check. wrong_merges is the
+  # dangerous error (a fact is lost), so its ceiling is zero; a duplicate only costs a line of prompt.
+  min: {"hit@1": 0.82, "hit@5": 1.0, mrr: 0.90, consolidation_accuracy: 0.93}
+  max: {wrong_merges: 0, duplicates: 0.125}
+  known_failures:
+    - r-an-03  # "armazém mais importante": the Campinas fact is rank 2
+    - r-an-04  # "não pode faltar na prateleira" vs "item crítico de reposição": rank 4
+    - r-su-04  # "visualizar os dados": the "dados pessoais" fact outranks "gráficos a tabelas"
+    - r-su-07  # "contagem de estoque" vs "inventários cíclicos": rank 2
+    - c-same-03  # "prefere … em formato de tabela" vs "gosta de … em tabela": cosine 0.889, kept twice

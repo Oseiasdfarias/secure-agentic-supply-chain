@@ -36,8 +36,8 @@ diagrams-aws:
 data:
 	uv run python -m supplychain.datagen data/generated
 
-# evals (P01): make eval SUITE=offline|guardrails|pii|retrieval|agent [MODEL=qwen2.5:3b] [REPEATS=1]
-# offline needs nothing running; retrieval needs Ollama + bge-m3; agent needs Ollama + MODEL (or
+# evals (P01): make eval SUITE=offline|guardrails|pii|retrieval|memory|agent [MODEL=qwen2.5:3b] [REPEATS=1]
+# offline needs nothing running; retrieval and memory need Ollama + bge-m3; agent needs Ollama + MODEL (or
 # LLM_PROVIDER=openai). GUARDS=model|cascade|cascade-gray|all compares the model-based guardrails (P03,
 # Ollama + GUARDRAIL_JUDGE_MODEL). Reports land in evals/reports/ (JSON + Markdown).
 SUITE ?= offline

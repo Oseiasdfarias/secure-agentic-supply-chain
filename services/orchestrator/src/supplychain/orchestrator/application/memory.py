@@ -7,6 +7,7 @@ Everything stored here is already pseudonymized: memory is outside the trust bou
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -90,6 +91,35 @@ def words(text: str) -> set[str]:
 
 def relevance(query: str, content: str) -> int:
     return len(words(query) & words(content))
+
+
+class Embedder(Protocol):
+    def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        """One vector per text (P08: bge-m3 on Ollama)."""
+        ...
+
+
+SIMILAR = 0.92  # cosine from which a new fact is the same as a stored one (P08, ADR 0024: measured)
+# what a fact is about: words with a digit (S001, SKU-0013, pseudonym tokens, years) and capitalised names
+# past the start of a sentence. bge-m3 scores "fornecedor S001 atrasa" vs "fornecedor S002 atrasa" 0.93
+IDENTIFIER = re.compile(r"\b[\w-]*\d[\w-]*\b")
+NAME = re.compile(r"(?<![.!?]\s)(?<!^)\b[A-ZÀ-Ý][\wÀ-ÿ]+(?![\w-])")
+
+
+def identifiers(text: str) -> frozenset[str]:
+    found = IDENTIFIER.findall(text) + [m.group() for m in NAME.finditer(text.strip())]
+    return frozenset(w.casefold() for w in found)
+
+
+def cosine(a: Sequence[float], b: Sequence[float]) -> float:
+    dot = sum(x * y for x, y in zip(a, b, strict=True))
+    norm = math.sqrt(sum(x * x for x in a) * sum(y * y for y in b))
+    return dot / norm if norm else 0.0
+
+
+def consolidates(similarity: float, new: str, old: str) -> bool:
+    """A new fact replaces a stored one when it says the same thing about the same things."""
+    return similarity >= SIMILAR and identifiers(new) == identifiers(old)
 
 
 EXTRACTION_WINDOW = 20  # turns of the session read by one extraction

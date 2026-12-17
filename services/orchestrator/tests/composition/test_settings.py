@@ -75,3 +75,18 @@ def test_an_unknown_judge_mode_fails_at_startup():
 
     with pytest.raises(ValueError, match="unknown guardrail judge mode"):
         make_guardrails(Settings(guardrail_judge="always"))
+
+
+def test_memory_embeds_with_bge_m3_by_default():
+    from supplychain.orchestrator.adapters.ollama_embedder import OllamaEmbedder
+    from supplychain.orchestrator.main import memory_embedder
+
+    embedder, name = memory_embedder(Settings())
+    assert isinstance(embedder, OllamaEmbedder)
+    assert name == "bge-m3"
+
+
+def test_an_empty_embedding_model_keeps_memory_lexical():
+    from supplychain.orchestrator.main import memory_embedder
+
+    assert memory_embedder(Settings(memory_embedding_model="")) == (None, "")

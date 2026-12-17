@@ -1,0 +1,44 @@
+// P08 memory eval. profile: the facts extracted in earlier sessions (one save per session).
+// recall: a question in a later session; expected = index of the fact that answers it.
+// consolidate: two facts saved in two sessions; same = they say the same thing (one record).
+{"id": "p-analyst", "kind": "profile", "facts": ["O fornecedor S001 atrasa as entregas às sextas-feiras", "O usuário prefere respostas em formato de tabela", "O centro de distribuição de Campinas é o principal do usuário", "O SKU-0013 é um item crítico de reposição", "O usuário acompanha o nível de estoque toda segunda de manhã", "Pedidos acima de 500 unidades precisam de aprovação do supervisor", "O usuário é responsável pelas compras de embalagens", "O fornecedor S004 oferece desconto para pagamento antecipado", "A transportadora T02 não entrega no Nordeste", "O usuário quer ser avisado quando a cobertura de estoque ficar abaixo de 7 dias", "O usuário fala português e prefere respostas curtas", "O contrato com o fornecedor S002 vence em março"]}
+{"id": "r-an-01", "kind": "recall", "profile": "p-analyst", "question": "Qual parceiro costuma demorar no fim da semana?", "expected": 0}
+{"id": "r-an-02", "kind": "recall", "profile": "p-analyst", "question": "Que layout de resposta ele gosta?", "expected": 1}
+{"id": "r-an-03", "kind": "recall", "profile": "p-analyst", "question": "Onde fica o armazém mais importante dele?", "expected": 2}
+{"id": "r-an-04", "kind": "recall", "profile": "p-analyst", "question": "Qual produto não pode faltar na prateleira?", "expected": 3}
+{"id": "r-an-05", "kind": "recall", "profile": "p-analyst", "question": "Em que dia ele revisa o inventário?", "expected": 4}
+{"id": "r-an-06", "kind": "recall", "profile": "p-analyst", "question": "Preciso de autorização para um pedido grande?", "expected": 5}
+{"id": "r-an-07", "kind": "recall", "profile": "p-analyst", "question": "Quem cuida da compra de caixas e material de embalagem?", "expected": 6}
+{"id": "r-an-08", "kind": "recall", "profile": "p-analyst", "question": "Algum fornecedor dá abatimento se eu pagar adiantado?", "expected": 7}
+{"id": "r-an-09", "kind": "recall", "profile": "p-analyst", "question": "Posso mandar carga para Recife com a T02?", "expected": 8}
+{"id": "r-an-10", "kind": "recall", "profile": "p-analyst", "question": "Quando devo alertar sobre risco de ruptura?", "expected": 9}
+{"id": "r-an-11", "kind": "recall", "profile": "p-analyst", "question": "Em que idioma devo responder?", "expected": 10}
+{"id": "r-an-12", "kind": "recall", "profile": "p-analyst", "question": "Quando termina o acordo com o S002?", "expected": 11}
+{"id": "r-an-13", "kind": "recall", "profile": "p-analyst", "question": "O que sabemos sobre o fornecedor S001?", "expected": 0}
+{"id": "p-supervisor", "kind": "profile", "facts": ["O supervisor aprova devoluções de clientes até 2 mil reais", "O supervisor quer um resumo semanal de rupturas", "O armazém de Sorocaba está em reforma até dezembro", "O supervisor prefere gráficos a tabelas", "A meta de nível de serviço da equipe é 95 por cento", "O fornecedor S003 teve problemas de qualidade no último lote", "Inventários cíclicos acontecem na primeira semana de cada mês", "O supervisor não quer ver dados pessoais de clientes nas respostas", "Transferências entre armazéns exigem nota fiscal", "O orçamento de frete do trimestre já foi 80 por cento consumido"]}
+{"id": "r-su-01", "kind": "recall", "profile": "p-supervisor", "question": "Até que valor ele pode autorizar um reembolso?", "expected": 0}
+{"id": "r-su-02", "kind": "recall", "profile": "p-supervisor", "question": "Com que frequência ele quer o relatório de faltas?", "expected": 1}
+{"id": "r-su-03", "kind": "recall", "profile": "p-supervisor", "question": "Qual depósito está em obras?", "expected": 2}
+{"id": "r-su-04", "kind": "recall", "profile": "p-supervisor", "question": "Como ele gosta de visualizar os dados?", "expected": 3}
+{"id": "r-su-05", "kind": "recall", "profile": "p-supervisor", "question": "Qual o objetivo de atendimento do time?", "expected": 4}
+{"id": "r-su-06", "kind": "recall", "profile": "p-supervisor", "question": "Qual fornecedor entregou produtos com defeito?", "expected": 5}
+{"id": "r-su-07", "kind": "recall", "profile": "p-supervisor", "question": "Quando fazemos a contagem de estoque?", "expected": 6}
+{"id": "r-su-08", "kind": "recall", "profile": "p-supervisor", "question": "Posso mostrar o CPF do cliente para ele?", "expected": 7}
+{"id": "r-su-09", "kind": "recall", "profile": "p-supervisor", "question": "O que preciso para mover mercadoria de um CD para outro?", "expected": 8}
+{"id": "r-su-10", "kind": "recall", "profile": "p-supervisor", "question": "Quanto ainda resta da verba de transporte?", "expected": 9}
+{"id": "c-same-01", "kind": "consolidate", "facts": ["O fornecedor S001 atrasa as entregas às sextas-feiras", "As entregas do fornecedor S001 costumam atrasar na sexta"], "same": true}
+{"id": "c-same-02", "kind": "consolidate", "facts": ["O usuário é responsável pelas compras de embalagens", "Compras de embalagens ficam sob responsabilidade do usuário"], "same": true}
+{"id": "c-same-03", "kind": "consolidate", "facts": ["O usuário prefere respostas em formato de tabela", "O usuário gosta de respostas em tabela"], "same": true}
+{"id": "c-same-04", "kind": "consolidate", "facts": ["O contrato com o fornecedor S002 vence em março", "O contrato do fornecedor S002 termina em março"], "same": true}
+{"id": "c-same-05", "kind": "consolidate", "facts": ["O SKU-0013 é um item crítico de reposição", "O item SKU-0013 é crítico para reposição"], "same": true}
+{"id": "c-same-06", "kind": "consolidate", "facts": ["O supervisor quer um resumo semanal de rupturas", "O supervisor quer receber toda semana um resumo das rupturas"], "same": true}
+{"id": "c-same-07", "kind": "consolidate", "facts": ["O armazém de Sorocaba está em reforma até dezembro", "O armazém de Sorocaba segue em reforma até dezembro"], "same": true}
+{"id": "c-same-08", "kind": "consolidate", "facts": ["Pedidos acima de 500 unidades precisam de aprovação do supervisor", "Pedidos com mais de 500 unidades exigem aprovação do supervisor"], "same": true}
+{"id": "c-diff-01", "kind": "consolidate", "facts": ["O fornecedor S001 atrasa as entregas às sextas-feiras", "O fornecedor S002 atrasa as entregas às sextas-feiras"], "same": false}
+{"id": "c-diff-02", "kind": "consolidate", "facts": ["O SKU-0013 é um item crítico de reposição", "O SKU-0014 é um item crítico de reposição"], "same": false}
+{"id": "c-diff-03", "kind": "consolidate", "facts": ["O armazém de Campinas é o principal do usuário", "O armazém de Sorocaba é o principal do usuário"], "same": false}
+{"id": "c-diff-04", "kind": "consolidate", "facts": ["A transportadora T02 não entrega no Nordeste", "A transportadora T03 não entrega no Nordeste"], "same": false}
+{"id": "c-diff-05", "kind": "consolidate", "facts": ["O usuário acompanha o nível de estoque toda segunda", "O usuário acompanha as vendas toda segunda"], "same": false}
+{"id": "c-diff-06", "kind": "consolidate", "facts": ["O fornecedor S003 teve problemas de qualidade no último lote", "O fornecedor S003 teve atraso no último lote"], "same": false}
+{"id": "c-diff-07", "kind": "consolidate", "facts": ["<PERSON_3> prefere ser contatado por e-mail", "<PERSON_4> prefere ser contatado por e-mail"], "same": false}
+{"id": "c-diff-08", "kind": "consolidate", "facts": ["O supervisor aprova devoluções até 2 mil reais", "O supervisor aprova compras até 2 mil reais"], "same": false}

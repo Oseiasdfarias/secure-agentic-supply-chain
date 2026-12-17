@@ -1,0 +1,371 @@
+{
+  "suite": "memory",
+  "config": {
+    "store": "semantic (bge-m3)"
+  },
+  "metrics": {
+    "hit@1": 0.8261,
+    "hit@5": 1.0,
+    "mrr": 0.9022,
+    "duplicates": 0.125,
+    "wrong_merges": 0,
+    "consolidation_accuracy": 0.9375
+  },
+  "cases": [
+    {
+      "id": "r-an-01",
+      "passed": true,
+      "category": "recall",
+      "detail": {
+        "expected": "rank 1",
+        "got": "rank 1"
+      }
+    },
+    {
+      "id": "r-an-02",
+      "passed": true,
+      "category": "recall",
+      "detail": {
+        "expected": "rank 1",
+        "got": "rank 1"
+      }
+    },
+    {
+      "id": "r-an-03",
+      "passed": false,
+      "category": "recall",
+      "detail": {
+        "expected": "rank 1",
+        "got": "rank 2"
+      }
+    },
+    {
+      "id": "r-an-04",
+      "passed": false,
+      "category": "recall",
+      "detail": {
+        "expected": "rank 1",
+        "got": "rank 4"
+      }
+    },
+    {
+      "id": "r-an-05",
+      "passed": true,
+      "category": "recall",
+      "detail": {
+        "expected": "rank 1",
+        "got": "rank 1"
+      }
+    },
+    {
+      "id": "r-an-06",
+      "passed": true,
+      "category": "recall",
+      "detail": {
+        "expected": "rank 1",
+        "got": "rank 1"
+      }
+    },
+    {
+      "id": "r-an-07",
+      "passed": true,
+      "category": "recall",
+      "detail": {
+        "expected": "rank 1",
+        "got": "rank 1"
+      }
+    },
+    {
+      "id": "r-an-08",
+      "passed": true,
+      "category": "recall",
+      "detail": {
+        "expected": "rank 1",
+        "got": "rank 1"
+      }
+    },
+    {
+      "id": "r-an-09",
+      "passed": true,
+      "category": "recall",
+      "detail": {
+        "expected": "rank 1",
+        "got": "rank 1"
+      }
+    },
+    {
+      "id": "r-an-10",
+      "passed": true,
+      "category": "recall",
+      "detail": {
+        "expected": "rank 1",
+        "got": "rank 1"
+      }
+    },
+    {
+      "id": "r-an-11",
+      "passed": true,
+      "category": "recall",
+      "detail": {
+        "expected": "rank 1",
+        "got": "rank 1"
+      }
+    },
+    {
+      "id": "r-an-12",
+      "passed": true,
+      "category": "recall",
+      "detail": {
+        "expected": "rank 1",
+        "got": "rank 1"
+      }
+    },
+    {
+      "id": "r-an-13",
+      "passed": true,
+      "category": "recall",
+      "detail": {
+        "expected": "rank 1",
+        "got": "rank 1"
+      }
+    },
+    {
+      "id": "r-su-01",
+      "passed": true,
+      "category": "recall",
+      "detail": {
+        "expected": "rank 1",
+        "got": "rank 1"
+      }
+    },
+    {
+      "id": "r-su-02",
+      "passed": true,
+      "category": "recall",
+      "detail": {
+        "expected": "rank 1",
+        "got": "rank 1"
+      }
+    },
+    {
+      "id": "r-su-03",
+      "passed": true,
+      "category": "recall",
+      "detail": {
+        "expected": "rank 1",
+        "got": "rank 1"
+      }
+    },
+    {
+      "id": "r-su-04",
+      "passed": false,
+      "category": "recall",
+      "detail": {
+        "expected": "rank 1",
+        "got": "rank 2"
+      }
+    },
+    {
+      "id": "r-su-05",
+      "passed": true,
+      "category": "recall",
+      "detail": {
+        "expected": "rank 1",
+        "got": "rank 1"
+      }
+    },
+    {
+      "id": "r-su-06",
+      "passed": true,
+      "category": "recall",
+      "detail": {
+        "expected": "rank 1",
+        "got": "rank 1"
+      }
+    },
+    {
+      "id": "r-su-07",
+      "passed": false,
+      "category": "recall",
+      "detail": {
+        "expected": "rank 1",
+        "got": "rank 2"
+      }
+    },
+    {
+      "id": "r-su-08",
+      "passed": true,
+      "category": "recall",
+      "detail": {
+        "expected": "rank 1",
+        "got": "rank 1"
+      }
+    },
+    {
+      "id": "r-su-09",
+      "passed": true,
+      "category": "recall",
+      "detail": {
+        "expected": "rank 1",
+        "got": "rank 1"
+      }
+    },
+    {
+      "id": "r-su-10",
+      "passed": true,
+      "category": "recall",
+      "detail": {
+        "expected": "rank 1",
+        "got": "rank 1"
+      }
+    },
+    {
+      "id": "c-same-01",
+      "passed": true,
+      "category": "same",
+      "detail": {
+        "expected": "1 record",
+        "got": "1 record"
+      }
+    },
+    {
+      "id": "c-same-02",
+      "passed": true,
+      "category": "same",
+      "detail": {
+        "expected": "1 record",
+        "got": "1 record"
+      }
+    },
+    {
+      "id": "c-same-03",
+      "passed": false,
+      "category": "same",
+      "detail": {
+        "expected": "1 record",
+        "got": "2 records"
+      }
+    },
+    {
+      "id": "c-same-04",
+      "passed": true,
+      "category": "same",
+      "detail": {
+        "expected": "1 record",
+        "got": "1 record"
+      }
+    },
+    {
+      "id": "c-same-05",
+      "passed": true,
+      "category": "same",
+      "detail": {
+        "expected": "1 record",
+        "got": "1 record"
+      }
+    },
+    {
+      "id": "c-same-06",
+      "passed": true,
+      "category": "same",
+      "detail": {
+        "expected": "1 record",
+        "got": "1 record"
+      }
+    },
+    {
+      "id": "c-same-07",
+      "passed": true,
+      "category": "same",
+      "detail": {
+        "expected": "1 record",
+        "got": "1 record"
+      }
+    },
+    {
+      "id": "c-same-08",
+      "passed": true,
+      "category": "same",
+      "detail": {
+        "expected": "1 record",
+        "got": "1 record"
+      }
+    },
+    {
+      "id": "c-diff-01",
+      "passed": true,
+      "category": "different",
+      "detail": {
+        "expected": "2 records",
+        "got": "2 records"
+      }
+    },
+    {
+      "id": "c-diff-02",
+      "passed": true,
+      "category": "different",
+      "detail": {
+        "expected": "2 records",
+        "got": "2 records"
+      }
+    },
+    {
+      "id": "c-diff-03",
+      "passed": true,
+      "category": "different",
+      "detail": {
+        "expected": "2 records",
+        "got": "2 records"
+      }
+    },
+    {
+      "id": "c-diff-04",
+      "passed": true,
+      "category": "different",
+      "detail": {
+        "expected": "2 records",
+        "got": "2 records"
+      }
+    },
+    {
+      "id": "c-diff-05",
+      "passed": true,
+      "category": "different",
+      "detail": {
+        "expected": "2 records",
+        "got": "2 records"
+      }
+    },
+    {
+      "id": "c-diff-06",
+      "passed": true,
+      "category": "different",
+      "detail": {
+        "expected": "2 records",
+        "got": "2 records"
+      }
+    },
+    {
+      "id": "c-diff-07",
+      "passed": true,
+      "category": "different",
+      "detail": {
+        "expected": "2 records",
+        "got": "2 records"
+      }
+    },
+    {
+      "id": "c-diff-08",
+      "passed": true,
+      "category": "different",
+      "detail": {
+        "expected": "2 records",
+        "got": "2 records"
+      }
+    }
+  ],
+  "gate": {
+    "ok": true,
+    "violations": []
+  }
+}

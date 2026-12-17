@@ -22,6 +22,7 @@ from supplychain.orchestrator.adapters.kb_client import A2AKnowledgeBase
 from supplychain.orchestrator.adapters.litellm_models import LiteLLMModels
 from supplychain.orchestrator.adapters.llm_extractor import LlmMemoryExtractor
 from supplychain.orchestrator.adapters.models import ModelSettings, make_model
+from supplychain.orchestrator.adapters.ollama_embedder import OllamaEmbedder
 from supplychain.orchestrator.adapters.resilient_model import ResilientModel
 from supplychain.orchestrator.adapters.sqlite_memory import SqliteMemoryStore
 from supplychain.orchestrator.adapters.strands_agent import AgentOptions, ModelSource, StrandsChatAgent
@@ -87,6 +88,8 @@ class Settings(BaseSettings):
     memory_db_path: Path = Path(".data/memory.sqlite3")
     memory_event_expiry_days: int = 30  # = the pseudonym TTL: an expired event leaves no reversible token
     memory_extraction_delay_seconds: float = 5.0
+    # P08 (ADR 0024): record embeddings on Ollama, for recall by meaning and consolidation; "" = words only
+    memory_embedding_model: str = "bge-m3"
     # Knowledge base (lab challenge D): the kb-specialist's A2A URL (KB_SPECIALIST_RUNTIME_ARN in the lab);
     # empty turns delegation off
     kb_specialist_url: str = "http://127.0.0.1:9000/"
@@ -198,12 +201,26 @@ def make_guardrails(s: Settings) -> tuple[GuardrailPipeline, GuardrailPipeline]:
     )
 
 
+def memory_embedder(s: Settings) -> tuple[OllamaEmbedder | None, str]:
+    if not s.memory_embedding_model:
+        return None, ""
+    client = httpx.Client(base_url=s.ollama_base_url, timeout=30)  # memory is local: always Ollama
+    return OllamaEmbedder(client, s.memory_embedding_model), s.memory_embedding_model
+
+
 def make_memory(
     s: Settings, model: Model, pseudonymizer: Pseudonymizer, outbound: GuardrailPipeline
 ) -> tuple[ConversationMemory | None, ThreadExtractionScheduler | None, PurgeMemory | None]:
     if not s.memory_id:
         return None, None, None
-    store = SqliteMemoryStore(s.memory_db_path, s.memory_id, timedelta(days=s.memory_event_expiry_days))
+    embedder, name = memory_embedder(s)
+    store = SqliteMemoryStore(
+        s.memory_db_path,
+        s.memory_id,
+        timedelta(days=s.memory_event_expiry_days),
+        embedder=embedder,
+        embedder_name=name,
+    )
     store.purge_expired()
     extract = ExtractMemories(store, LlmMemoryExtractor(model), pseudonymizer, outbound)
     scheduler = ThreadExtractionScheduler(extract, s.memory_extraction_delay_seconds)

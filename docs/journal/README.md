@@ -50,3 +50,4 @@ A running record of **how** this project was built, written while each step is i
 | M10 | 09 | [A model gateway and routing by data classification](m10/09-model-gateway.md) | 2026-12-17 |
 | M10 | 10 | [Streaming the work, not the words](m10/10-streaming.md) | 2026-12-17 |
 | M10 | 11 | [Hybrid retrieval and a reranker, measured](m10/11-hybrid-retrieval.md) | 2026-12-17 |
+| M10 | 12 | [Semantic memory and consolidation, measured](m10/12-semantic-memory.md) | 2026-12-17 |

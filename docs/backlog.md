@@ -21,7 +21,7 @@ bem. As pendências abaixo atacam principalmente isso.
 | P05 | [Limites de consumo por requisição (OWASP LLM10)](#p05-limites-de-consumo-por-requisição-owasp-llm10) | Segurança / custo | **Feita** (2026-12-17) | P02 ajuda |
 | P06 | [Resiliência: retry, circuit breaker e fallback de modelo](#p06-resiliência-retry-circuit-breaker-e-fallback-de-modelo) | Operação | **Feita** (2026-12-17) | P11 ajuda |
 | P07 | [Streaming da resposta até o painel](#p07-streaming-da-resposta-até-o-painel) | Experiência | **Feita** (2026-12-17) | — |
-| P08 | [Memória de longo prazo semântica](#p08-memória-de-longo-prazo-semântica) | Memória | Média | P01 |
+| P08 | [Memória de longo prazo semântica](#p08-memória-de-longo-prazo-semântica) | Memória | **Feita** (2026-12-17) | P01 |
 | P09 | [RAG híbrido com reranker](#p09-rag-híbrido-com-reranker) | Recuperação | **Feita** (2026-12-17) | P01 |
 | P10 | [Provedor Bedrock e deploy real no AgentCore](#p10-provedor-bedrock-e-deploy-real-no-agentcore) | Nuvem | Média | P02 |
 | P11 | [Gateway de modelos com LiteLLM e roteamento por classificação de dados](#p11-gateway-de-modelos-com-litellm-e-roteamento-por-classificação-de-dados) | Modelos | **Feita** (2026-12-17) | — |
@@ -206,6 +206,8 @@ volta?".
 nenhum token bloqueado pelo guardrail de saída chega ao navegador.
 
 ## P08 Memória de longo prazo semântica
+
+> **Feita em 2026-12-17.** Decisão em [ADR 0024](adr/0024-semantic-memory-and-consolidation.md); como foi feito no [diário M10 · 12](journal/m10/12-semantic-memory.md); comparação lexical × semântica em [memory-compare.md](../evals/reports/memory-compare.md). Embeddings bge-m3 no SQLite, recall por cosseno, consolidação com cosseno ≥ 0,92 **e os mesmos identificadores** (o bge-m3 dá 0,93 entre S001 e S002), apagamento por CPF remove também os vetores. O texto abaixo é o diagnóstico original.
 
 **Hoje.** Os registros de longo prazo são ordenados por uma relevância lexical e, no empate, pelo mais
 recente ([sqlite_memory.py:111](../services/orchestrator/src/supplychain/orchestrator/adapters/sqlite_memory.py#L111)).

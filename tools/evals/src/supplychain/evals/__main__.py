@@ -1,7 +1,8 @@
 """usage: python -m supplychain.evals <suite> [options]   (run from the repository root)
 
 Suites: guardrails, pii (deterministic, no services), retrieval (needs Ollama with bge-m3),
-agent (needs Ollama with the chosen model, or LLM_PROVIDER=openai with OPENAI_API_KEY).
+agent (needs Ollama with the chosen model, or LLM_PROVIDER=openai with OPENAI_API_KEY),
+memory (needs Ollama with bge-m3; runs the lexical store too and writes memory-compare.md, P08).
 guardrails --guards model|cascade|cascade-gray|all needs Ollama with the judge model (P03); `all` also
 writes guardrails-compare.md, the heuristic vs model vs cascade table.
 """
@@ -112,6 +113,52 @@ def _retrieval(args: argparse.Namespace, variant: str = "hybrid") -> SuiteResult
     )
 
 
+def _memory_store(args: argparse.Namespace, semantic: bool) -> Any:
+    """A factory of real SQLite stores; semantic ones embed through the on-disk cache, like retrieval."""
+    from datetime import timedelta
+
+    import httpx
+
+    from supplychain.evals.kb import CachedEmbedder
+    from supplychain.orchestrator.adapters.ollama_embedder import OllamaEmbedder
+    from supplychain.orchestrator.adapters.sqlite_memory import SqliteMemoryStore
+
+    embedder = None
+    if semantic:
+        embedder = CachedEmbedder(
+            OllamaEmbedder(httpx.Client(base_url=args.ollama_url, timeout=300), args.embedding_model),
+            Path(".cache/evals") / f"embeddings-{_slug(args.embedding_model)}.json",
+            args.embedding_model,
+        )
+
+    def make(path: Path) -> Any:
+        name = args.embedding_model if semantic else ""
+        return SqliteMemoryStore(path, "evals", timedelta(days=30), embedder=embedder, embedder_name=name)
+
+    return make
+
+
+def _memory(args: argparse.Namespace, semantic: bool = True) -> SuiteResult:
+    from supplychain.evals.suites import memory
+
+    name = f"semantic ({args.embedding_model})" if semantic else "lexical"
+    return memory.run(DATASETS / "memory.jsonl", _memory_store(args, semantic), name)
+
+
+def _memory_lexical(args: argparse.Namespace) -> None:
+    """P08: the store before embeddings, on the same cases, side by side with the semantic one."""
+    lexical = _memory(args, semantic=False)
+    write(lexical, args.out, "memory-lexical", None)
+    semantic = _memory(args)
+    out = args.out / "memory-compare.md"
+    out.write_text(comparison([lexical, semantic], "store", MEMORY_COMPARED), encoding="utf-8")
+    print(f"lexical: {', '.join(f'{k}={v}' for k, v in lexical.metrics.items())}")
+    print(f"comparison: {out}")
+
+
+MEMORY_COMPARED = ("hit@1", "hit@5", "mrr", "duplicates", "wrong_merges", "consolidation_accuracy")
+
+
 def _agent(args: argparse.Namespace) -> SuiteResult:
     from supplychain.evals.suites import agent, guardrails
     from supplychain.orchestrator.adapters.models import ModelSettings, make_model
@@ -183,7 +230,13 @@ def _langfuse_scores(args: argparse.Namespace) -> Any:
     return on_case
 
 
-SUITES = {"guardrails": _guardrails, "pii": _pii, "retrieval": _retrieval, "agent": _agent}
+SUITES = {
+    "guardrails": _guardrails,
+    "pii": _pii,
+    "retrieval": _retrieval,
+    "agent": _agent,
+    "memory": _memory,
+}
 
 
 def _slug(text: str) -> str:
@@ -215,6 +268,8 @@ def main(argv: list[str]) -> int:
     if args.suite == "retrieval" and args.retrievers != "hybrid":
         return _compare_retrievers(args)
 
+    if args.suite == "memory":
+        _memory_lexical(args)
     thresholds = load_thresholds(args.thresholds)
     ok = True
     for suite in ["guardrails", "pii"] if args.suite == "offline" else [args.suite]:
