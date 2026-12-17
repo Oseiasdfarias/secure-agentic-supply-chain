@@ -23,7 +23,7 @@ bem. As pendências abaixo atacam principalmente isso.
 | P07 | [Streaming da resposta até o painel](#p07-streaming-da-resposta-até-o-painel) | Experiência | **Feita** (2026-12-17) | — |
 | P08 | [Memória de longo prazo semântica](#p08-memória-de-longo-prazo-semântica) | Memória | **Feita** (2026-12-17) | P01 |
 | P09 | [RAG híbrido com reranker](#p09-rag-híbrido-com-reranker) | Recuperação | **Feita** (2026-12-17) | P01 |
-| P10 | [Provedor Bedrock e deploy real no AgentCore](#p10-provedor-bedrock-e-deploy-real-no-agentcore) | Nuvem | Média | P02 |
+| P10 | [Provedor Bedrock e deploy real no AgentCore](#p10-provedor-bedrock-e-deploy-real-no-agentcore) | Nuvem | **Parte local feita** (2026-12-17) | P02 |
 | P11 | [Gateway de modelos com LiteLLM e roteamento por classificação de dados](#p11-gateway-de-modelos-com-litellm-e-roteamento-por-classificação-de-dados) | Modelos | **Feita** (2026-12-17) | — |
 | P12 | [Execução assíncrona e idempotência das ferramentas](#p12-execução-assíncrona-e-idempotência-das-ferramentas) | Arquitetura | **Feita** (2026-12-17) | P04 |
 | P13 | [Diagramas em padrão profissional](#p13-diagramas-em-padrão-profissional) | Documentação | **Feita** (2026-12-16) | — |
@@ -240,6 +240,8 @@ Nomes próprios, códigos e números (que o embedding representa mal) dependem s
 documentos envenenados continua passando nos testes de ataque.
 
 ## P10 Provedor Bedrock e deploy real no AgentCore
+
+> **Parte local feita em 2026-12-17.** Decisão em [ADR 0025](adr/0025-bedrock-provider-guardrails-and-iac.md); como foi feito no [diário M10 · 13](journal/m10/13-bedrock-local.md). Provedor `bedrock` e Bedrock Guardrails (como `Judge`, atrás das mesmas portas) testados com o Stubber, sem rede; Terraform da rede, Cognito, guardrail (lido do mesmo `policy/guardrail.yaml`), ECR e papel IAM, validado com `terraform validate`. **Falta para o deploy real:** conta AWS, provider 6.x ou CLI para Runtime/Gateway/Memory, adaptadores de Memory e Knowledge Base, e rodar o eval de ataques contra o Bedrock Guardrails. O texto abaixo é o diagnóstico original.
 
 **Hoje.** O projeto se diz *AgentCore-ready*, mas o provedor `bedrock` lança `NotImplementedError`
 ([models.py](../services/orchestrator/src/supplychain/orchestrator/adapters/models.py)) e a

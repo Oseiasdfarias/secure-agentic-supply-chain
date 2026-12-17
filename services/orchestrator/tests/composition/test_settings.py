@@ -90,3 +90,48 @@ def test_an_empty_embedding_model_keeps_memory_lexical():
     from supplychain.orchestrator.main import memory_embedder
 
     assert memory_embedder(Settings(memory_embedding_model="")) == (None, "")
+
+
+def test_bedrock_settings_reach_the_model():
+    from supplychain.orchestrator.main import model_settings, primary_model_name
+
+    s = Settings(llm_provider="bedrock", bedrock_model_id="us.example.m-v1:0", aws_region="us-west-2")
+    m = model_settings(s)
+    assert (m.bedrock_model_id, m.aws_region) == ("us.example.m-v1:0", "us-west-2")
+    assert primary_model_name(s) == "us.example.m-v1:0"  # the name the trace and the breaker use
+
+
+def test_bedrock_guardrails_judge_each_direction_with_its_source():
+    from supplychain.orchestrator.main import judges_of
+    from supplychain.security.guardrails.bedrock_judge import BedrockGuardrailJudge
+    from supplychain.security.guardrails.model import Direction
+
+    s = Settings(
+        guardrail_judge="model",
+        guardrail_judge_backend="bedrock",
+        bedrock_guardrail_id="gr-123",
+        bedrock_guardrail_version="2",
+        aws_region="us-east-1",
+    )
+    judges = judges_of(s)
+    assert isinstance(judges[Direction.INPUT], BedrockGuardrailJudge)
+    assert judges[Direction.INPUT]._source == "INPUT"
+    assert judges[Direction.OUTPUT]._source == "OUTPUT"
+
+
+def test_bedrock_guardrails_need_an_id():
+    import pytest
+
+    from supplychain.orchestrator.main import judges_of
+
+    with pytest.raises(ValueError, match="BEDROCK_GUARDRAIL_ID"):
+        judges_of(Settings(guardrail_judge="model", guardrail_judge_backend="bedrock"))
+
+
+def test_the_local_judge_is_shared_by_both_directions():
+    from supplychain.orchestrator.main import judges_of
+    from supplychain.security.guardrails.model import Direction
+
+    assert judges_of(Settings(guardrail_judge="off")) == {Direction.INPUT: None, Direction.OUTPUT: None}
+    judges = judges_of(Settings(guardrail_judge="cascade"))
+    assert judges[Direction.INPUT] is judges[Direction.OUTPUT]

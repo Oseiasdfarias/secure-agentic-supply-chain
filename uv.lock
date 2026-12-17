@@ -3373,6 +3373,7 @@ version = "0.1.0"
 source = { editable = "services/orchestrator" }
 dependencies = [
     { name = "bedrock-agentcore" },
+    { name = "boto3" },
     { name = "pydantic-settings" },
     { name = "strands-agents", extra = ["a2a", "ollama", "openai"] },
     { name = "supplychain-security", extra = ["asgi", "judge", "presidio", "telemetry", "valkey"] },
@@ -3381,6 +3382,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "bedrock-agentcore", specifier = "==1.28.*" },
+    { name = "boto3", specifier = ">=1.35" },
     { name = "pydantic-settings", specifier = ">=2.6" },
     { name = "strands-agents", extras = ["a2a", "ollama", "openai"], specifier = "==1.68.*" },
     { name = "supplychain-security", extras = ["presidio", "valkey", "asgi", "judge", "telemetry"], editable = "packages/security" },

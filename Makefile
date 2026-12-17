@@ -44,6 +44,13 @@ SUITE ?= offline
 eval:
 	uv run python -m supplychain.evals $(SUITE) $(if $(MODEL),--model $(MODEL)) $(if $(REPEATS),--repeats $(REPEATS)) $(if $(GUARDS),--guards $(GUARDS)) $(if $(TRACE),--trace)
 
+# P10 (ADR 0025): the AWS IaC is validated, never applied from here. init downloads the AWS provider
+# (~120 MB) unless TF_PLUGIN_DIR points to a local copy; the policy tests run in `make check` anyway.
+iac-check:
+	terraform -chdir=infra/terraform fmt -check
+	terraform -chdir=infra/terraform init -backend=false -input=false $(if $(TF_PLUGIN_DIR),-plugin-dir=$(TF_PLUGIN_DIR))
+	terraform -chdir=infra/terraform validate
+
 # the regression gate (thresholds in evals/thresholds.yaml): deterministic suites, as in CI
 eval-check:
 	uv run python -m supplychain.evals offline --check
@@ -120,4 +127,4 @@ traces-up:
 traces-down:
 	docker compose --env-file .env -f deploy/observability.compose.yaml down
 
-.PHONY: traces-up traces-down check lint fmt typecheck test diagrams diagrams-check diagrams-aws data run-tools run-kb ingest run-orchestrator run-worker run-litellm cost-report demo-gif ask integration up host-firewall down logs token eval eval-check
+.PHONY: traces-up traces-down check lint fmt typecheck test diagrams diagrams-check diagrams-aws data run-tools run-kb ingest run-orchestrator run-worker run-litellm cost-report demo-gif ask integration up host-firewall down logs token eval eval-check iac-check

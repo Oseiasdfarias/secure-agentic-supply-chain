@@ -21,3 +21,8 @@ infra/valkey/users.acl
 
 # eval caches (embeddings)
 .cache/
+
+# Terraform (P10): validate-only module, never applied from this repo
+infra/terraform/.terraform/
+infra/terraform/.terraform.lock.hcl
+*.tfstate*
