@@ -2,35 +2,44 @@
 
 from __future__ import annotations
 
+import logging
 import re
+import secrets
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from statistics import fmean
 
+from supplychain.domain.approval import APPROVAL_TTL, Decision, PendingAction
 from supplychain.domain.catalog import Sku
-from supplychain.domain.errors import InvalidEntityError, InvalidIdentifierError
+from supplychain.domain.errors import InvalidIdentifierError
 from supplychain.domain.identifiers import Cpf
 from supplychain.domain.orders import OrderStatus
 from supplychain.domain.procurement import MAX_REORDER_QTY, MIN_REORDER_QTY, ReorderRequest
 from supplychain.domain.quality import InspectionResult
 from supplychain.tools_gateway.application.dto import (
     CustomerOrdersView,
+    DecisionView,
     DeliveryDetailsView,
     InspectionView,
     ItemView,
     OrderView,
+    PendingView,
     QualitySummary,
-    ReorderView,
     SupplierView,
 )
-from supplychain.tools_gateway.application.errors import InvalidInputError, NotFoundError
+from supplychain.tools_gateway.application.errors import (
+    AlreadyDecidedError,
+    InvalidInputError,
+    NotFoundError,
+)
 from supplychain.tools_gateway.application.ports import (
     CustomerRepository,
     DriverRepository,
     InspectionRepository,
     InventoryRepository,
     OrderRepository,
+    PendingActions,
     ReorderLog,
     SupplierRepository,
 )
@@ -38,6 +47,7 @@ from supplychain.tools_gateway.application.ports import (
 MIN_LIMIT, MAX_LIMIT = 1, 50
 _SUPPLIER_ID = re.compile(r"S[0-9]{3}")
 _ORDER_ID = re.compile(r"O[0-9]{4}")
+audit = logging.getLogger("supplychain.audit")
 
 
 def _clamp(limit: int) -> int:
@@ -170,27 +180,74 @@ class SupplierQualitySummary:
 
 
 class RequestReorder:
-    """Record a restock request. ``requested_by`` comes from the caller's token, never from the model."""
+    """Ask for a restock. Nothing is written: a pending action waits for a human (P04, ADR 0018).
+
+    ``requested_by`` comes from the caller's token, never from the model."""
 
     def __init__(
-        self, inventory: InventoryRepository, log: ReorderLog, clock: Callable[[], datetime]
+        self,
+        inventory: InventoryRepository,
+        actions: PendingActions,
+        clock: Callable[[], datetime],
+        ttl: timedelta = APPROVAL_TTL,
     ) -> None:
         self._inventory = inventory
-        self._log = log
+        self._actions = actions
         self._clock = clock
+        self._ttl = ttl
 
-    def __call__(self, sku: str, qty: int, requested_by: str) -> ReorderView:
+    def __call__(self, sku: str, qty: int, requested_by: str) -> PendingView:
         code = _sku(sku)
         if not MIN_REORDER_QTY <= qty <= MAX_REORDER_QTY:
             raise InvalidInputError(f"quantity must be between {MIN_REORDER_QTY} and {MAX_REORDER_QTY}")
         if self._inventory.get(code) is None:
             raise NotFoundError("SKU")
-        try:
-            request = ReorderRequest(code, qty, requested_by, self._clock())
-        except InvalidEntityError as e:
-            raise InvalidInputError(str(e)) from e
-        self._log.add(request)
-        return ReorderView.of(request)
+        now = self._clock()
+        action = PendingAction(
+            secrets.token_urlsafe(16),
+            "reorder",
+            {"sku": code.value, "qty": qty},
+            requested_by,
+            now,
+            now + self._ttl,
+        )
+        self._actions.add(action)
+        audit.info("approval %s requested by %s: reorder", action.id, requested_by)
+        return PendingView.of(action)
+
+
+class ListPending:
+    def __init__(self, actions: PendingActions) -> None:
+        self._actions = actions
+
+    def __call__(self) -> list[PendingView]:
+        return [PendingView.of(a) for a in self._actions.pending()]
+
+
+class DecideAction:
+    """A human's decision on a pending action. Not a tool: reachable only through the approval routes.
+
+    The decision is recorded once (set-if-absent), and only the first approval writes: the pending id is the
+    write's idempotency key, so a double click or a retry never orders twice."""
+
+    def __init__(self, actions: PendingActions, log: ReorderLog, clock: Callable[[], datetime]) -> None:
+        self._actions = actions
+        self._log = log
+        self._clock = clock
+
+    def __call__(self, action_id: str, decision: Decision, decided_by: str) -> DecisionView:
+        action = self._actions.get(action_id)
+        if action is None:
+            raise NotFoundError("approval")
+        if not self._actions.decide(action_id, decision, decided_by):
+            raise AlreadyDecidedError
+        sku, qty = str(action.payload["sku"]), int(action.payload["qty"])
+        if decision is Decision.APPROVE:
+            self._log.add(
+                ReorderRequest(Sku(sku), qty, action.requested_by, self._clock(), action.id, decided_by)
+            )
+        audit.info("approval %s %sd by %s", action.id, decision.value, decided_by)
+        return DecisionView(action.id, decision.value, decided_by, sku, qty)
 
 
 class GetDeliveryDetails:

@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import redis
 from mcp.server.auth.settings import AuthSettings
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import AnyHttpUrl, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from starlette.applications import Starlette
 
+from supplychain.domain.approval import APPROVAL_TTL
 from supplychain.security.auth.jwks import JwksTokenVerifier
 from supplychain.security.auth.model import READ
 from supplychain.security.auth.ports import TokenVerifier
@@ -21,13 +23,16 @@ from supplychain.security.pii.service import Pseudonymizer
 from supplychain.security.pii.valkey_vault import ValkeyVault, ValkeyVaultSettings
 from supplychain.security.pii.yaml_policy import load_policy
 from supplychain.security.telemetry import TelemetrySettings, setup_tracing
+from supplychain.tools_gateway.adapters.approval_routes import approval_routes
 from supplychain.tools_gateway.adapters.jsonl import Repositories, load_repositories
 from supplychain.tools_gateway.adapters.mcp_auth import McpTokenVerifier, current_principal
 from supplychain.tools_gateway.adapters.mcp_server import build_server
-from supplychain.tools_gateway.adapters.memory import InMemoryReorderLog
+from supplychain.tools_gateway.adapters.memory import InMemoryPendingActions, InMemoryReorderLog
 from supplychain.tools_gateway.adapters.pii_boundary import PiiBoundaryMiddleware
-from supplychain.tools_gateway.application.ports import ReorderLog
+from supplychain.tools_gateway.adapters.valkey_pending import ValkeyPendingActions
+from supplychain.tools_gateway.application.ports import PendingActions, ReorderLog
 from supplychain.tools_gateway.application.use_cases import (
+    DecideAction,
     FindOrdersByCustomerCpf,
     GetDeliveryDetails,
     GetInspections,
@@ -36,6 +41,7 @@ from supplychain.tools_gateway.application.use_cases import (
     GetSupplier,
     ListLowStock,
     ListOrdersByStatus,
+    ListPending,
     ListSuppliers,
     RequestReorder,
     SupplierQualitySummary,
@@ -53,6 +59,10 @@ class Settings(BaseSettings):
     keycloak_issuer: str = "http://localhost:8180/realms/supplychain"
     keycloak_jwks_url: str = "http://localhost:8180/realms/supplychain/protocol/openid-connect/certs"
     allowed_clients: str = "analyst-client,supervisor-client"
+    # Human approval (P04, ADR 0018): only a person's token from the panel's login client
+    approval_clients: str = "panel"
+    approval_store: str = "memory"  # memory | valkey
+    approval_ttl_seconds: int = 86_400
     # DNS-rebinding protection, independent of the bind address (HOST may be 0.0.0.0 in a container)
     allowed_hosts: str = "localhost:*,127.0.0.1:*"
     # PII vault (Valkey, gateway user: may resolve pseudonyms) and data policy
@@ -71,11 +81,17 @@ class Settings(BaseSettings):
     trace_content: str = "off"
 
 
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
 def _csv(value: str) -> list[str]:
     return [v.strip() for v in value.split(",") if v.strip()]
 
 
-def build_use_cases(repos: Repositories, reorder_log: ReorderLog) -> UseCases:
+def build_use_cases(
+    repos: Repositories, actions: PendingActions, approval_ttl: timedelta = APPROVAL_TTL
+) -> UseCases:
     return UseCases(
         get_item=GetItem(repos.inventory),
         list_low_stock=ListLowStock(repos.inventory),
@@ -85,7 +101,7 @@ def build_use_cases(repos: Repositories, reorder_log: ReorderLog) -> UseCases:
         list_orders_by_status=ListOrdersByStatus(repos.orders),
         get_inspections=GetInspections(repos.inspections),
         supplier_quality_summary=SupplierQualitySummary(repos.suppliers, repos.inspections),
-        request_reorder=RequestReorder(repos.inventory, reorder_log, clock=lambda: datetime.now(UTC)),
+        request_reorder=RequestReorder(repos.inventory, actions, clock=_now, ttl=approval_ttl),
         get_delivery_details=GetDeliveryDetails(repos.orders, repos.customers, repos.drivers),
         find_orders_by_customer_cpf=FindOrdersByCustomerCpf(repos.customers, repos.orders),
     )
@@ -95,6 +111,7 @@ def build_use_cases(repos: Repositories, reorder_log: ReorderLog) -> UseCases:
 class Gateway:
     app: Starlette
     reorder_log: ReorderLog
+    approvals: PendingActions
 
 
 def make_pseudonymizer(s: Settings) -> Pseudonymizer:
@@ -126,10 +143,24 @@ def telemetry_settings(s: Settings) -> TelemetrySettings:
     )
 
 
+def make_pending_actions(s: Settings) -> PendingActions:
+    if s.approval_store == "valkey":
+        client = redis.Redis.from_url(
+            s.valkey_url,
+            username=s.valkey_username,
+            password=s.valkey_gateway_password.get_secret_value(),
+            socket_timeout=3,
+            socket_connect_timeout=3,
+        )
+        return ValkeyPendingActions(client, _now)
+    return InMemoryPendingActions(_now)
+
+
 def build(
     settings: Settings | None = None,
     verifier: TokenVerifier | None = None,
     pseudonymizer: Pseudonymizer | None = None,
+    approval_verifier: TokenVerifier | None = None,
 ) -> Gateway:
     s = settings or Settings()
     install_for_service()  # no personal data in log lines (messages, args, tracebacks)
@@ -138,9 +169,13 @@ def build(
     verifier = verifier or JwksTokenVerifier(
         s.keycloak_issuer, s.keycloak_jwks_url, frozenset(_csv(s.allowed_clients))
     )
+    approval_verifier = approval_verifier or JwksTokenVerifier(
+        s.keycloak_issuer, s.keycloak_jwks_url, frozenset(_csv(s.approval_clients))
+    )
     reorder_log = InMemoryReorderLog()
+    approvals = make_pending_actions(s)
     server = build_server(
-        build_use_cases(load_repositories(s.data_dir), reorder_log),
+        build_use_cases(load_repositories(s.data_dir), approvals, timedelta(seconds=s.approval_ttl_seconds)),
         token_verifier=McpTokenVerifier(verifier),
         middleware=[PiiBoundaryMiddleware(pseudonymizer, actor_of=_actor)],
         pseudonymizer=pseudonymizer,
@@ -157,7 +192,13 @@ def build(
         allowed_hosts=_csv(s.allowed_hosts),
         allowed_origins=[f"http://{h}" for h in _csv(s.allowed_hosts)],
     )
-    return Gateway(server.streamable_http_app(host=s.host, transport_security=security), reorder_log)
+    app = server.streamable_http_app(host=s.host, transport_security=security)
+    # the human side of P04: plain HTTP routes, outside MCP (no tool can reach them)
+    for route in approval_routes(
+        ListPending(approvals), DecideAction(approvals, reorder_log, _now), approval_verifier
+    ):
+        app.router.routes.append(route)
+    return Gateway(app, reorder_log, approvals)
 
 
 def create_app(settings: Settings | None = None) -> Starlette:

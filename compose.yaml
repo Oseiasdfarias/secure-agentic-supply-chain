@@ -86,6 +86,8 @@ services:
       KEYCLOAK_ISSUER: http://localhost:8180/realms/supplychain
       KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/supplychain/protocol/openid-connect/certs
       ALLOWED_CLIENTS: analyst-client,supervisor-client
+      APPROVAL_CLIENTS: panel  # P04: only a person's token from the panel login may decide
+      APPROVAL_STORE: valkey
       PUBLIC_URL: http://localhost:8101
       # DNS-rebinding protection, independent of the 0.0.0.0 bind inside the container
       ALLOWED_HOSTS: localhost:*,127.0.0.1:*,tools-gateway:*

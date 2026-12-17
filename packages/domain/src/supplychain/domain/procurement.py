@@ -19,6 +19,8 @@ class ReorderRequest:
     qty: int
     requested_by: str
     created_at: datetime
+    approval_id: str = ""  # the pending action a human approved (P04): the write's idempotency key
+    approved_by: str = ""
 
     def __post_init__(self) -> None:
         if not MIN_REORDER_QTY <= self.qty <= MAX_REORDER_QTY:

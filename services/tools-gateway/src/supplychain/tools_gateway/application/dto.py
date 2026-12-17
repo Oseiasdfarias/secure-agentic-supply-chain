@@ -9,9 +9,9 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from typing import ClassVar
 
+from supplychain.domain.approval import PendingAction
 from supplychain.domain.catalog import InventoryItem, Supplier
 from supplychain.domain.orders import Order
-from supplychain.domain.procurement import ReorderRequest
 from supplychain.domain.quality import Inspection
 from supplychain.security.pii.model import PiiType
 
@@ -103,15 +103,37 @@ class QualitySummary(_View):
 
 
 @dataclass(frozen=True, slots=True)
-class ReorderView(_View):
+class PendingView(_View):
+    """A write held for a human: what the agent gets back instead of a done deed."""
+
+    approval_id: str
+    status: str
     sku: str
     qty: int
     requested_by: str  # an OAuth client id, not a person
     created_at: str
+    expires_at: str
 
     @classmethod
-    def of(cls, r: ReorderRequest) -> ReorderView:
-        return cls(r.sku.value, r.qty, r.requested_by, r.created_at.isoformat())
+    def of(cls, a: PendingAction) -> PendingView:
+        return cls(
+            a.id,
+            "pending_approval",
+            str(a.payload["sku"]),
+            int(a.payload["qty"]),
+            a.requested_by,
+            a.created_at.isoformat(),
+            a.expires_at.isoformat(),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class DecisionView(_View):
+    approval_id: str
+    decision: str
+    decided_by: str
+    sku: str
+    qty: int
 
 
 @dataclass(frozen=True, slots=True)

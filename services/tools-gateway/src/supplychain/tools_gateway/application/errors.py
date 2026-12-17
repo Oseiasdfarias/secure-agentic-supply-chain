@@ -12,3 +12,8 @@ class NotFoundError(ToolError):
 
 class InvalidInputError(ToolError):
     pass
+
+
+class AlreadyDecidedError(ToolError):
+    def __init__(self) -> None:
+        super().__init__("already decided")

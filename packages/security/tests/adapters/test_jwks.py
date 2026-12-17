@@ -80,6 +80,24 @@ def test_valid_token_gives_principal(jwks_url):
     assert p.scopes >= {READ, WRITE}
 
 
+def test_a_user_token_carries_the_person_and_their_roles(jwks_url):
+    """Authorization-code tokens (P04 login): the person and realm roles come from Keycloak's claims."""
+    t = token(
+        azp="analyst-client",
+        scope="openid supplychain/approve",
+        preferred_username="sergio.supervisor",
+        realm_access={"roles": ["supervisor", "offline_access", 7]},
+    )
+    p = verifier(jwks_url).verify(t)
+    assert p.subject == "sergio.supervisor"
+    assert p.roles == frozenset({"supervisor", "offline_access"})
+
+
+def test_a_client_token_has_no_person(jwks_url):
+    p = verifier(jwks_url).verify(token())
+    assert (p.subject, p.roles) == ("", frozenset())
+
+
 def test_cognito_style_client_id_claim(jwks_url):
     t = token(azp=None, typ=None, client_id="analyst-client", token_use="access")
     assert verifier(jwks_url).verify(t).client_id == "analyst-client"

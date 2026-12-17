@@ -67,7 +67,13 @@ class JwksTokenVerifier:
         client = claims.get("azp") or claims.get("client_id")
         if not isinstance(client, str) or client not in self._allowed:
             raise InvalidTokenError
-        return Principal(client, frozenset(_scopes(claims)))
+        subject = claims.get("preferred_username")
+        return Principal(
+            client,
+            frozenset(_scopes(claims)),
+            subject if isinstance(subject, str) else "",
+            frozenset(_roles(claims)),
+        )
 
 
 def _precheck(token: str) -> None:
@@ -87,3 +93,9 @@ def _scopes(claims: dict[str, Any]) -> list[str]:
     if isinstance(raw, list):
         return [s for s in raw if isinstance(s, str)]
     return []
+
+
+def _roles(claims: dict[str, Any]) -> list[str]:
+    access = claims.get("realm_access")
+    raw = access.get("roles", []) if isinstance(access, dict) else []
+    return [r for r in raw if isinstance(r, str)] if isinstance(raw, list) else []

@@ -166,9 +166,10 @@ def build_server(
     @server.tool(
         structured_output=False,
         name="inventory___request_reorder",
-        description="Request a restock of a product (WRITE: needs the supplychain/write scope). "
-        "Inputs: sku like 'SKU-0013' and qty (1-10000). Returns the recorded request. "
-        "Only use when the user explicitly asks to reorder.",
+        description="Ask for a restock of a product (WRITE: needs the supplychain/write scope). "
+        "Inputs: sku like 'SKU-0013' and qty (1-10000). Nothing is ordered yet: a human supervisor must "
+        "approve it in the panel. Returns the pending request with its approval_id; tell the user it awaits "
+        "approval. Only use when the user explicitly asks to reorder.",
     )
     @requires_scope(WRITE)
     def request_reorder(sku: str, qty: int) -> Json:

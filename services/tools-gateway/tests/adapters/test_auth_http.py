@@ -18,7 +18,12 @@ SETTINGS = Settings(
 
 @pytest.fixture(scope="module")
 def gateway():
-    gateway = build(SETTINGS, verifier=FakeTokenVerifier(), pseudonymizer=passthrough_pseudonymizer())
+    gateway = build(
+        SETTINGS,
+        verifier=FakeTokenVerifier(),
+        pseudonymizer=passthrough_pseudonymizer(),
+        approval_verifier=FakeTokenVerifier(),
+    )
     with running(gateway.app) as url:
         yield url, gateway
 
@@ -64,16 +69,21 @@ async def test_analyst_cannot_request_reorder(gateway):
 
 
 @pytest.mark.anyio
-async def test_supervisor_reorder_is_recorded_with_token_identity(gateway):
+async def test_supervisor_reorder_waits_for_approval_with_token_identity(gateway):
     url, state = gateway
+    before = len(state.reorder_log.all())
     text = await call(
         url,
         "supervisor-token",
         "inventory___request_reorder",
         {"sku": "SKU-0013", "qty": 50, "requested_by": "someone-else"},
     )
-    assert json.loads(text)["requested_by"] == "supervisor-client"
-    assert state.reorder_log.all()[-1].requested_by == "supervisor-client"
+    reply = json.loads(text)
+    assert reply["requested_by"] == "supervisor-client"
+    assert reply["status"] == "pending_approval"
+    assert len(state.reorder_log.all()) == before  # nothing ordered until a human approves
+    [pending] = [a for a in state.approvals.pending() if a.id == reply["approval_id"]]
+    assert pending.requested_by == "supervisor-client"
 
 
 def test_dns_rebinding_host_is_rejected(gateway):
@@ -86,3 +96,17 @@ def test_dns_rebinding_host_is_rejected(gateway):
     }
     response = httpx.post(f"{url}/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "ping"}, headers=headers)
     assert response.status_code in (403, 421)
+
+
+@pytest.mark.parametrize(
+    ("token", "status"), [(None, 401), ("supervisor-token", 403), ("analyst-token", 403)]
+)
+def test_the_agents_tokens_cannot_reach_the_approval_routes(gateway, token, status):
+    """Approval lives next to /mcp but is no tool, and the persona tokens the agent carries are refused."""
+    url, state = gateway
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    assert httpx.get(f"{url}/approvals", headers=headers).status_code == status
+    before = len(state.reorder_log.all())
+    r = httpx.post(f"{url}/approvals/anything", json={"decision": "approve"}, headers=headers)
+    assert r.status_code == status
+    assert len(state.reorder_log.all()) == before

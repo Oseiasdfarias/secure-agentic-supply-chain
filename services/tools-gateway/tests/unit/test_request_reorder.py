@@ -1,42 +1,129 @@
-from datetime import UTC, datetime
+import threading
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from gateway_fakes import ITEMS, InMemoryInventoryRepository
 
-from supplychain.tools_gateway.adapters.memory import InMemoryReorderLog
-from supplychain.tools_gateway.application.errors import InvalidInputError, NotFoundError
-from supplychain.tools_gateway.application.use_cases import RequestReorder
+from supplychain.domain.approval import Decision
+from supplychain.tools_gateway.adapters.memory import InMemoryPendingActions, InMemoryReorderLog
+from supplychain.tools_gateway.application.errors import (
+    AlreadyDecidedError,
+    InvalidInputError,
+    NotFoundError,
+)
+from supplychain.tools_gateway.application.use_cases import DecideAction, ListPending, RequestReorder
 
 NOW = datetime(2026, 11, 29, 12, 0, tzinfo=UTC)
 
 
-def make() -> tuple[RequestReorder, InMemoryReorderLog]:
+class Clock:
+    def __init__(self) -> None:
+        self.now = NOW
+
+    def __call__(self) -> datetime:
+        return self.now
+
+
+def make():
+    clock = Clock()
     log = InMemoryReorderLog()
-    return RequestReorder(InMemoryInventoryRepository(ITEMS), log, clock=lambda: NOW), log
+    actions = InMemoryPendingActions(clock)
+    request = RequestReorder(InMemoryInventoryRepository(ITEMS), actions, clock=clock)
+    return request, DecideAction(actions, log, clock), ListPending(actions), log, clock
 
 
-def test_records_request_with_the_caller():
-    use_case, log = make()
-    view = use_case("sku-0001", 50, requested_by="supervisor-client")
-    assert view.to_dict() == {
-        "sku": "SKU-0001",
-        "qty": 50,
-        "requested_by": "supervisor-client",
-        "created_at": "2026-11-29T12:00:00+00:00",
-    }
+def test_a_request_creates_a_pending_action_and_writes_nothing():
+    request, _, pending, log, _ = make()
+    view = request("sku-0001", 50, requested_by="supervisor-client").to_dict()
+    assert view["status"] == "pending_approval"
+    assert view["sku"] == "SKU-0001"
+    assert view["qty"] == 50
+    assert view["requested_by"] == "supervisor-client"
+    assert view["expires_at"] == "2026-11-30T12:00:00+00:00"  # 24 h
+    assert len(view["approval_id"]) >= 16
+    assert log.all() == []
+    assert [p.approval_id for p in pending()] == [view["approval_id"]]
+
+
+def test_approval_writes_once_with_both_identities():
+    request, decide, pending, log, _ = make()
+    approval_id = request("SKU-0001", 50, requested_by="supervisor-client").approval_id
+    view = decide(approval_id, Decision.APPROVE, decided_by="supervisor-client")
+    assert view.decision == "approve"
+    [written] = log.all()
+    assert (written.sku.value, written.qty, written.requested_by) == ("SKU-0001", 50, "supervisor-client")
+    assert (written.approval_id, written.approved_by) == (approval_id, "supervisor-client")
+    assert pending() == []
+
+
+def test_rejection_writes_nothing():
+    request, decide, pending, log, _ = make()
+    approval_id = request("SKU-0001", 50, requested_by="supervisor-client").approval_id
+    assert decide(approval_id, Decision.REJECT, decided_by="supervisor-client").decision == "reject"
+    assert log.all() == []
+    assert pending() == []
+
+
+def test_a_decided_action_cannot_be_decided_again():
+    request, decide, _, log, _ = make()
+    approval_id = request("SKU-0001", 50, requested_by="supervisor-client").approval_id
+    decide(approval_id, Decision.APPROVE, decided_by="supervisor-client")
+    for decision in Decision:
+        with pytest.raises(AlreadyDecidedError):
+            decide(approval_id, decision, decided_by="supervisor-client")
+    assert len(log.all()) == 1
+
+
+def test_an_expired_action_is_gone():
+    request, decide, pending, log, clock = make()
+    approval_id = request("SKU-0001", 50, requested_by="supervisor-client").approval_id
+    clock.now = NOW + timedelta(hours=24, seconds=1)
+    assert pending() == []
+    with pytest.raises(NotFoundError):
+        decide(approval_id, Decision.APPROVE, decided_by="supervisor-client")
+    assert log.all() == []
+
+
+def test_unknown_id():
+    _, decide, _, log, _ = make()
+    with pytest.raises(NotFoundError):
+        decide("nope", Decision.APPROVE, decided_by="supervisor-client")
+    assert log.all() == []
+
+
+def test_concurrent_approvals_write_once():
+    request, decide, _, log, _ = make()
+    approval_id = request("SKU-0001", 50, requested_by="supervisor-client").approval_id
+    barrier = threading.Barrier(8)
+    outcomes: list[str] = []
+
+    def approve() -> None:
+        barrier.wait()
+        try:
+            decide(approval_id, Decision.APPROVE, decided_by="supervisor-client")
+            outcomes.append("ok")
+        except AlreadyDecidedError:
+            outcomes.append("conflict")
+
+    threads = [threading.Thread(target=approve) for _ in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert sorted(outcomes) == ["conflict"] * 7 + ["ok"]
     assert len(log.all()) == 1
 
 
 @pytest.mark.parametrize("qty", [0, -3, 10_001])
 def test_quantity_bounds(qty):
-    use_case, log = make()
+    request, _, pending, _, _ = make()
     with pytest.raises(InvalidInputError, match="quantity"):
-        use_case("SKU-0001", qty, requested_by="supervisor-client")
-    assert log.all() == []
+        request("SKU-0001", qty, requested_by="supervisor-client")
+    assert pending() == []
 
 
 def test_unknown_sku():
-    use_case, log = make()
+    request, _, pending, _, _ = make()
     with pytest.raises(NotFoundError):
-        use_case("SKU-9999", 5, requested_by="supervisor-client")
-    assert log.all() == []
+        request("SKU-9999", 5, requested_by="supervisor-client")
+    assert pending() == []
