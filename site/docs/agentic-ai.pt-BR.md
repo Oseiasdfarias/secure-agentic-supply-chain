@@ -1,5 +1,6 @@
 ---
 hide:
+
   - navigation
 ---
 
@@ -47,7 +48,7 @@ Os documentos da empresa (políticas, procedimentos, contratos) viram uma base d
     - Uma seção que parece injeção de prompt é indexada com todos os trechos **sinalizados**, para que um ataque dividido entre trechos ainda seja pego.
 3. **Mascaramento:** dados pessoais nos títulos, subtítulos e texto são mascarados (`<CPF>`, `<PERSON>`) antes de qualquer coisa ser guardada. A base de conhecimento responde sobre procedimentos e não tem motivo para guardar o CPF de ninguém.
 4. **Embeddings:** cada trecho vira um vetor de 1.024 dimensões (bge-m3 localmente, multilíngue; Titan Text Embeddings V2 na AWS).
-5. **Busca vetorial:** a pergunta vira um embedding do mesmo jeito, e os trechos mais próximos são encontrados por k-NN (HNSW com produto interno sobre vetores normalizados, igual ao índice do lab).
+5. **Busca híbrida:** a pergunta vira um embedding do mesmo jeito e é casada de duas formas: k-NN sobre os vetores (HNSW, produto interno sobre vetores normalizados, o índice do lab) e BM25 sobre o mesmo título, cabeçalho e texto. Vinte candidatos de cada são fundidos por Reciprocal Rank Fusion (k = 60). Um reranker pode reordená-los atrás do guardrail; ele vem desligado ([Recuperação](decisions/retrieval.md)).
 6. **Recuperação não confiável:** cada trecho recuperado (título, subtítulo e texto) passa de novo pelo guardrail antes que o modelo do especialista o leia.
     - Trechos sinalizados ficam em quarentena.
     - Trechos sensíveis são retidos.
@@ -79,7 +80,7 @@ A memória é um caminho clássico para o **envenenamento de memória**: o que �
 
 O guardrail é uma **cadeia de responsabilidade**: uma lista ordenada de etapas, em que cada uma inspeciona o texto e pode bloqueá-lo, mascarar parte dele ou sinalizá-lo. As etapas cobrem palavras proibidas, ataques ao prompt, credenciais, expressões regulares próprias e filtros de conteúdo. A configuração usa os mesmos nomes de campo de uma requisição `CreateGuardrail` do Amazon Bedrock, e cada etapa adiciona um evento ao trace.
 
-A etapa de ataques ao prompt é um detector heurístico por trás de uma interface. Um modelo juiz pode substituí-lo sem mexer no pipeline.
+As etapas de ataque ao prompt e de conteúdo ficam atrás de interfaces. A heurística decide primeiro; um modelo juiz pequeno (ou, na AWS, o Bedrock Guardrails) decide o que ela deixa em aberto, em cascata. O recall foi de 0,61 a 0,95 num hold-out ([Guardrails](decisions/guardrails.md)).
 
 ## Agentes independentes do modelo
 

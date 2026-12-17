@@ -1,5 +1,6 @@
 ---
 hide:
+
   - navigation
 ---
 
@@ -57,7 +58,7 @@ O gateway é o único componente autorizado a transformar `<CPF_1>` de volta num
 
 ## 8. Dentro do especialista da base de conhecimento
 
-O especialista gera o embedding da pergunta, busca num índice vetorial (k-NN) e passa **cada trecho recuperado** pelo guardrail antes que o seu próprio modelo o veja:
+O especialista gera o embedding da pergunta, busca por vetor (k-NN) e por palavra (BM25), funde as duas ordenações (RRF) e passa **cada trecho recuperado** pelo guardrail antes que o seu próprio modelo o veja:
 
 - trechos com credenciais ou termos proibidos são **retidos**;
 - trechos que parecem injeção de prompt ficam em **quarentena**;

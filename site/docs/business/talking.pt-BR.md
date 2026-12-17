@@ -51,7 +51,7 @@
 
 **Segurança**
 
-- *A IA pode ser enganada para vazar?* Um ataque conhecido é bloqueado, mas uma paráfrase pode passar por um detector heurístico. As defesas estruturais limitam o dano: pseudônimos, escopos, um especialista somente leitura, nenhuma rota de saída. Diga o limite antes que o encontrem.
+- *A IA pode ser enganada para vazar?* Os ataques conhecidos são bloqueados pela heurística, e as paráfrases por um modelo juiz pequeno em cascata (recall 0,95 num hold-out, com três ataques ainda passando). As defesas estruturais limitam o dano do que passa: pseudônimos, escopos, um especialista somente leitura, nenhuma rota de saída. Diga o limite antes que o encontrem.
 - *E se o provedor do modelo for invadido?* O provedor só guarda pseudônimos.
 
 **Operações**
@@ -66,7 +66,7 @@
 | "É compatível com a LGPD." | "Apoia a conformidade com a LGPD. Estes são os controles, e estes são os deveres que continuam com a empresa." |
 | "Os dados são anônimos." | "Os dados são pseudonimizados. Continuam sendo dados pessoais enquanto puderem ser revertidos." |
 | "A IA não vaza dados." | "A IA nunca recebe dado pessoal, e os ataques são testados. Aqui está o que os testes não cobrem." |
-| "Está pronto para produção." | "É um projeto de estudo com dados sintéticos. A implantação na AWS está desenhada, e quatro adaptadores ainda faltam." |
+| "Está pronto para produção." | "É um projeto de estudo com dados sintéticos. O lado AWS é código: os adaptadores de modelo e de guardrail do Bedrock estão testados offline, e a rede está em Terraform; faltam dois adaptadores." |
 | "A exclusão é completa." | "A exclusão cobre o mapeamento do CPF e a memória do assistente. O sistema de origem é tratado à parte." |
 
 ## Para onde ir depois

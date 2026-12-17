@@ -41,7 +41,7 @@
 **O negócio ganha.** Segredos internos, como códigos de desconto ou nomes de projeto, e dados pessoais não saem por causa de uma frase esperta. A proteção não depende de o modelo se comportar.
 
 !!! note "Limite honesto"
-    O detector de ataques é heurístico. Uma reescrita criativa de um ataque pode passar, e os testes registram esses casos. As defesas estruturais (pseudônimos em todo lugar, escopos, um especialista somente leitura, nenhuma rota de saída) é que seguram o peso.
+    O detector de ataques pode rodar em cascata: heurísticas baratas primeiro, depois um modelo juiz pequeno no que elas deixam passar. Num hold-out ele pega 95% dos ataques, e três ainda passam; os evals registram esses casos. As defesas estruturais (pseudônimos em todo lugar, escopos, um especialista somente leitura, nenhuma rota de saída) é que seguram o peso.
 
 ## 5. A direção quer testar um modelo hospedado
 

@@ -1,6 +1,7 @@
 ---
 title: Overview
 hide:
+
   - navigation
   - toc
 ---
@@ -21,10 +22,11 @@ hide:
 <span><b>6</b>lab challenges</span>
 <span><b>2</b>agents</span>
 <span><b>9</b>threats tested</span>
-<span><b>~620</b>tests</span>
+<span><b>~1,040</b>tests</span>
 </div>
 <div class="hm-cta">
 <a class="solid" href="how-it-works/">{{icon:material/arrow-right}} How it works</a>
+<a href="interview/system-design/">{{icon:material/school-outline}} Interview prep</a>
 <a href="aws/deploy/">{{icon:fontawesome/brands/aws}} Deploy to AWS</a>
 <a href="https://github.com/oseiasdfarias/secure-agentic-supply-chain">{{icon:fontawesome/brands/github}} GitHub</a>
 </div>

@@ -1,6 +1,7 @@
 # AWS services
 
 Every local component has a managed AWS counterpart. Most of them are the services of the original lab, built around **Amazon Bedrock AgentCore**. The code was written against the same contracts:
+
 - the orchestrator speaks the AgentCore Runtime HTTP contract;
 - the specialist speaks A2A;
 - the memory interface matches AgentCore Memory;
@@ -31,6 +32,7 @@ Every local component has a managed AWS counterpart. Most of them are the servic
 ### Amazon Bedrock AgentCore Runtime
 
 It hosts the two agents as containers from Amazon ECR, in isolated microVMs per session. Each agent is configured with:
+
 - **protocol:** HTTP for the orchestrator (`/invocations` and `/ping` on port 8080), A2A for the specialist (port 9000, agent card);
 - **inbound authorization:** a custom JWT authorizer with Cognito's discovery URL and the allowed client ids. The runtime rejects unauthenticated calls before the code runs, and the code verifies the token again (defence in depth);
 - **network mode:** VPC, in private subnets (challenge F);
@@ -45,18 +47,21 @@ It exposes the business tools as an MCP endpoint, with a JWT authorizer (Cognito
 ### Amazon Bedrock AgentCore Memory
 
 A memory resource with an **event expiry** (30 days, equal to the pseudonym expiry) and three built-in strategies: *semantic*, *user preference* and *summary*. Their namespaces are the same as locally (`supplychain/user/{actorId}/…`).
+
 - The orchestrator writes events with `actorId` (from the token) and `sessionId` (from the runtime).
 - The pseudonymizer and the output guardrail still run **before** anything is written: AgentCore Memory stores what it is given, so it must only ever be given pseudonyms.
 
 ### Amazon Bedrock Knowledge Bases + OpenSearch Serverless
 
 An S3 data source, **Titan Text Embeddings V2** (1,024 dimensions) and an existing OpenSearch Serverless vector collection. The index is `bedrock-knowledge-base-index`, with vector field `bedrock-kb-vector`, text field `AMAZON_BEDROCK_TEXT_CHUNK` and metadata field `AMAZON_BEDROCK_METADATA`.
+
 - Bedrock doesn't mask personal data at ingestion. The masking and section screening run as a **pre-processing step** (a Lambda or ECS task) that writes cleaned documents to the bucket the knowledge base reads.
 - The specialist calls `Retrieve`, and the guardrail still screens every chunk.
 
 ### Amazon Bedrock Guardrails
 
 The same policy, created with `CreateGuardrail`:
+
 - **content filters:** violence, hate, insults, and *prompt attack* on input;
 - **word policy:** for example the codename "Project Meridian";
 - **sensitive information:** e-mail and phone entities, plus **regexes** for CPF, CNPJ and discount codes. Bedrock has no built-in Brazilian identifiers;
@@ -74,6 +79,7 @@ A user pool with a **resource server** `supplychain` that defines the scopes `re
 ### Amazon ElastiCache for Valkey + AWS KMS
 
 The pseudonym vault, in private subnets, with TLS in transit, encryption at rest with a KMS key, and **RBAC users** that mirror the local ACL:
+
 - the orchestrator can write tokens but not read values;
 - the gateway can resolve tokens;
 - the BFF can only read values, for the reveal;
@@ -88,6 +94,7 @@ The agents run in **private subnets** with no internet gateway. **VPC interface 
 ### Panel and BFF
 
 The panel's static files go to **S3** (private) behind **CloudFront** (origin access control and an AWS WAF web ACL). The BFF runs on **Lambda** behind **API Gateway**:
+
 - the persona client secrets come from Secrets Manager;
 - sessions live in **DynamoDB** with a time-to-live;
 - the cookie is `Secure`.

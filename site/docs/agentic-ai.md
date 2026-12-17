@@ -1,5 +1,6 @@
 ---
 hide:
+
   - navigation
 ---
 
@@ -47,7 +48,7 @@ Company documents (policies, procedures, contracts) are turned into a searchable
     - A section that looks like a prompt injection is indexed with every chunk **flagged**, so a payload split across chunks is still caught.
 3. **Masking:** personal data in titles, headings and text is masked (`<CPF>`, `<PERSON>`) before anything is stored. The knowledge base answers questions about procedures and has no reason to hold anyone's CPF.
 4. **Embeddings:** each chunk becomes a 1,024-dimension vector (bge-m3 locally, multilingual; Titan Text Embeddings V2 on AWS).
-5. **Vector search:** the question is embedded the same way and the nearest chunks are found by k-NN (HNSW with inner product on normalised vectors, the same as the lab's index).
+5. **Hybrid search:** the question is embedded the same way and matched two ways: k-NN over the vectors (HNSW, inner product on normalised vectors, the lab's index) and BM25 over the same title, heading and text. Twenty candidates from each are fused by Reciprocal Rank Fusion (k = 60). A reranker can reorder them behind the guardrail; it is off by default ([Retrieval](decisions/retrieval.md)).
 6. **Untrusted retrieval:** every retrieved chunk (title, heading and text) passes the guardrail again before the specialist's model reads it.
     - Flagged chunks are quarantined.
     - Sensitive chunks are withheld.
@@ -79,7 +80,7 @@ Memory is a classic path for **memory poisoning**: whatever is stored is replaye
 
 The guardrail is a **chain of responsibility**: an ordered list of steps that each inspect the text and may block it, mask part of it, or flag it. The steps cover denied words, prompt attacks, credentials, custom regexes and content filters. Their configuration uses the same field names as an Amazon Bedrock `CreateGuardrail` request, and each step adds a trace event.
 
-The prompt-attack step is a heuristic detector behind an interface. A judge model can replace it without touching the pipeline.
+The prompt-attack and content steps sit behind interfaces. Heuristics decide first; a small judge model (or, on AWS, Bedrock Guardrails) decides what they leave open, in a cascade. Recall went from 0.61 to 0.95 on a hold-out set ([Guardrails](decisions/guardrails.md)).
 
 ## Model-agnostic agents
 

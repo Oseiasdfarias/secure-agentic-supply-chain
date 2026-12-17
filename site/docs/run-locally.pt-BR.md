@@ -1,5 +1,6 @@
 ---
 hide:
+
   - navigation
 ---
 
@@ -65,9 +66,20 @@ Defina `LLM_PROVIDER=openai` e `OPENAI_API_KEY` no `.env`. A chamada sai pelo pr
 ## Testes
 
 ```bash
-make check         # lint, formatação, contratos de arquitetura, tipagem estrita, ~620 testes (o que o CI roda)
+make check         # lint, formatação, contratos de arquitetura, tipagem estrita, ~1.040 testes (o que o CI roda)
 make integration   # de ponta a ponta, contra o ambiente rodando e o modelo local de verdade
 ```
+
+## Evals e a checagem da infraestrutura
+
+```bash
+make eval-check                 # o portão de regressão: suítes determinísticas contra evals/thresholds.yaml
+make eval SUITE=retrieval       # precisa do Ollama + bge-m3; guardrails e pii não precisam de nada; agent precisa de MODEL=...
+make eval SUITE=memory          # recall semântico contra o léxico; grava evals/reports/memory-compare.md
+make iac-check                  # terraform fmt + validate; TF_PLUGIN_DIR=... reaproveita um provider AWS local
+```
+
+O Terraform é validado, nunca aplicado a partir de um notebook. Os testes de política dele (sem NAT gateway, sem `0.0.0.0/0`, o guardrail lido de `policy/guardrail.yaml`) rodam dentro do `make check`.
 
 ## Regravar o GIF de demonstração
 

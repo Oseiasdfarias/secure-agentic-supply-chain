@@ -1,5 +1,6 @@
 ---
 hide:
+
   - navigation
 ---
 
@@ -57,7 +58,7 @@ The gateway is the only component allowed to turn `<CPF_1>` back into a real CPF
 
 ## 8. Inside the knowledge-base specialist
 
-The specialist embeds the question, searches a vector index (k-NN), and passes **every retrieved chunk** through the guardrail before its own model sees it:
+The specialist embeds the question, searches by vector (k-NN) and by keyword (BM25), fuses the two rankings (RRF), and passes **every retrieved chunk** through the guardrail before its own model sees it:
 
 - chunks with credentials or forbidden terms are **withheld**;
 - chunks that look like prompt injection are **quarantined**;

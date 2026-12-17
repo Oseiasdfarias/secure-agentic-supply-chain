@@ -51,7 +51,7 @@
 
 **Security**
 
-- *Can the AI be tricked into leaking?* A known attack is blocked, but a paraphrase can pass a heuristic. The structural defenses limit the damage: pseudonyms, scopes, a read-only specialist, no route out. Name the limit before they find it.
+- *Can the AI be tricked into leaking?* Known attacks are blocked by heuristics, and paraphrases by a small judge model in a cascade (recall 0.95 on a hold-out set, with three attacks still passing). The structural defenses limit the damage of what gets through: pseudonyms, scopes, a read-only specialist, no route out. Name the limit before they find it.
 - *What if the model provider is breached?* The provider only ever holds pseudonyms.
 
 **Operations**
@@ -66,7 +66,7 @@
 | "It is LGPD compliant." | "It supports LGPD compliance. These are the controls, and these are the duties that stay with the company." |
 | "The data is anonymous." | "The data is pseudonymized. It is still personal data while it can be reversed." |
 | "The AI cannot leak data." | "The AI never receives personal data, and attacks are tested. Here is what the tests do not cover." |
-| "It is ready for production." | "It is a study project on synthetic data. The AWS deployment is designed, and four adapters are still to be written." |
+| "It is ready for production." | "It is a study project on synthetic data. The AWS side is code: the Bedrock model and guardrail adapters are tested offline and the network is Terraform; two adapters are still to be written." |
 | "Deletion is complete." | "Deletion covers the CPF mapping and the assistant's memory. The system of record is handled separately." |
 
 ## Where to go next

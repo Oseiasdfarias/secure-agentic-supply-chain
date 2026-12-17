@@ -1,46 +1,67 @@
 ---
 hide:
+
   - navigation
 ---
 
 # Decisões e limitações
 
-## Principais decisões
+Cada decisão de arquitetura tem a sua página, contada duas vezes: como problema de **negócio** (risco, custo, LGPD) e como escolha **técnica** (opções, medições, modos de falha, a forma na AWS). Cada página termina com três coisas:
 
-| Decisão | Em vez de | Por quê |
+- como contar a decisão em 30 segundos, em 2 minutos e em profundidade;
+- as perguntas que um entrevistador provavelmente fará, com respostas;
+- o que eu mudaria em escala.
+
+Os 25 ADRs por trás delas estão em [docs/adr](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/), no repositório.
+
+| Página | A decisão numa linha | ADRs |
 |---|---|---|
-| **Local primeiro, pronto para o AgentCore** | Construir direto na AWS | Tudo pode ser rodado, testado e atacado num notebook sem custo, enquanto o código mantém os contratos da AWS. |
-| **Substitutos open source que se comportam como os serviços da AWS** | Mocks | O Keycloak emite tokens OAuth2 de verdade; o OpenSearch usa o mapeamento de índice real da base de conhecimento; o armazenamento de memória tem o formato do AgentCore Memory. Ir para a AWS é configuração mais alguns adaptadores. |
-| **Pseudonimizar, não só mascarar** | Trocar dados pessoais por `<CPF>` | O modelo ainda consegue raciocinar sobre "o mesmo cliente", e as ferramentas ainda conseguem consultar pelo CPF, sem que o modelo o veja. |
-| **Tokens com escopo de ator** | Tokens por requisição ou globais | A memória atravessa sessões, então a mesma pessoa precisa do mesmo token para aquele ator, e atores diferentes não podem compartilhar tokens. |
-| **Repassar o token de quem perguntou** | Uma conta de serviço para os agentes | O modelo nunca consegue fazer mais do que a pessoa que perguntou. Os escopos são exigidos onde cada ferramenta roda. |
-| **Revelar como ação humana** | Uma ferramenta de despseudonimização para o modelo | Um modelo nunca pode decidir expor dados pessoais. |
-| **Apagar o mapeamento e a memória, não os logs** | Reescrever também logs e traces | A memória é onde um token ainda agrupa o que foi dito sobre uma pessoa, então ela é limpa primeiro e depois o mapeamento é apagado. Os logs só têm tokens, e uma exclusão atômica deixa órfãs todas as cópias, inclusive as que ninguém conhece. |
-| **Política de guardrails com os nomes de campo do Bedrock** | Um formato próprio | A mesma política vira uma requisição `CreateGuardrail` na AWS. |
-| **O especialista tem uma única ferramenta, somente leitura** | Dar a ele as ferramentas de negócio | Um documento que escape do guardrail pode mudar palavras, nunca ações. |
-| **Mascarar dados pessoais na ingestão** | Pseudonimizar na hora da resposta | A base de conhecimento responde sobre procedimentos e não tem motivo para guardar identificadores de ninguém. |
-| **A memória se degrada, a segurança falha fechada** | Falhar fechado também em erros de memória | A memória guarda só pseudônimos e é uma conveniência. Um erro no guardrail ou no cofre interrompe a requisição. |
-| **Nenhuma rota de saída, mais um proxy** | Confiar que o código não vai chamar para fora | A saída de um agente manipulado tem que ser fechada pela rede, não pelo prompt. |
-| **Clean Architecture garantida no CI** | Só convenções | A lógica de segurança continua testável sem frameworks, e os adaptadores da AWS se encaixam em interfaces que já existem. |
+| [Como sabemos que funciona](decisions/evals.md) | Suítes de eval sobre o código de produção, com portões que falham em qualquer caso novo que falhe | 0014 |
+| [Guardrails](decisions/guardrails.md) | Heurística primeiro, depois um juiz por modelo em cascata; o Bedrock Guardrails atrás da mesma porta | 0007, 0015, 0025 |
+| [Privacidade desde o projeto](decisions/privacy.md) | Pseudônimos por ator, resolvidos na borda; o apagamento remove um vínculo | 0006, 0012 |
+| [Ferramentas e identidade](decisions/tools-and-identity.md) | O token de quem pergunta em cada salto, um escopo por ferramenta, uma pessoa aprova as escritas | 0004, 0005, 0018 |
+| [Recuperação](decisions/retrieval.md) | Um especialista só de leitura por A2A; BM25 + k-NN fundidos por RRF; o reranker atrás do guardrail | 0009, 0023 |
+| [Memória](decisions/memory.md) | O formato do AgentCore Memory; recall semântico; consolidação protegida por identificadores | 0008, 0024 |
+| [Confiabilidade e controle de custo](decisions/reliability.md) | Orçamento por pergunta, uma camada de retentativa, disjuntores, escritas idempotentes | 0017, 0019, 0020 |
+| [Modelos](decisions/models.md) | Aliases atrás de um gateway; a classificação dos dados decide onde a conversa pode rodar | 0021, 0025 |
+| [Observabilidade e streaming](decisions/observability.md) | OpenTelemetry para o Langfuse; streaming do trabalho, a resposta só depois do guardrail | 0016, 0022 |
+| [Plataforma](decisions/platform.md) | Local primeiro, pronta para o AgentCore; sem rota de saída; o lado AWS em Terraform | 0001, 0002, 0003, 0010, 0011, 0025 |
+
+## Princípios que atravessam todas
+
+- **Quem garante a segurança é a rede e o código, não o prompt.** Um agente manipulado encontra uma rede fechada, um token com escopo e uma pessoa que aprova as escritas.
+- **Medir antes de confiar.**
+  - O limiar da memória, a cascata dos guardrails e a escolha do reranker foram decididos por eval.
+  - Dois deles saíram diferentes do planejado: o limiar de 0,9 fundia dois fornecedores, e o reranker perdeu um caso.
+- **Conveniências degradam; a segurança falha fechada.** Memória, juiz, reranker e telemetria degradam, enquanto o cofre e a identidade falham fechados.
+- **Cada política é escrita uma vez.** O YAML do guardrail constrói o pipeline local e o Bedrock Guardrail; o YAML de rede alimenta o Terraform e o teste dele.
+- **Portas em toda fronteira.** O modelo e os guardrails do Bedrock chegaram como adaptadores, sem tocar num caso de uso.
 
 ## Limitações conhecidas
 
-!!! warning "Detecção heurística de ataques ao prompt"
-    O detector pega famílias de sinais conhecidas (em português e inglês, variantes codificadas e escondidas), mas uma **paráfrase** criativa passa. Os testes registram esses casos como falhas esperadas. O detector fica por trás de uma interface, então um modelo juiz ou o filtro de ataques ao prompt do Bedrock Guardrails pode ocupar o lugar dele. Enquanto isso, as defesas estruturais seguram o peso: pseudônimos em todo lugar, dados delimitados, um especialista somente leitura, escopos por ferramenta e nenhuma rota de saída.
-
-- **A detecção estatística de nomes mascara demais e de menos.** Algumas palavras em português com inicial maiúscula são marcadas como pessoas (uma resposta mostra `<PERSON_2>` onde estava escrito "Pedido"), e um nome incomum pode passar. Os identificadores brasileiros são confiáveis porque os seus dígitos verificadores são validados.
-- **Modelo local pequeno.** Um modelo de 3 bilhões de parâmetros numa CPU é lento e às vezes responde sem chamar nenhuma ferramenta. Os testes de integração permitem uma nova tentativa. Um modelo hospedado maior funciona melhor e não exige mudar o código.
-- **A recuperação é só busca vetorial.** Não há ranking por palavra-chave ou híbrido, nem reranker. Isso basta para poucos documentos, menos para um acervo grande.
-- **As sessões do painel ficam em memória,** e as personas são escolhidas, não há login. Uma implantação de produção usaria um armazenamento de sessões e login de usuário de verdade (user pools do Cognito) por cima dos clientes das personas.
-- **A regra de firewall da máquina,** que impede os contêineres de alcançar serviços nos endereços da máquina, precisa de root e não sobrevive a uma reinicialização.
-- **A exclusão cobre só o mapeamento do CPF.** Os tokens de nome, telefone ou e-mail da mesma pessoa expiram com o TTL. Apagar o titular inteiro exige uma busca no sistema de origem.
-- **Os logs mantêm tokens órfãos, e os eventos de auditoria ainda não têm período de retenção.** Um token apagado num log não aponta para nada, então é deixado de propósito. As linhas de auditoria não carregam nenhuma referência ao cliente hoje, então a questão da retenção continua em aberto.
-- **A implantação na AWS está desenhada, mas não provisionada.** Ainda faltam escrever quatro adaptadores (modelos do Bedrock, AgentCore Memory, `Retrieve` do Bedrock, `ApplyGuardrail`).
+- **Um modelo local pequeno.**
+  - O qwen2.5:3b em CPU leva 18 s no p50 e mais de 5 minutos no p95, e às vezes responde sem usar ferramenta.
+  - O sucesso dele no eval do agente é 0,85.
+  - Um modelo hospedado não exige mudança de código; as conversas confidenciais continuam locais.
+- **Os guardrails não são perfeitos.**
+  - O recall da heurística é 0,61.
+  - A cascata chega a 0,95, a cerca de 3,6 s por texto verificado em CPU.
+  - Três ataques passam por todas as variantes, e estão listados como falhas conhecidas.
+- **A detecção de nomes** mascara algumas palavras portuguesas com maiúscula e pode perder um nome incomum. Os identificadores brasileiros são confiáveis, porque o dígito verificador é validado.
+- **O apagamento cobre o vínculo do CPF** e todo registro de memória que o cita, com os vetores. Os tokens de nome, telefone ou e-mail da mesma pessoa expiram pelo TTL.
+- **A memória não resolve contradições.** "Prefere tabelas" e "prefere gráficos" ficam as duas.
+- **A implantação na AWS está validada em código, não provisionada.**
+  - O modelo e os guardrails do Bedrock estão escritos e testados offline.
+  - Rede, Cognito, guardrail, ECR e IAM estão em Terraform.
+  - Faltam os adaptadores de AgentCore Memory e de Knowledge Base, e o AgentCore na IaC (provider AWS 6.x).
+- **As sessões do painel ficam na memória do BFF.** As pessoas entram pelo Keycloak (OIDC code flow com PKCE); a produção precisa de um armazenamento de sessão compartilhado.
+- **A regra de firewall do host** que afasta os contêineres dos serviços do host precisa de root e não sobrevive a um reboot.
 
 ## Próximos passos
 
-- Um modelo juiz por trás da interface de ataques ao prompt, e um conjunto separado de ataques parafraseados para medi-lo.
-- Um período de retenção para os eventos de auditoria, com qualquer referência ao cliente pseudonimizada desde o início.
-- Os quatro adaptadores da AWS, e CDK ou Terraform para a implantação descrita aqui.
-- Recuperação híbrida (palavra-chave e vetor) com um reranker.
-- Login de usuário de verdade no painel, mapeado para personas por grupo.
+- Os dois adaptadores AWS que faltam, o AgentCore no Terraform, e uma implantação com o eval de guardrails rodando contra o Bedrock Guardrails.
+- Um classificador treinado de ataque de prompt como camada mais barata da cascata.
+- Tratamento de contradições na memória.
+- Chaves virtuais com orçamento por persona no gateway de modelos.
+- Um coletor OTLP dentro da rede privada, com amostragem de cauda.
+- Um armazenamento de sessão compartilhado para o BFF, para rodar com mais de uma réplica.

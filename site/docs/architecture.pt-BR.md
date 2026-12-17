@@ -1,5 +1,6 @@
 ---
 hide:
+
   - navigation
 ---
 
@@ -30,11 +31,15 @@ Cada serviço da AWS usado no lab tem um substituto open source que se comporta 
 | **Orquestrador** | O agente principal. Verifica tokens, roda os guardrails e o pseudonimizador, recupera e guarda memória, e chama as ferramentas e o especialista. Segue o contrato HTTP do AgentCore Runtime. | A, B, C, E |
 | **Gateway de ferramentas** | Um servidor MCP com as ferramentas de negócio (estoque, fornecedores, qualidade, pedidos). Confere um escopo por ferramenta, resolve pseudônimos para as consultas e pseudonimiza os resultados. | C |
 | **Especialista KB** | Um segundo agente, exposto via A2A, que responde a partir dos documentos da empresa por busca vetorial, tratando a entrada como não confiável. | D |
-| **Banco vetorial** | OpenSearch com o plugin k-NN, usando o mesmo mapeamento de índice da base de conhecimento do Bedrock usada no lab. | D |
+| **Banco vetorial** | OpenSearch com o plugin k-NN, usando o mesmo mapeamento de índice da base de conhecimento do Bedrock usada no lab, mais um campo de palavras (analisador `brazilian`) para o BM25. | D |
 | **Cofre** | Valkey guardando token ↔ valor cifrado, com um usuário de controle de acesso separado por serviço. | A (extensão) |
 | **Memória** | Um armazenamento no formato da API do AgentCore Memory: eventos por ator e sessão, e registros de longo prazo em namespaces. | E |
 | **Provedor de identidade** | Keycloak com OAuth2 client credentials e os escopos `supplychain/read` e `supplychain/write`. | B |
 | **Proxy de saída** | A única saída da rede privada, com uma lista de permissões de dois destinos. | F |
+| **Gateway de modelos** | Um proxy LiteLLM com aliases de modelo. Desvia uma conversa com dado confidencial para um modelo local, recusa de novo no proxy, e registra tokens e custo por persona ([Modelos](decisions/models.md)). | — |
+| **Aprovações** | Escritas pendentes no gateway de ferramentas, concluídas só por uma pessoa com o escopo de aprovação que entrou no painel ([Ferramentas e identidade](decisions/tools-and-identity.md)). | B |
+| **Worker** | Roda perguntas enfileiradas de forma assíncrona; as chaves de idempotência tornam a repetição segura ([Confiabilidade](decisions/reliability.md)). | — |
+| **Telemetria** | Spans OpenTelemetry para o Langfuse, com o conteúdo desligado por padrão ([Observabilidade](decisions/observability.md)). | — |
 
 ## Zonas de confiança
 

@@ -1,5 +1,6 @@
 ---
 hide:
+
   - navigation
 ---
 
@@ -29,12 +30,16 @@ Each AWS service from the lab has an open-source stand-in that behaves the same 
 | **BFF** | Holds the personas' client secrets, gets tokens, keeps server-side sessions, calls the orchestrator, performs the audited reveal and the erasure on request. | B |
 | **Orchestrator** | The main agent. Verifies tokens, runs the guardrails and the pseudonymizer, recalls and stores memory, and calls tools and the specialist. Speaks the AgentCore Runtime HTTP contract. | A, B, C, E |
 | **Tools gateway** | An MCP server with the business tools (inventory, suppliers, quality, orders). It checks a scope per tool, resolves pseudonyms for the queries, and pseudonymizes results. | C |
-| **KB specialist** | A second agent, exposed over A2A, that answers from company documents through vector search with untrusted-input handling. | D |
-| **Vector store** | OpenSearch with the k-NN plugin, using the same index mapping as the lab's Bedrock knowledge base. | D |
+| **KB specialist** | A second agent, exposed over A2A, that answers from company documents through hybrid search (BM25 + k-NN, fused by RRF) with untrusted-input handling. | D |
+| **Vector store** | OpenSearch with the k-NN plugin, using the same index mapping as the lab's Bedrock knowledge base, plus a keyword field (`brazilian` analyzer) for BM25. | D |
 | **Vault** | Valkey holding token ↔ encrypted value, with a separate access-control user per service. | A (extension) |
 | **Memory** | A store shaped like the AgentCore Memory API: events per actor and session, and long-term records in namespaces. | E |
 | **Identity provider** | Keycloak with OAuth2 client credentials and the scopes `supplychain/read` and `supplychain/write`. | B |
 | **Egress proxy** | The only way out of the private network, with an allowlist of two destinations. | F |
+| **Model gateway** | A LiteLLM proxy with model aliases. It routes a conversation with confidential data to a local model, refuses it again at the proxy, and logs tokens and cost per persona ([Models](decisions/models.md)). | — |
+| **Approvals** | Pending writes in the tools gateway, completed only by a person with the approve scope who signed in to the panel ([Tools and identity](decisions/tools-and-identity.md)). | B |
+| **Worker** | Runs queued questions asynchronously; idempotency keys make re-runs safe ([Reliability](decisions/reliability.md)). | — |
+| **Telemetry** | OpenTelemetry spans to Langfuse, content off by default ([Observability](decisions/observability.md)). | — |
 
 ## Trust zones
 

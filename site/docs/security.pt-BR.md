@@ -1,5 +1,6 @@
 ---
 hide:
+
   - navigation
 ---
 
@@ -147,6 +148,8 @@ flowchart TB
 Cada etapa adiciona um evento ao **trace de segurança**: <span class="chip bad">prompt_attack · blocked</span> <span class="chip info">pii · pseudonymized · CPF x1</span> <span class="chip warn">regex:discount-code · masked</span> <span class="chip info">memory · recalled</span>. O trace nunca contém valores: só camada, ação, tipo e quantidade.
 
 As regex da política são verificadas quando são carregadas, e padrões sujeitos a backtracking catastrófico são rejeitados. Um guardrail que lança um erro **falha fechado**: a requisição é recusada.
+
+Com `GUARDRAIL_JUDGE=cascade` (desligado por padrão), as checagens de ataque e de conteúdo rodam em **cascata**: as heurísticas bloqueiam o que reconhecem, e um modelo juiz pequeno lê o que elas deixam passar (qwen2.5:3b localmente, o `ApplyGuardrail` do Bedrock na AWS). [Decisões de guardrails](decisions/guardrails.md) traz os números e os trade-offs.
 
 ## Isolamento de rede
 

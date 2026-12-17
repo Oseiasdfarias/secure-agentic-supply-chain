@@ -1,5 +1,6 @@
 ---
 hide:
+
   - navigation
 ---
 
@@ -14,6 +15,8 @@ Cada peça foi escolhida por um de dois motivos: ela se comporta como o serviço
 <div>{{icon:fontawesome/brands/aws}}<b>SDK bedrock-agentcore</b><span>O orquestrador segue o contrato do AgentCore Runtime: <code>/invocations</code> e <code>/ping</code> na porta 8080.</span></div>
 <div>{{icon:simple/modelcontextprotocol}}<b>Model Context Protocol</b><span>As ferramentas de negócio são um servidor MCP; o agente as descobre e chama via HTTP.</span></div>
 <div>{{icon:material/swap-horizontal}}<b>Protocolo A2A</b><span>Delegação de agente para agente: o especialista publica um agent card e aceita tarefas JSON-RPC.</span></div>
+<div>{{icon:material/router-network}}<b>Proxy LiteLLM</b><span>Um gateway para todos os aliases de modelo, com relatório de custo por persona; recusa mandar conversas pseudonimizadas para o alias externo.</span></div>
+<div>{{icon:material/gavel}}<b>Juiz de guardrail</b><span>Quando ligado, o qwen2.5:3b no Ollama lê o que as heurísticas baratas deixam passar; na AWS, o <code>ApplyGuardrail</code> do Bedrock assume esse papel.</span></div>
 <div>{{icon:simple/ollama}}<b>Ollama</b><span>Os modelos locais padrão: qwen2.5:3b para o chat, bge-m3 para os embeddings. Nenhum dado sai da máquina.</span></div>
 <div>{{icon:material/creation-outline}}<b>OpenAI (opcional)</b><span>Para demonstrações, pelo proxy de saída, só com dados sintéticos.</span></div>
 </div>
@@ -33,7 +36,8 @@ Cada peça foi escolhida por um de dois motivos: ela se comporta como o serviço
 
 <div class="mn-rows">
 <div>{{icon:simple/opensearch}}<b>OpenSearch k-NN</b><span>O banco vetorial, com o mesmo mapeamento de índice da base de conhecimento do Bedrock usada no lab.</span></div>
-<div>{{icon:simple/sqlite}}<b>SQLite</b><span>Eventos e registros de memória, por trás da interface do AgentCore Memory.</span></div>
+<div>{{icon:material/magnify}}<b>BM25 · RRF</b><span>Busca híbrida: resultados léxicos e vetoriais fundidos por rank recíproco, para que códigos como SKU-0013 sejam achados exatamente.</span></div>
+<div>{{icon:simple/sqlite}}<b>SQLite</b><span>Eventos e registros de memória, por trás da interface do AgentCore Memory, com vetores bge-m3 para recall semântico e consolidação.</span></div>
 <div>{{icon:material/file-document-outline}}<b>Dados sintéticos</b><span>Uma cadeia de suprimentos brasileira fictícia, com dígitos verificadores válidos, e dois documentos envenenados.</span></div>
 </div>
 
@@ -49,8 +53,11 @@ Cada peça foi escolhida por um de dois motivos: ela se comporta como o serviço
 ## Qualidade
 
 <div class="mn-rows">
-<div>{{icon:simple/pytest}}<b>pytest</b><span>Cerca de 620 testes unitários, de contrato e de ataque, mais testes de integração contra o ambiente rodando.</span></div>
+<div>{{icon:simple/pytest}}<b>pytest</b><span>Cerca de 1.040 testes unitários, de contrato e de ataque, mais testes de integração contra o ambiente rodando.</span></div>
 <div>{{icon:material/check-decagram-outline}}<b>ruff · mypy --strict</b><span>Lint, formatação e tipagem estática em todo commit.</span></div>
 <div>{{icon:material/layers-triple-outline}}<b>import-linter</b><span>Arquitetura como teste: os casos de uso nunca importam um framework; os serviços nunca importam uns aos outros.</span></div>
+<div>{{icon:material/chart-timeline-variant}}<b>OpenTelemetry · Langfuse</b><span>Traces entre os serviços; as notas dos evals presas aos traces no Langfuse, auto-hospedado.</span></div>
+<div>{{icon:material/clipboard-check-outline}}<b>Evals com portões</b><span>Suítes de agente, recuperação, memória, guardrails e PII; os limites em <code>evals/thresholds.yaml</code> quebram o build.</span></div>
+<div>{{icon:simple/terraform}}<b>Terraform</b><span>O lado AWS como código, validado e testado contra a política localmente, nunca aplicado daqui.</span></div>
 <div>{{icon:simple/githubactions}}<b>GitHub Actions</b><span>CI em todo push; este site é publicado com o GitHub Pages.</span></div>
 </div>

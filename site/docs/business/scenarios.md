@@ -41,7 +41,7 @@
 **The business gains.** Internal secrets, such as discount codes or project names, and personal data do not leave because of a clever sentence. The protection does not rely on the model behaving.
 
 !!! note "Honest limit"
-    The attack detector is heuristic. A creative rewording of an attack can pass it, and the tests record those cases. The structural defenses (pseudonyms everywhere, scopes, a read-only specialist, no route out) are what carry the weight.
+    The attack detector can run as a cascade: cheap heuristics first, then a small judge model on what they let through. On a hold-out set it catches 95% of attacks, and three still pass; the evals record them. The structural defenses (pseudonyms everywhere, scopes, a read-only specialist, no route out) are what carry the weight.
 
 ## 5. Management wants to try a hosted model
 

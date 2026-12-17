@@ -1,5 +1,6 @@
 ---
 hide:
+
   - navigation
 ---
 
@@ -147,6 +148,8 @@ flowchart TB
 Each step adds to the **security trace**: <span class="chip bad">prompt_attack · blocked</span> <span class="chip info">pii · pseudonymized · CPF x1</span> <span class="chip warn">regex:discount-code · masked</span> <span class="chip info">memory · recalled</span>. The trace never contains values: only layer, action, type and count.
 
 Policy regexes are checked when they are loaded, and patterns prone to catastrophic backtracking are rejected. A guardrail that throws an error **fails closed**: the request is refused.
+
+With `GUARDRAIL_JUDGE=cascade` (off by default), the attack and content checks run as a **cascade**: the heuristics block what they recognize, and a small judge model reads what they let through (qwen2.5:3b locally, Bedrock `ApplyGuardrail` on AWS). [Guardrails decisions](decisions/guardrails.md) has the numbers and the trade-offs.
 
 ## Network isolation
 

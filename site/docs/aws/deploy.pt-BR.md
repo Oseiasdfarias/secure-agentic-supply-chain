@@ -3,12 +3,11 @@
 Esta página descreve como levar o sistema para a AWS, na ordem em que as peças dependem umas das outras. Os comandos são **esboços ilustrativos**: confira a referência atual da AWS CLI para os parâmetros exatos e, numa implantação real, prefira infraestrutura como código (CDK ou Terraform).
 
 !!! note "O que está pronto e o que não está"
-    Os serviços já seguem os contratos do AgentCore, e tudo é configurado por variáveis de ambiente. Ainda faltam escrever quatro adaptadores, cada um por trás de uma interface que já existe, então nenhum caso de uso muda:
+    Os serviços já seguem os contratos do AgentCore, e tudo é configurado por variáveis de ambiente.
 
-    - um provedor de modelos do Bedrock para os agentes;
-    - um armazenamento no AgentCore Memory;
-    - um banco vetorial com o `Retrieve` do Bedrock;
-    - uma etapa com o `ApplyGuardrail`.
+    - **Escritos e testados offline (P10):** o provedor de modelos do Bedrock (`LLM_PROVIDER=bedrock`), o Bedrock Guardrails como juiz do guardrail (`GUARDRAIL_JUDGE_BACKEND=bedrock`), e o Terraform em `infra/terraform/` para a VPC e os endpoints, o Cognito, o guardrail, o ECR e o papel dos runtimes (`make iac-check`).
+    - **Ainda a escrever,** cada um atrás de uma interface que já existe, então nenhum caso de uso muda: um armazenamento no AgentCore Memory e um banco vetorial com o `Retrieve` do Bedrock.
+    - **Criados pelos passos abaixo, não pelo Terraform:** AgentCore Runtime, Gateway e Memory (os recursos deles no Terraform exigem o provider AWS 6.x).
 
 ## Ordem de provisionamento
 

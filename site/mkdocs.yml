@@ -39,6 +39,24 @@ plugins:
             Talking about it: Como falar disso
             Run locally: Rodar localmente
             Decisions and limitations: Decisões e limitações
+            Decisions: Decisões
+            How we know it works: Como sabemos que funciona
+            Guardrails: Guardrails
+            Privacy by design: Privacidade desde o projeto
+            Tools and identity: Ferramentas e identidade
+            Retrieval: Recuperação
+            Memory: Memória
+            Reliability and cost control: Confiabilidade e controle de custo
+            Models: Modelos
+            Observability and streaming: Observabilidade e streaming
+            Platform: Plataforma
+            Interview: Entrevista
+            System design in 45 minutes: System design em 45 minutos
+            The numbers: Os números
+            Question bank by role: Banco de perguntas por cargo
+            The business case: O caso de negócio
+            Stories (STAR): Histórias (STAR)
+            Glossary: Glossário
 hooks:
   - hooks/assets.py
   - hooks/diagrams.py
@@ -88,8 +106,26 @@ nav:
   - On AWS:
       - AWS services: aws/services.md
       - Deploy to AWS: aws/deploy.md
+  - Decisions:
+      - Decisions and limitations: decisions.md
+      - How we know it works: decisions/evals.md
+      - Guardrails: decisions/guardrails.md
+      - Privacy by design: decisions/privacy.md
+      - Tools and identity: decisions/tools-and-identity.md
+      - Retrieval: decisions/retrieval.md
+      - Memory: decisions/memory.md
+      - Reliability and cost control: decisions/reliability.md
+      - Models: decisions/models.md
+      - Observability and streaming: decisions/observability.md
+      - Platform: decisions/platform.md
+  - Interview:
+      - System design in 45 minutes: interview/system-design.md
+      - The numbers: interview/numbers.md
+      - Question bank by role: interview/questions.md
+      - The business case: interview/business-case.md
+      - Stories (STAR): interview/stories.md
+      - Glossary: interview/glossary.md
   - Run locally: run-locally.md
-  - Decisions and limitations: decisions.md
 
 markdown_extensions:
   - admonition
