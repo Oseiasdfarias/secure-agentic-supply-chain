@@ -250,3 +250,11 @@ h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: 0.01em; }
   .rail { overflow: visible; }
   .statusbar { flex-wrap: wrap; gap: 4px 16px; }
 }
+
+/* P07: tools the agent called while the answer is being prepared */
+.msg.working .tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.msg.working .tool {
+  font-size: 12px; padding: 2px 8px; border-radius: 4px;
+  border: 1px solid var(--border); background: var(--surface-2, transparent);
+}
+.msg.working .hint { opacity: 0.7; }

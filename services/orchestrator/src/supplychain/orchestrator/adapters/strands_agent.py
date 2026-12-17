@@ -16,6 +16,7 @@ from strands.tools.mcp import MCPClient
 from supplychain.orchestrator.adapters.budget_hooks import BudgetHooks, WallClock
 from supplychain.orchestrator.adapters.kb_client import kb_tool
 from supplychain.orchestrator.adapters.mcp_transport import recording_transport
+from supplychain.orchestrator.adapters.progress_hooks import ProgressHooks
 from supplychain.orchestrator.application.errors import BudgetExceededError
 from supplychain.orchestrator.application.memory import AgentContext, Turn
 from supplychain.orchestrator.application.ports import KnowledgeBase
@@ -210,7 +211,7 @@ class StrandsChatAgent:
                 system_prompt=system_prompt_with(context.notes, self._system_prompt),
                 messages=to_messages(context.history),  # type: ignore[arg-type]
                 callback_handler=None,
-                hooks=[hooks := BudgetHooks(BudgetMeter(self._budget))],
+                hooks=[hooks := BudgetHooks(BudgetMeter(self._budget)), ProgressHooks()],
                 retry_strategy=None,  # retries are ResilientModel's: one policy, with jitter, within budget
             )
             first_new = len(agent.messages)

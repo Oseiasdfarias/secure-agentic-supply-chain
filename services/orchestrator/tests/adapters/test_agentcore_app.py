@@ -143,3 +143,56 @@ def test_purge_is_not_a_wildcard_delete(request_):
     body = c.post("/invocations", json={"purge": request_}).json()
     assert "purged" not in body
     assert len(store.events) == 1
+
+
+def sse(response) -> list[dict]:
+    import json
+
+    return [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")]
+
+
+def test_stream_sends_progress_then_one_final_with_the_answer():
+    response = client(FakeChatAgent("42 units")).post(
+        "/invocations", json={"prompt": "CPF 529.982.247-25 stock?", "stream": True}
+    )
+    assert response.headers["content-type"].startswith("text/event-stream")
+    events = sse(response)
+    assert [e["type"] for e in events][-1] == "final"
+    assert sum(e["type"] == "final" for e in events) == 1
+    assert {"type": "status", "stage": "thinking"} in events
+    assert {"type": "trace", "layer": "pii", "action": "pseudonymized", "detail": "CPF x1"} in events
+    assert events[-1]["result"] == "42 units"
+    assert "42 units" not in str(events[:-1])  # the text leaves only in final, after the output guardrail
+
+
+def test_stream_errors_end_in_a_final_with_a_safe_error():
+    c = client(FakeChatAgent(error=ConnectionError("connection refused to 10.0.0.5")))
+    events = sse(c.post("/invocations", json={"prompt": "hi", "stream": True}))
+    assert events[-1] == {"type": "final", "error": "tools or model unavailable"}
+    assert "10.0.0.5" not in str(events)
+    assert sse(c.post("/invocations", json={"prompt": "", "stream": True})) == [
+        {"type": "final", "error": "empty prompt"}
+    ]
+
+
+def test_stream_budget_stop_is_a_final_with_the_reason():
+    from supplychain.orchestrator.application.errors import BudgetExceededError
+
+    events = sse(
+        client(FakeChatAgent(error=BudgetExceededError("time"))).post(
+            "/invocations", json={"prompt": "hi", "stream": True}
+        )
+    )
+    assert events[-1]["type"] == "final"
+    assert events[-1]["stopped"] == "time"
+    assert "narrower question" in events[-1]["result"]
+
+
+def test_an_unexpected_failure_in_a_stream_still_ends_it(caplog):
+    events = sse(
+        client(FakeChatAgent(error=ZeroDivisionError("boom"))).post(
+            "/invocations", json={"prompt": "hi", "stream": True}
+        )
+    )
+    assert events[-1]["type"] == "final"
+    assert "error" in events[-1]

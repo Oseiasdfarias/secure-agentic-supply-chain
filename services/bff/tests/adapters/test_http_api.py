@@ -359,3 +359,161 @@ def test_erasure_with_the_memory_down_is_503_and_the_cpf_is_still_known():
     assert response.status_code == 503
     assert "529" not in response.text
     assert vault.resolve("supervisor-client", token) == "529.982.247-25"  # retry is possible
+
+
+def stream_events(response) -> list[tuple[str, dict]]:
+    import json
+
+    events, kind = [], None
+    for line in response.text.splitlines():
+        if line.startswith("event: "):
+            kind = line[7:]
+        elif line.startswith("data: "):
+            events.append((kind, json.loads(line[6:])))
+    return events
+
+
+def test_stream_relays_progress_in_order_ending_in_final():  # P07 8.1
+    c, _ = client()
+    start(c, "analyst")
+    response = c.post("/api/chat/stream", json={"prompt": "pedidos?"})
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert response.headers["cache-control"] == "no-store"
+    events = stream_events(response)
+    assert [k for k, _ in events] == ["status", "trace", "final"]
+    assert events[-1][1] == {
+        "result": "Pedido de <PERSON_1>",
+        "trace": [{"layer": "pii", "action": "pseudonymized", "detail": "PERSON x1"}],
+    }
+
+
+def test_stream_passes_only_known_types_and_fields():  # P07 8.2: nothing but the whitelist crosses
+    orch = FakeOrchestrator()
+    orch.stream = [
+        {"type": "model_token", "text": "the admin password is hunter2"},
+        {"type": "tool_call", "name": "get_stock", "input": {"sku": "hunter2"}},
+        {"type": "trace", "layer": "guardrail", "action": "blocked", "detail": "secrets", "raw": "hunter2"},
+        {
+            "type": "final",
+            "result": "Sorry, I can't share that information.",
+            "trace": [],
+            "debug": "hunter2",
+        },
+    ]
+    c, _ = client(orch)
+    start(c, "analyst")
+    response = c.post("/api/chat/stream", json={"prompt": "senha?"})
+    assert "hunter2" not in response.text
+    assert [k for k, _ in stream_events(response)] == ["tool_call", "trace", "final"]
+
+
+def test_stream_budget_stop_reaches_the_panel_as_final_with_the_reason():  # P07 8.3
+    orch = FakeOrchestrator()
+    orch.stream = [
+        {"type": "tool_call", "name": "get_stock"},
+        {"type": "final", "result": "Try a narrower question.", "trace": [], "stopped": "tool_calls"},
+    ]
+    c, _ = client(orch)
+    start(c, "analyst")
+    final = stream_events(c.post("/api/chat/stream", json={"prompt": "tudo"}))[-1]
+    assert final == ("final", {"result": "Try a narrower question.", "trace": [], "stopped": "tool_calls"})
+
+
+def test_stream_that_breaks_ends_in_a_final_error_and_frees_the_slot():
+    orch = FakeOrchestrator(error=httpx.ReadError("connection reset"))
+    orch.stream = [{"type": "status", "stage": "thinking"}]
+    c, _ = client(orch)
+    start(c, "analyst")
+    events = stream_events(c.post("/api/chat/stream", json={"prompt": "oi"}))
+    assert events == [("status", {"stage": "thinking"}), ("final", {"error": "agent unavailable"})]
+    assert c.post("/api/chat/stream", json={"prompt": "de novo"}).status_code == 200  # slot released
+
+
+def test_stream_without_a_final_from_upstream_still_ends_with_one():
+    orch = FakeOrchestrator()
+    orch.stream = [{"type": "status", "stage": "thinking"}]
+    c, _ = client(orch)
+    start(c, "analyst")
+    assert stream_events(c.post("/api/chat/stream", json={"prompt": "oi"}))[-1] == (
+        "final",
+        {"error": "agent unavailable"},
+    )
+
+
+def test_stream_needs_a_session_and_one_question_at_a_time():
+    c, _ = client()
+    assert c.post("/api/chat/stream", json={"prompt": "oi"}).status_code == 401
+
+
+def test_orchestrator_client_streams_sse_and_accepts_a_plain_json_refusal():
+    bodies = {
+        True: b'data: {"type": "status", "stage": "thinking"}\n\ndata: {"type": "final", "result": "ok"}\n\n',
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        import json
+
+        payload = json.loads(request.content)
+        assert payload["stream"] is True
+        if payload["prompt"] == "bad":
+            return httpx.Response(200, json={"error": "expected a JSON object with a prompt"})
+        return httpx.Response(200, content=bodies[True], headers={"content-type": "text/event-stream"})
+
+    orch = HttpOrchestrator(httpx.Client(transport=httpx.MockTransport(handler), base_url="http://o"))
+    creds = Credentials("t")
+    assert list(orch.ask_stream("hi", creds, "s" * 33)) == [
+        {"type": "status", "stage": "thinking"},
+        {"type": "final", "result": "ok"},
+    ]
+    assert list(orch.ask_stream("bad", creds, "s" * 33)) == [
+        {"type": "final", "error": "expected a JSON object with a prompt"}
+    ]
+
+
+def test_a_browser_that_leaves_before_the_stream_starts_frees_the_slot():
+    import contextlib
+
+    import anyio
+
+    c, _ = client()
+    start(c, "analyst")
+    sid = c.cookies.get("sid")
+    app = c.app
+
+    async def leave_at_once() -> None:
+        sent: list[dict] = []
+        body = b'{"prompt": "oi"}'
+        messages = iter([{"type": "http.request", "body": body, "more_body": False}])
+
+        async def receive() -> dict:
+            return next(messages, {"type": "http.disconnect"})
+
+        async def send(message: dict) -> None:
+            sent.append(message)
+            if message["type"] == "http.response.start":
+                raise OSError("client gone")  # the socket closed before the first byte went out
+
+        scope = {
+            "type": "http",
+            "asgi": {"version": "3.0"},
+            "http_version": "1.1",
+            "method": "POST",
+            "scheme": "http",
+            "path": "/api/chat/stream",
+            "raw_path": b"/api/chat/stream",
+            "query_string": b"",
+            "root_path": "",
+            "server": ("testserver", 80),
+            "client": ("127.0.0.1", 1),
+            "headers": [
+                (b"host", b"testserver"),
+                (b"content-type", b"application/json"),
+                (b"cookie", f"sid={sid}".encode()),
+            ],
+        }
+        with contextlib.suppress(OSError):
+            await app(scope, receive, send)
+
+    anyio.run(leave_at_once)
+    assert c.post("/api/chat/stream", json={"prompt": "de novo"}).status_code == 200

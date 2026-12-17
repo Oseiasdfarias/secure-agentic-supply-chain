@@ -35,12 +35,26 @@ class FakeOrchestrator:
             "trace": [{"layer": "pii", "action": "pseudonymized", "detail": "PERSON x1"}],
         }
         self.error = error
+        self.stream: list[dict] | None = None  # the events ask_stream yields (default: from reply)
 
     def ask(self, prompt, credentials, session_id):
         self.calls.append((prompt, credentials.token, session_id))
         if self.error:
             raise self.error
         return self.reply
+
+    def ask_stream(self, prompt, credentials, session_id):
+        self.calls.append((prompt, credentials.token, session_id))
+        if self.error and self.stream is None:
+            raise self.error
+        events = self.stream or [
+            {"type": "status", "stage": "thinking"},
+            *({"type": "trace", **e} for e in self.reply.get("trace", [])),
+            {"type": "final", **self.reply},
+        ]
+        yield from events
+        if self.error:  # the connection drops after the given events
+            raise self.error
 
     def purge_memory(self, credentials, actor, token, session_id):
         self.purges.append((credentials.token, actor, token))

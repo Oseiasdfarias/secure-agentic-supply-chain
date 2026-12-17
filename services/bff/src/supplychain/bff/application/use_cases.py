@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import secrets
+from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
 
@@ -25,6 +26,25 @@ from supplychain.security.pii.model import TOKEN, PiiType
 from supplychain.security.pii.ports import PseudonymEraser, PseudonymVault
 
 audit = logging.getLogger("supplychain.audit")
+logger = logging.getLogger(__name__)
+
+# P07: what may cross to the browser while the agent works. Anything else is dropped here, so a new event
+# kind or field upstream (a model token, a tool's arguments) cannot leak by accident.
+STREAM_FIELDS: dict[str, tuple[str, ...]] = {
+    "status": ("stage",),
+    "tool_call": ("name",),
+    "trace": ("layer", "action", "detail"),
+    "final": ("result", "trace", "error", "stopped"),
+}
+STREAM_FAILED = {"error": "agent unavailable"}
+
+
+def _allowed(event: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
+    kind = event.get("type")
+    fields = STREAM_FIELDS.get(kind) if isinstance(kind, str) else None
+    if fields is None:
+        return None
+    return str(kind), {k: event[k] for k in fields if k in event}
 
 
 class Chat:
@@ -39,6 +59,21 @@ class Chat:
             )
         except Exception as e:
             raise AgentUnavailableError from e
+
+    def stream(self, session: Session, prompt: str) -> Iterator[tuple[str, dict[str, Any]]]:
+        """The whitelisted progress events, then exactly one ``final``, whatever happens upstream."""
+        try:
+            credentials = self._tokens.credentials(session.persona)
+            for event in self._orchestrator.ask_stream(prompt.strip(), credentials, session.agent_session_id):
+                allowed = _allowed(event)
+                if allowed is None:
+                    continue
+                yield allowed
+                if allowed[0] == "final":
+                    return
+        except Exception as e:  # the identity provider, the network or the orchestrator failed mid-way
+            logger.warning("chat stream failed: %s", type(e).__name__)
+        yield "final", STREAM_FAILED
 
 
 class Reveal:

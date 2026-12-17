@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -18,6 +19,10 @@ class TokenProvider(Protocol):
 class Orchestrator(Protocol):
     def ask(self, prompt: str, credentials: Credentials, session_id: str) -> dict[str, Any]:
         """POST /invocations: ``{"result": …, "trace": […]}`` or ``{"error": …}``."""
+        ...
+
+    def ask_stream(self, prompt: str, credentials: Credentials, session_id: str) -> Iterator[dict[str, Any]]:
+        """POST /invocations with ``"stream": true``: typed progress events, then a ``final`` (P07)."""
         ...
 
     def purge_memory(self, credentials: Credentials, actor: str, token: str, session_id: str) -> int:

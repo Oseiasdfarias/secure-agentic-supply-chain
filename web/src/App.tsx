@@ -4,6 +4,7 @@ import { Approvals } from "./Approvals";
 import { shownAnswer, tone } from "./format";
 import { applyTheme, nextTheme, type Theme } from "./theme";
 import { split } from "./tokens";
+import { chatStream, IDLE, progress, stageLabel, type Live } from "./stream";
 
 type Message = { role: "user" | "assistant"; text: string; trace: TraceEvent[]; at: Date };
 
@@ -88,9 +89,10 @@ function Answer({ text, canReveal }: { text: string; canReveal: boolean }) {
   );
 }
 
-function Trace({ events, at, pinned, onLatest }: {
+function Trace({ events, at, live, pinned, onLatest }: {
   events: TraceEvent[] | undefined;
   at: Date | undefined;
+  live: boolean;
   pinned: boolean;
   onLatest: () => void;
 }) {
@@ -101,6 +103,7 @@ function Trace({ events, at, pinned, onLatest }: {
         {pinned && <button className="btn small" onClick={onLatest}>Latest</button>}
       </div>
       <p className="hint">
+        {live ? <>Live: the steps of the answer being prepared. </> : null}
         {at ? <>Answer at <time className="num">{time(at)}</time>{pinned ? "" : " (latest)"}. </> : null}
         What each layer did: types and counts, never values. Click an answer to see its trace.
       </p>
@@ -140,6 +143,7 @@ function Workspace({ me, config, theme, onTheme, onSignOut, onPersona }: {
   const [pendingCount, setPendingCount] = useState(0);
   const [refreshKey, setRefreshKey] = useState(0);
   const [selected, setSelected] = useState<number | null>(null); // null: follow the latest answer
+  const [live, setLive] = useState<Live>(IDLE); // P07: what the agent is doing right now
   const end = useRef<HTMLDivElement>(null);
   const supervisor = me.persona === "supervisor";
 
@@ -155,17 +159,20 @@ function Workspace({ me, config, theme, onTheme, onSignOut, onPersona }: {
     setSelected(null);
     setMessages((m) => [...m, { role: "user", text, trace: [], at: new Date() }]);
     try {
-      const { status, body } = await api.chat(text);
+      setLive(IDLE);
+      const { status, body } = await chatStream(text, (e) => setLive((l) => progress(l, e)));
       const answer = status === 401 ? "Your session ended. Sign in again." : body.result ?? body.error ?? body.detail ?? `No answer (${status}).`;
       setMessages((m) => [...m, { role: "assistant", text: answer, trace: body.trace ?? [], at: new Date() }]);
       setRefreshKey((k) => k + 1); // the agent may have asked for a write
     } finally {
       setBusy(false);
+      setLive(IDLE);
     }
   };
 
   const shown = shownAnswer(messages.map((m) => m.role), selected);
-  const traced = shown === null ? undefined : messages[shown];
+  const following = busy && selected === null; // while waiting, the trace panel shows the live steps
+  const traced = following ? { trace: live.trace, at: undefined } : shown === null ? undefined : messages[shown];
   return (
     <div className="app">
       <a className="skip" href="#composer">Skip to the question box</a>
@@ -230,7 +237,13 @@ function Workspace({ me, config, theme, onTheme, onSignOut, onPersona }: {
             {busy && (
               <article className="msg assistant working" aria-busy="true">
                 <header><span>Agent</span></header>
-                <p><span className="spinner" aria-hidden="true" /> Working… a 3B model on CPU can take a minute.</p>
+                <p><span className="spinner" aria-hidden="true" /> {live.stage ? stageLabel(live.stage) : "Working…"}
+                  {" "}<span className="hint">A 3B model on CPU can take a minute.</span></p>
+                {live.tools.length > 0 && (
+                  <p className="tools" aria-label="Tools called so far">
+                    {live.tools.map((t, i) => <span key={i} className="tool mono">{t}</span>)}
+                  </p>
+                )}
               </article>
             )}
             <div ref={end} />
@@ -260,7 +273,7 @@ function Workspace({ me, config, theme, onTheme, onSignOut, onPersona }: {
               </p>
             </section>
           )}
-          <Trace events={traced?.trace} at={traced?.at} pinned={selected !== null && shown === selected}
+          <Trace events={traced?.trace} at={traced?.at} live={following} pinned={selected !== null && shown === selected}
                  onLatest={() => setSelected(null)} />
         </aside>
       </main>

@@ -7,6 +7,7 @@ authorize → validate → input guardrail → pseudonymize → recall memory �
 from __future__ import annotations
 
 import secrets
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 
 from supplychain.orchestrator.application.errors import (
@@ -16,6 +17,7 @@ from supplychain.orchestrator.application.errors import (
 )
 from supplychain.orchestrator.application.memory import AgentContext, ConversationMemory, validate_session_id
 from supplychain.orchestrator.application.ports import ChatAgent
+from supplychain.orchestrator.application.progress import emit
 from supplychain.orchestrator.application.resilience import collect_events
 from supplychain.security.auth.model import READ, Credentials, Principal
 from supplychain.security.auth.policy import authorize
@@ -39,6 +41,13 @@ class Answer:
 
 def _pii_events(layer: str, redaction: Redaction) -> list[TraceEvent]:
     return [TraceEvent(layer, "pseudonymized", f"{kind.value} x{n}") for kind, n in redaction.counts.items()]
+
+
+def _add(trace: list[TraceEvent], events: Iterable[TraceEvent]) -> None:
+    """Append to the trace and report each event to a streaming caller as it happens (P07)."""
+    for event in events:
+        trace.append(event)
+        emit("trace", event.to_dict())
 
 
 def _guard(pipeline: GuardrailPipeline, text: str) -> GuardrailOutcome:
@@ -84,18 +93,20 @@ class AnswerQuestion:
         if len(text) > self._max_chars:
             raise InvalidPromptError("prompt too long")
 
+        emit("status", {"stage": "checking_input"})
         checked = _guard(self._input, text)
-        trace = list(checked.trace)
+        trace: list[TraceEvent] = []
+        _add(trace, checked.trace)
         if checked.blocked:  # blocked input never reaches the model
             return Answer(checked.text, tuple(trace))
 
         # Personal data never reaches the model. Vault/detector failure propagates: fail closed.
         redaction = self._pseudonymizer.pseudonymize(checked.text, caller.client_id)
-        trace += _pii_events("pii", redaction)
+        _add(trace, _pii_events("pii", redaction))
         context = AgentContext()
         if self._memory is not None:  # memory is keyed by the token's identity, never by the payload
             context, recalled = self._memory.recall(caller.client_id, session, redaction.text)
-            trace += recalled
+            _add(trace, recalled)
         # one key per question: retries inside it share the key, a redelivery of it reuses it
         context = replace(
             context, request_key=request_key or secrets.token_urlsafe(16), actor=caller.client_id
@@ -105,31 +116,37 @@ class AnswerQuestion:
             seen = [redaction.text, *(t.text for t in context.history), *context.notes]
             route = policy.route(preferred, seen)
             context = replace(context, model_alias=route.model)
-            trace.append(
-                TraceEvent("model_route", "rerouted", f"{preferred} → {route.model} ({route.reason})")
-                if route.rerouted
-                else TraceEvent("model_route", "passed", route.model)
+            _add(
+                trace,
+                [
+                    TraceEvent("model_route", "rerouted", f"{preferred} → {route.model} ({route.reason})")
+                    if route.rerouted
+                    else TraceEvent("model_route", "passed", route.model)
+                ],
             )
+        emit("status", {"stage": "thinking"})
         try:
             with collect_events() as resilience:  # retries, fallbacks, open circuits, degradations (P06)
                 reply = self._agent.answer(redaction.text, credentials, context)
         except BudgetExceededError as e:  # a clean stop: nothing half-done is returned (OWASP LLM10)
-            return Answer(BUDGET_MESSAGE, (*trace, *resilience, TraceEvent("budget", "stopped", e.reason)))
+            _add(trace, [*resilience, TraceEvent("budget", "stopped", e.reason)])
+            return Answer(BUDGET_MESSAGE, tuple(trace))
         except Exception as e:  # any failure below (model, network, MCP) is reported the same way
             raise AgentUnavailableError("agent unavailable") from e
-        trace += resilience
+        _add(trace, resilience)
         degraded = any(e.action == "degraded" for e in resilience)
 
+        emit("status", {"stage": "checking_answer"})
         released = _guard(self._output, reply)
-        trace += released.trace
+        _add(trace, released.trace)
         if released.blocked:
             return Answer(released.text, tuple(trace))
         residual = self._pseudonymizer.pseudonymize(
             released.text, caller.client_id
         )  # values the model leaked
-        trace += _pii_events("pii_output", residual)
+        _add(trace, _pii_events("pii_output", residual))
         flagged = any(e.action == "flagged" for e in released.trace)
         if self._memory is not None and not flagged:  # only clean, released, pseudonymized text is remembered
-            trace += self._memory.remember(caller.client_id, session, redaction.text, residual.text)
+            _add(trace, self._memory.remember(caller.client_id, session, redaction.text, residual.text))
         text = f"{residual.text}\n\n{DEGRADED_NOTICE}" if degraded else residual.text
         return Answer(text, tuple(trace))

@@ -20,7 +20,7 @@ bem. As pendências abaixo atacam principalmente isso.
 | P04 | [Human-in-the-loop nas ações de escrita](#p04-human-in-the-loop-nas-ações-de-escrita) | Agência | **Feita** (2026-12-17) | — |
 | P05 | [Limites de consumo por requisição (OWASP LLM10)](#p05-limites-de-consumo-por-requisição-owasp-llm10) | Segurança / custo | **Feita** (2026-12-17) | P02 ajuda |
 | P06 | [Resiliência: retry, circuit breaker e fallback de modelo](#p06-resiliência-retry-circuit-breaker-e-fallback-de-modelo) | Operação | **Feita** (2026-12-17) | P11 ajuda |
-| P07 | [Streaming da resposta até o painel](#p07-streaming-da-resposta-até-o-painel) | Experiência | Média | — |
+| P07 | [Streaming da resposta até o painel](#p07-streaming-da-resposta-até-o-painel) | Experiência | **Feita** (2026-12-17) | — |
 | P08 | [Memória de longo prazo semântica](#p08-memória-de-longo-prazo-semântica) | Memória | Média | P01 |
 | P09 | [RAG híbrido com reranker](#p09-rag-híbrido-com-reranker) | Recuperação | Média | P01 |
 | P10 | [Provedor Bedrock e deploy real no AgentCore](#p10-provedor-bedrock-e-deploy-real-no-agentcore) | Nuvem | Média | P02 |
@@ -182,6 +182,8 @@ backoff, circuit breaker nem modelo reserva.
 modelo, e cada uma aparece no trace.
 
 ## P07 Streaming da resposta até o painel
+
+> **Feita em 2026-12-17.** Decisão em [ADR 0022](adr/0022-streaming-sse-progress-not-tokens.md); como foi feito no [diário M10 · 10](journal/m10/10-streaming.md). SSE do orquestrador ao BFF e ao painel com eventos `status`, `tool_call`, `trace` e `final`; o texto só sai no `final`, depois do guardrail de saída (tokens do modelo não são transmitidos); o BFF deixa passar só uma lista fixa de tipos e campos. O texto abaixo é o diagnóstico original.
 
 **Hoje.** A resposta chega inteira no fim, depois de todo o loop do agente (dezenas de segundos com
 modelo local). O painel não mostra progresso.

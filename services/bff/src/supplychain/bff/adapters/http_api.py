@@ -13,6 +13,7 @@ Local-only defences (M7 review):
 
 from __future__ import annotations
 
+import json
 import threading
 import time
 from collections import deque
@@ -24,7 +25,7 @@ from typing import Any, Literal
 from urllib.parse import urlsplit
 
 from fastapi import Cookie, FastAPI, HTTPException, Request, Response
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -117,17 +118,23 @@ class Limits:
 
     @contextmanager
     def chat(self, session_id: str) -> Iterator[None]:
+        self.acquire(session_id)
+        try:
+            yield
+        finally:
+            self.release(session_id)
+
+    def acquire(self, session_id: str) -> None:
         with self._lock:
             if session_id in self._chatting:
                 raise HTTPException(429, "one question at a time")
             if len(self._chatting) >= MAX_CHATS:
                 raise HTTPException(503, "busy, try again shortly")
             self._chatting.add(session_id)
-        try:
-            yield
-        finally:
-            with self._lock:
-                self._chatting.discard(session_id)
+
+    def release(self, session_id: str) -> None:
+        with self._lock:
+            self._chatting.discard(session_id)
 
     def reveal(self, session_id: str) -> None:
         self._per_minute(self._reveals, session_id, REVEALS_PER_MINUTE, "too many reveals")
@@ -204,6 +211,8 @@ def build_api(
             k: reply[k] for k in ("result", "trace", "error") if k in reply
         }  # nothing else passes through
 
+    _add_stream(api, chat, current, limits)
+
     @api.post("/api/reveal")
     def reveal_value(body: RevealRequest, sid: str | None = Cookie(default=None)) -> dict[str, str]:
         session = current(sid)
@@ -259,6 +268,40 @@ def _add_erasure(
             "removed": erasure.removed,
             "memory_removed": erasure.memory_removed,
         }
+
+
+class _ReleasingStream(StreamingResponse):
+    """Frees the session's chat slot however the response ends: finished, failed, or the browser gone,
+    even before the first byte (a generator that never started would never reach its own ``finally``)."""
+
+    def __init__(self, content: Iterator[str], release: Callable[[], None], **kwargs: Any) -> None:
+        super().__init__(content, **kwargs)
+        self._release = release
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            self._release()
+
+
+def _add_stream(api: FastAPI, chat: Chat, current: Callable[[str | None], Session], limits: Limits) -> None:
+    @api.post("/api/chat/stream")
+    def ask_stream(body: ChatRequest, sid: str | None = Cookie(default=None)) -> StreamingResponse:
+        """P07: Server-Sent Events, one typed event per step, the answer only in the last (``final``)."""
+        session = current(sid)
+        limits.acquire(session.id)  # refused before the stream starts: a plain 429/503
+
+        def events() -> Iterator[str]:
+            for kind, data in chat.stream(session, body.prompt):
+                yield f"event: {kind}\ndata: {json.dumps(data)}\n\n"
+
+        return _ReleasingStream(
+            events(),
+            release=lambda: limits.release(session.id),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-store"},
+        )
 
 
 def _set_session_cookie(response: Response, session: Session) -> None:
