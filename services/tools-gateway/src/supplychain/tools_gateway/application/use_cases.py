@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
 import secrets
@@ -17,6 +18,7 @@ from supplychain.domain.identifiers import Cpf
 from supplychain.domain.orders import OrderStatus
 from supplychain.domain.procurement import MAX_REORDER_QTY, MIN_REORDER_QTY, ReorderRequest
 from supplychain.domain.quality import InspectionResult
+from supplychain.security.idempotency import IdempotencyStore
 from supplychain.tools_gateway.application.dto import (
     CustomerOrdersView,
     DecisionView,
@@ -182,7 +184,9 @@ class SupplierQualitySummary:
 class RequestReorder:
     """Ask for a restock. Nothing is written: a pending action waits for a human (P04, ADR 0018).
 
-    ``requested_by`` comes from the caller's token, never from the model."""
+    ``requested_by`` comes from the caller's token, never from the model. ``request_key`` (P12, ADR 0019) is
+    the caller's idempotency key for the whole question, a queue message id for example: with it, the same
+    caller asking for the same write again gets the first pending action back instead of a second one."""
 
     def __init__(
         self,
@@ -190,13 +194,15 @@ class RequestReorder:
         actions: PendingActions,
         clock: Callable[[], datetime],
         ttl: timedelta = APPROVAL_TTL,
+        idempotency: IdempotencyStore | None = None,
     ) -> None:
         self._inventory = inventory
         self._actions = actions
         self._clock = clock
         self._ttl = ttl
+        self._idempotency = idempotency
 
-    def __call__(self, sku: str, qty: int, requested_by: str) -> PendingView:
+    def __call__(self, sku: str, qty: int, requested_by: str, request_key: str = "") -> PendingView:
         code = _sku(sku)
         if not MIN_REORDER_QTY <= qty <= MAX_REORDER_QTY:
             raise InvalidInputError(f"quantity must be between {MIN_REORDER_QTY} and {MAX_REORDER_QTY}")
@@ -211,9 +217,30 @@ class RequestReorder:
             now,
             now + self._ttl,
         )
-        self._actions.add(action)
+        key = _idempotency_key(requested_by, request_key, code.value, qty) if request_key else ""
+        if key and self._idempotency is not None:
+            first = self._idempotency.claim(key, action.id)  # claimed before the write: one winner
+            if first is not None:
+                found = self._actions.get(first)
+                audit.info("approval %s: repeated request by %s, nothing new", first, requested_by)
+                if found is not None:
+                    return PendingView.of(found, replayed=True)
+                # the winner has not stored it yet (a concurrent redelivery): same id, same request
+                return PendingView(first, "pending_approval", code.value, qty, requested_by, "", "", True)
+        try:
+            self._actions.add(action)
+        except Exception:
+            if key and self._idempotency is not None:
+                self._idempotency.forget(key)  # nothing was created: let a retry create it
+            raise
         audit.info("approval %s requested by %s: reorder", action.id, requested_by)
         return PendingView.of(action)
+
+
+def _idempotency_key(requested_by: str, request_key: str, sku: str, qty: int) -> str:
+    """Caller, question and the write's own arguments: two different writes in one question stay two."""
+    raw = "\x1f".join((requested_by, request_key, "reorder", sku, str(qty)))
+    return "reorder:" + hashlib.sha256(raw.encode()).hexdigest()
 
 
 class ListPending:

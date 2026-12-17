@@ -17,6 +17,11 @@ from supplychain.domain.approval import APPROVAL_TTL
 from supplychain.security.auth.jwks import JwksTokenVerifier
 from supplychain.security.auth.model import READ
 from supplychain.security.auth.ports import TokenVerifier
+from supplychain.security.idempotency import (
+    IdempotencyStore,
+    InMemoryIdempotencyStore,
+    ValkeyIdempotencyStore,
+)
 from supplychain.security.logging_filter import install_for_service
 from supplychain.security.pii.presidio_detector import PresidioDetector
 from supplychain.security.pii.service import Pseudonymizer
@@ -90,7 +95,10 @@ def _csv(value: str) -> list[str]:
 
 
 def build_use_cases(
-    repos: Repositories, actions: PendingActions, approval_ttl: timedelta = APPROVAL_TTL
+    repos: Repositories,
+    actions: PendingActions,
+    approval_ttl: timedelta = APPROVAL_TTL,
+    idempotency: IdempotencyStore | None = None,
 ) -> UseCases:
     return UseCases(
         get_item=GetItem(repos.inventory),
@@ -101,7 +109,9 @@ def build_use_cases(
         list_orders_by_status=ListOrdersByStatus(repos.orders),
         get_inspections=GetInspections(repos.inspections),
         supplier_quality_summary=SupplierQualitySummary(repos.suppliers, repos.inspections),
-        request_reorder=RequestReorder(repos.inventory, actions, clock=_now, ttl=approval_ttl),
+        request_reorder=RequestReorder(
+            repos.inventory, actions, clock=_now, ttl=approval_ttl, idempotency=idempotency
+        ),
         get_delivery_details=GetDeliveryDetails(repos.orders, repos.customers, repos.drivers),
         find_orders_by_customer_cpf=FindOrdersByCustomerCpf(repos.customers, repos.orders),
     )
@@ -143,17 +153,27 @@ def telemetry_settings(s: Settings) -> TelemetrySettings:
     )
 
 
+def _valkey(s: Settings) -> redis.Redis:
+    return redis.Redis.from_url(
+        s.valkey_url,
+        username=s.valkey_username,
+        password=s.valkey_gateway_password.get_secret_value(),
+        socket_timeout=3,
+        socket_connect_timeout=3,
+    )
+
+
 def make_pending_actions(s: Settings) -> PendingActions:
     if s.approval_store == "valkey":
-        client = redis.Redis.from_url(
-            s.valkey_url,
-            username=s.valkey_username,
-            password=s.valkey_gateway_password.get_secret_value(),
-            socket_timeout=3,
-            socket_connect_timeout=3,
-        )
-        return ValkeyPendingActions(client, _now)
+        return ValkeyPendingActions(_valkey(s), _now)
     return InMemoryPendingActions(_now)
+
+
+def make_idempotency(s: Settings) -> IdempotencyStore:
+    """Same backend as the pending actions: a key must outlive a process restart exactly when they do."""
+    if s.approval_store == "valkey":
+        return ValkeyIdempotencyStore(_valkey(s))
+    return InMemoryIdempotencyStore()
 
 
 def build(
@@ -175,7 +195,12 @@ def build(
     reorder_log = InMemoryReorderLog()
     approvals = make_pending_actions(s)
     server = build_server(
-        build_use_cases(load_repositories(s.data_dir), approvals, timedelta(seconds=s.approval_ttl_seconds)),
+        build_use_cases(
+            load_repositories(s.data_dir),
+            approvals,
+            timedelta(seconds=s.approval_ttl_seconds),
+            make_idempotency(s),
+        ),
         token_verifier=McpTokenVerifier(verifier),
         middleware=[PiiBoundaryMiddleware(pseudonymizer, actor_of=_actor)],
         pseudonymizer=pseudonymizer,

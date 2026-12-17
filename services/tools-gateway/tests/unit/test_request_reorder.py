@@ -127,3 +127,57 @@ def test_unknown_sku():
     with pytest.raises(NotFoundError):
         request("SKU-9999", 5, requested_by="supervisor-client")
     assert pending() == []
+
+
+# P12: idempotency key ------------------------------------------------------------------------------------
+def make_idempotent():
+    from supplychain.security.idempotency import InMemoryIdempotencyStore
+
+    clock = Clock()
+    actions = InMemoryPendingActions(clock)
+    request = RequestReorder(
+        InMemoryInventoryRepository(ITEMS), actions, clock=clock, idempotency=InMemoryIdempotencyStore()
+    )
+    return request, ListPending(actions)
+
+
+def test_a_repeated_request_key_returns_the_same_pending_action():
+    request, pending = make_idempotent()
+    first = request("SKU-0001", 50, requested_by="supervisor-client", request_key="msg-1")
+    again = request("SKU-0001", 50, requested_by="supervisor-client", request_key="msg-1")
+    assert again.approval_id == first.approval_id
+    assert (first.replayed, again.replayed) == (False, True)
+    assert len(pending()) == 1
+
+
+def test_the_key_covers_the_arguments_and_the_caller():
+    request, pending = make_idempotent()
+    request("SKU-0001", 50, requested_by="supervisor-client", request_key="msg-1")
+    request("SKU-0001", 60, requested_by="supervisor-client", request_key="msg-1")  # another write
+    request("SKU-0001", 50, requested_by="other-client", request_key="msg-1")  # another caller
+    assert len(pending()) == 3
+
+
+def test_without_a_key_nothing_is_deduplicated():
+    request, pending = make_idempotent()
+    request("SKU-0001", 50, requested_by="supervisor-client")
+    request("SKU-0001", 50, requested_by="supervisor-client")
+    assert len(pending()) == 2
+
+
+def test_concurrent_redeliveries_create_one_pending_action():
+    request, pending = make_idempotent()
+    barrier = threading.Barrier(6)
+    ids: list[str] = []
+
+    def go() -> None:
+        barrier.wait()
+        ids.append(request("SKU-0001", 50, requested_by="supervisor-client", request_key="msg-9").approval_id)
+
+    threads = [threading.Thread(target=go) for _ in range(6)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(set(ids)) == 1
+    assert len(pending()) == 1

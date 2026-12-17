@@ -113,9 +113,12 @@ class PendingView(_View):
     requested_by: str  # an OAuth client id, not a person
     created_at: str
     expires_at: str
+    replayed: bool = (
+        False  # the same request key came back (a retry or a redelivery): nothing new was created
+    )
 
     @classmethod
-    def of(cls, a: PendingAction) -> PendingView:
+    def of(cls, a: PendingAction, replayed: bool = False) -> PendingView:
         return cls(
             a.id,
             "pending_approval",
@@ -124,6 +127,7 @@ class PendingView(_View):
             a.requested_by,
             a.created_at.isoformat(),
             a.expires_at.isoformat(),
+            replayed,
         )
 
 

@@ -56,8 +56,10 @@ def running(app: Any) -> Iterator[str]:
         thread.join(timeout=5)
 
 
-async def call(base_url: str, token: str, tool: str, args: dict[str, Any]) -> str:
-    headers = {"Authorization": f"Bearer {token}"}
+async def call(
+    base_url: str, token: str, tool: str, args: dict[str, Any], extra_headers: dict[str, str] | None = None
+) -> str:
+    headers = {"Authorization": f"Bearer {token}"} | (extra_headers or {})
     async with (
         create_mcp_http_client(headers=headers) as http,
         streamable_http_client(f"{base_url}/mcp", http_client=http) as streams,

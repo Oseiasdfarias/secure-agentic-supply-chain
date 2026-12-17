@@ -97,3 +97,18 @@ def test_bff_reveal_user_cannot_delete(vaults):
     token = gateway.tokenize(actor, PiiType.CPF, "529.982.247-25")
     with pytest.raises(redis.exceptions.NoPermissionError):
         valkey_vault(3600, "bff").client.delete(f"pii:{actor}:rev:{token}")
+
+
+def test_the_gateway_may_delete_idempotency_keys_and_nothing_else():
+    """P12: an ACL selector scopes +del to idem:*, so the gateway still cannot erase pseudonyms."""
+    import redis
+    from contract.test_vault_contract import env_value
+
+    gateway = redis.Redis(
+        host="127.0.0.1", port=6379, username="gateway", password=env_value("VALKEY_GATEWAY_PASSWORD")
+    )
+    gateway.set("idem:acl-probe", "1")
+    assert gateway.delete("idem:acl-probe") == 1
+    gateway.set("pii:acl-probe:fwd:x", "1", ex=60)
+    with pytest.raises(redis.exceptions.NoPermissionError):
+        gateway.delete("pii:acl-probe:fwd:x")

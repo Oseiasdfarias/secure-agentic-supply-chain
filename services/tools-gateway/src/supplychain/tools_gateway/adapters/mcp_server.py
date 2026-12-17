@@ -6,11 +6,12 @@ for the LLM: the agent picks tools from them, so they say what comes back and wh
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Sequence
 from typing import Any
 
 from mcp.server.auth.settings import AuthSettings
-from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver import Context, MCPServer
 
 from supplychain.security.auth.model import READ, WRITE
 from supplychain.security.pii.errors import PiiBlockedError, SecurityLayerUnavailableError
@@ -34,6 +35,18 @@ TOOL_NAMES = (
 )
 
 Json = dict[str, Any]
+IDEMPOTENCY_HEADER = "idempotency-key"
+_KEY = re.compile(r"[A-Za-z0-9._:-]{1,128}")
+
+
+def request_key(ctx: Context) -> str:
+    """The ``Idempotency-Key`` header of the HTTP request carrying this tool call; empty if absent or odd."""
+    try:
+        request = ctx.request_context.request
+    except ValueError:  # called outside an MCP request (direct call_tool in tests)
+        return ""
+    value = request.headers.get(IDEMPOTENCY_HEADER, "") if request is not None else ""
+    return value if _KEY.fullmatch(value) else ""
 
 
 def _safe(call: Callable[[], Any], protect: Callable[[Any], Json] | None = None) -> Json:
@@ -172,10 +185,11 @@ def build_server(
         "approval. Only use when the user explicitly asks to reorder.",
     )
     @requires_scope(WRITE)
-    def request_reorder(sku: str, qty: int) -> Json:
+    def request_reorder(sku: str, qty: int, ctx: Context) -> Json:
         principal = current_principal()
         caller = principal.client_id if principal else "unknown"
-        return _safe(lambda: uc.request_reorder(sku, qty, requested_by=caller))
+        key = request_key(ctx)  # P12: the caller's per-question key, from a header the model never sees
+        return _safe(lambda: uc.request_reorder(sku, qty, requested_by=caller, request_key=key))
 
     @server.tool(
         structured_output=False,

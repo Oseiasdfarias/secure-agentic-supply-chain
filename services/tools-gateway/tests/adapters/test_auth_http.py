@@ -110,3 +110,17 @@ def test_the_agents_tokens_cannot_reach_the_approval_routes(gateway, token, stat
     r = httpx.post(f"{url}/approvals/anything", json={"decision": "approve"}, headers=headers)
     assert r.status_code == status
     assert len(state.reorder_log.all()) == before
+
+
+@pytest.mark.anyio
+async def test_the_same_idempotency_key_never_creates_a_second_request(gateway):
+    """P12: a redelivered question (same Idempotency-Key) gets the first pending action back."""
+    url, _ = gateway
+    args = {"sku": "SKU-0013", "qty": 77}
+    key = {"Idempotency-Key": "msg-77"}
+    first = json.loads(await call(url, "supervisor-token", "inventory___request_reorder", args, key))
+    again = json.loads(await call(url, "supervisor-token", "inventory___request_reorder", args, key))
+    assert again["approval_id"] == first["approval_id"]
+    assert again["replayed"] is True
+    other = json.loads(await call(url, "supervisor-token", "inventory___request_reorder", args))
+    assert other["approval_id"] != first["approval_id"]  # no key: a new request
