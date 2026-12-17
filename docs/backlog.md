@@ -17,7 +17,7 @@ bem. As pendências abaixo atacam principalmente isso.
 | P01 | [Evals do agente, do RAG e dos guardrails](#p01-evals-do-agente-do-rag-e-dos-guardrails) | Qualidade | **Feita** (2026-12-16) | — |
 | P02 | [Observabilidade com OpenTelemetry (GenAI)](#p02-observabilidade-com-opentelemetry-genai) | Operação | **Feita** (2026-12-17) | — |
 | P03 | [Guardrails com modelo, medidos contra a heurística](#p03-guardrails-com-modelo-medidos-contra-a-heurística) | Segurança | **Feita** (2026-12-16) | P01 |
-| P04 | [Human-in-the-loop nas ações de escrita](#p04-human-in-the-loop-nas-ações-de-escrita) | Agência | Alta | — |
+| P04 | [Human-in-the-loop nas ações de escrita](#p04-human-in-the-loop-nas-ações-de-escrita) | Agência | **Feita** (2026-12-17) | — |
 | P05 | [Limites de consumo por requisição (OWASP LLM10)](#p05-limites-de-consumo-por-requisição-owasp-llm10) | Segurança / custo | **Feita** (2026-12-17) | P02 ajuda |
 | P06 | [Resiliência: retry, circuit breaker e fallback de modelo](#p06-resiliência-retry-circuit-breaker-e-fallback-de-modelo) | Operação | Média | P11 ajuda |
 | P07 | [Streaming da resposta até o painel](#p07-streaming-da-resposta-até-o-painel) | Experiência | Média | — |
@@ -120,6 +120,8 @@ ferramenta e do especialista, com tokens e latência; e um teste prova que nenhu
 o padrão com base nela.
 
 ## P04 Human-in-the-loop nas ações de escrita
+
+> **Feita em 2026-12-17.** Decisão em [ADR 0018](adr/0018-human-approval-of-writes.md); como foi feito no [diário M10 · 06](journal/m10/06-human-approval.md). A escrita vira um pedido pendente (24 h) que só um supervisor logado decide, por rotas HTTP fora do MCP e com um escopo que os clientes do agente nunca obtêm; decisão com set-if-absent, então a ordem roda uma vez. Ganhou login de verdade (OIDC code + PKCE no BFF, usuários no Keycloak) e um painel redesenhado com tema claro e escuro. Teste de ataque: agente sequestrado não aprova o próprio pedido. O texto abaixo é o diagnóstico original.
 
 **Hoje.** `request_reorder` ([mcp_server.py](../services/tools-gateway/src/supplychain/tools_gateway/adapters/mcp_server.py))
 exige o escopo `supplychain/write`, mas, uma vez autorizada, a ação é executada na hora, por decisão do

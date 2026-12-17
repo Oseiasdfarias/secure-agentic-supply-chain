@@ -44,3 +44,4 @@ A running record of **how** this project was built, written while each step is i
 | M10 | 03 | [A model behind the guardrail, and what it costs](m10/03-model-guardrails.md) | 2026-12-16 |
 | M10 | 04 | [One question, one trace](m10/04-observability.md) | 2026-12-17 |
 | M10 | 05 | [A ceiling on every question](m10/05-request-budget.md) | 2026-12-17 |
+| M10 | 06 | [A person approves every write](m10/06-human-approval.md) | 2026-12-17 |

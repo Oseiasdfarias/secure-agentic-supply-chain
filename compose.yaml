@@ -274,6 +274,7 @@ services:
       PANEL_CLIENT_SECRET: ${PANEL_CLIENT_SECRET:?run scripts/init-env.sh}
       PANEL_URL: http://localhost:8088  # where Keycloak sends the browser back after login
       APPROVALS_URL: http://tools-gateway:8101
+      ALLOW_PERSONA_PICKER: ${ALLOW_PERSONA_PICKER:-false}  # dev only: scripted sessions without sign-in
       LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
       VALKEY_URL: redis://valkey:6379/0
       VALKEY_BFF_PASSWORD: ${VALKEY_BFF_PASSWORD:?run scripts/init-env.sh}
