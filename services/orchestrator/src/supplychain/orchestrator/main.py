@@ -5,8 +5,10 @@ Env var names follow the AWS lab (GATEWAY_URL, MEMORY_ID) so the same code runs 
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
+from typing import Any
 
 import httpx
 from bedrock_agentcore.runtime import BedrockAgentCoreApp
@@ -21,6 +23,7 @@ from supplychain.orchestrator.adapters.llm_extractor import LlmMemoryExtractor
 from supplychain.orchestrator.adapters.models import ModelSettings, make_model
 from supplychain.orchestrator.adapters.sqlite_memory import SqliteMemoryStore
 from supplychain.orchestrator.adapters.strands_agent import AgentOptions, StrandsChatAgent
+from supplychain.orchestrator.adapters.tracing import TracedAnswerQuestion
 from supplychain.orchestrator.application.memory import ConversationMemory, ExtractMemories, PurgeMemory
 from supplychain.orchestrator.application.use_cases import AnswerQuestion
 from supplychain.security.auth.jwks import JwksTokenVerifier
@@ -169,6 +172,22 @@ def create_app(
     pseudonymizer: Pseudonymizer | None = None,
 ) -> BedrockAgentCoreApp:
     s = settings or Settings()
+    parts = _build(s, verifier, pseudonymizer)
+    app = build_app(parts.answer, parts.verifier, parts.purge)
+    app.state.memory_scheduler = parts.scheduler  # tests flush pending extractions; shutdown could too
+    return app
+
+
+@dataclass(frozen=True)
+class _Parts:
+    answer: AnswerQuestion
+    verifier: TokenVerifier
+    purge: Any
+    scheduler: Any
+
+
+def _build(s: Settings, verifier: TokenVerifier | None, pseudonymizer: Pseudonymizer | None) -> _Parts:
+    """The answer pipeline, shared by the HTTP app and the queue worker (P12)."""
     install_for_service()  # no personal data in log lines (messages, args, tracebacks)
     setup_tracing("orchestrator", telemetry_settings(s))  # no-op without an endpoint
     clients = frozenset(c.strip() for c in s.allowed_clients.split(",") if c.strip())
@@ -181,6 +200,10 @@ def create_app(
     budget = RequestBudget(s.budget_max_tool_calls, s.budget_max_tokens, s.budget_max_seconds)
     agent = StrandsChatAgent(model, s.gateway_url, knowledge_base=kb, options=AgentOptions(budget=budget))
     answer = AnswerQuestion(agent, pseudonymizer, (inbound, outbound), memory=memory)
-    app = build_app(answer, verifier, purge)
-    app.state.memory_scheduler = scheduler  # tests flush pending extractions; shutdown could too
-    return app
+    return _Parts(answer, verifier, purge, scheduler)
+
+
+def build_answer(s: Settings) -> tuple[TracedAnswerQuestion, TokenVerifier]:
+    """For the worker: the traced use case and the token verifier."""
+    parts = _build(s, None, None)
+    return TracedAnswerQuestion(parts.answer), parts.verifier

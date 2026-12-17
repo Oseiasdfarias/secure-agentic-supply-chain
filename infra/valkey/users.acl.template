@@ -1,7 +1,8 @@
 # Rendered into users.acl (git-ignored) by scripts/init-env.sh with SHA-256 password hashes.
 user default off
-# orchestrator: tokenizes (reads/writes fwd and seq) and stores encrypted values, but can NEVER read them back
-user orchestrator on #${ORCHESTRATOR_HASH} resetchannels -@all +get +set +incrby +expire +ping +client|setinfo %RW~pii:*:fwd:* %RW~pii:*:seq:* %W~pii:*:rev:*
+# orchestrator: tokenizes (reads/writes fwd and seq) and stores encrypted values, but can NEVER read them back;
+# its queue worker (P12) consumes the question stream and keeps results, each scoped by a selector
+user orchestrator on #${ORCHESTRATOR_HASH} resetchannels -@all +get +set +incrby +expire +ping +client|setinfo %RW~pii:*:fwd:* %RW~pii:*:seq:* %W~pii:*:rev:* (~queue:* +xadd +xreadgroup +xack +xautoclaim +xgroup|create) (~result:* +get +set)
 # gateway: resolves pseudonyms in tool arguments and tokenizes tool results; holds writes pending a human (P04);
 # idempotency keys of its write tools (P12), the only keys it may delete (a selector scopes +del to idem:*)
 user gateway on #${GATEWAY_HASH} resetchannels -@all +get +set +incrby +expire +ping +client|setinfo +sadd +srem +smembers +exists +multi +exec ~pii:* ~approval:* (~idem:* +get +set +del)

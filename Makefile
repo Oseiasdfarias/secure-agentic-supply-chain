@@ -61,6 +61,10 @@ ingest:
 run-orchestrator:
 	uv run python -m supplychain.orchestrator
 
+# async mode (P12): consumes queue:questions in Valkey, keeps each answer under result:<job id> for an hour
+run-worker:
+	uv run python -m supplychain.orchestrator.worker
+
 # usage: make ask PERSONA=analyst Q="How many units of SKU-0013 are in stock?"
 ask:
 	@scripts/ask.sh $(or $(PERSONA),analyst) "$(Q)"
@@ -96,4 +100,4 @@ traces-up:
 traces-down:
 	docker compose --env-file .env -f deploy/observability.compose.yaml down
 
-.PHONY: traces-up traces-down check lint fmt typecheck test diagrams diagrams-check diagrams-aws data run-tools run-kb ingest run-orchestrator ask integration up host-firewall down logs token eval eval-check
+.PHONY: traces-up traces-down check lint fmt typecheck test diagrams diagrams-check diagrams-aws data run-tools run-kb ingest run-orchestrator run-worker ask integration up host-firewall down logs token eval eval-check
