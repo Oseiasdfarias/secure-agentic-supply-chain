@@ -22,7 +22,7 @@ bem. As pendências abaixo atacam principalmente isso.
 | P06 | [Resiliência: retry, circuit breaker e fallback de modelo](#p06-resiliência-retry-circuit-breaker-e-fallback-de-modelo) | Operação | **Feita** (2026-12-17) | P11 ajuda |
 | P07 | [Streaming da resposta até o painel](#p07-streaming-da-resposta-até-o-painel) | Experiência | **Feita** (2026-12-17) | — |
 | P08 | [Memória de longo prazo semântica](#p08-memória-de-longo-prazo-semântica) | Memória | Média | P01 |
-| P09 | [RAG híbrido com reranker](#p09-rag-híbrido-com-reranker) | Recuperação | Média | P01 |
+| P09 | [RAG híbrido com reranker](#p09-rag-híbrido-com-reranker) | Recuperação | **Feita** (2026-12-17) | P01 |
 | P10 | [Provedor Bedrock e deploy real no AgentCore](#p10-provedor-bedrock-e-deploy-real-no-agentcore) | Nuvem | Média | P02 |
 | P11 | [Gateway de modelos com LiteLLM e roteamento por classificação de dados](#p11-gateway-de-modelos-com-litellm-e-roteamento-por-classificação-de-dados) | Modelos | **Feita** (2026-12-17) | — |
 | P12 | [Execução assíncrona e idempotência das ferramentas](#p12-execução-assíncrona-e-idempotência-das-ferramentas) | Arquitetura | **Feita** (2026-12-17) | P04 |
@@ -221,6 +221,8 @@ Não há deduplicação nem consolidação: o mesmo fato pode ser gravado vária
 0012) continua apagando também os embeddings.
 
 ## P09 RAG híbrido com reranker
+
+> **Feita em 2026-12-17.** Decisão em [ADR 0023](adr/0023-hybrid-retrieval-rrf-and-reranker.md); como foi feito no [diário M10 · 11](journal/m10/11-hybrid-retrieval.md). BM25 + k-NN fundidos por RRF (k=60) na aplicação; reranker como porta, servido localmente pelo modelo de chat (listwise), atrás do guardrail; comparação k-NN × híbrido × híbrido + reranker em [retrieval-compare.md](../evals/reports/retrieval-compare.md). O texto abaixo é o diagnóstico original.
 
 **Hoje.** Busca k-NN pura com top-4 ([search.py](../services/kb-specialist/src/supplychain/kb_specialist/application/search.py)).
 Nomes próprios, códigos e números (que o embedding representa mal) dependem só do vetor.

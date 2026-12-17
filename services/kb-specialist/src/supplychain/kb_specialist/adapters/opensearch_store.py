@@ -17,6 +17,9 @@ from supplychain.kb_specialist.application.model import Chunk
 VECTOR_FIELD = "bedrock-kb-vector"
 TEXT_FIELD = "AMAZON_BEDROCK_TEXT_CHUNK"
 METADATA_FIELD = "AMAZON_BEDROCK_METADATA"
+# P09: what BM25 searches, the same text the embedding saw (title, heading, body), with Portuguese stopwords
+# and stemming; the Bedrock fields above stay as the lab defined them
+KEYWORD_FIELD = "kb_search_text"
 DIMENSIONS = 1024  # Titan Text Embeddings V2 in the lab; bge-m3 locally
 
 INDEX_BODY: dict[str, Any] = {
@@ -30,6 +33,7 @@ INDEX_BODY: dict[str, Any] = {
             },
             TEXT_FIELD: {"type": "text"},
             METADATA_FIELD: {"type": "object", "enabled": False},
+            KEYWORD_FIELD: {"type": "text", "analyzer": "brazilian"},
         }
     },
 }
@@ -73,7 +77,9 @@ class OpenSearchVectorStore:
                 "position": chunk.position,
                 "flagged": chunk.flagged,
             }
-            lines.append(json.dumps({VECTOR_FIELD: vector, TEXT_FIELD: chunk.text, METADATA_FIELD: metadata}))
+            searchable = f"{chunk.title}\n{chunk.heading}\n{chunk.text}"
+            document = {VECTOR_FIELD: vector, TEXT_FIELD: chunk.text, METADATA_FIELD: metadata}
+            lines.append(json.dumps({**document, KEYWORD_FIELD: searchable}))
         body = "\n".join(lines) + "\n"
         response = self._call(
             "POST",
@@ -86,12 +92,15 @@ class OpenSearchVectorStore:
             raise KnowledgeBaseUnavailableError
 
     def search(self, vector: list[float], k: int) -> list[Chunk]:
-        query = {
-            "size": k,
-            "query": {"knn": {VECTOR_FIELD: {"vector": vector, "k": k}}},
-            "_source": [TEXT_FIELD, METADATA_FIELD],
-        }
-        response = self._call("POST", f"/{self._index}/_search", json=query)
+        return self._query({"knn": {VECTOR_FIELD: {"vector": vector, "k": k}}}, k)
+
+    def keyword_search(self, query: str, k: int) -> list[Chunk]:
+        """BM25 (P09): codes, names and numbers that an embedding represents poorly."""
+        return self._query({"match": {KEYWORD_FIELD: {"query": query}}}, k)
+
+    def _query(self, query: dict[str, Any], k: int) -> list[Chunk]:
+        body = {"size": k, "query": query, "_source": [TEXT_FIELD, METADATA_FIELD]}
+        response = self._call("POST", f"/{self._index}/_search", json=body)
         if response.is_error:
             raise KnowledgeBaseUnavailableError
         chunks: list[Chunk] = []

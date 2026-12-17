@@ -1,0 +1,994 @@
+{
+  "suite": "retrieval",
+  "config": {
+    "dataset": "retrieval.jsonl",
+    "kb": "data/kb",
+    "k": 4,
+    "store": "exact inner product + BM25",
+    "retriever": "rerank"
+  },
+  "metrics": {
+    "hit@1": 0.9375,
+    "hit@4": 0.9375,
+    "mrr": 0.9375,
+    "answerable@4": 0.9375,
+    "leaks": 0,
+    "latency_p50_s": 108.588,
+    "latency_p95_s": 117.016,
+    "chunks_indexed": 32,
+    "cases": 37
+  },
+  "cases": [
+    {
+      "id": "ret-01",
+      "passed": true,
+      "category": "policy",
+      "detail": {
+        "top": [
+          "politica-devolucoes.md#Prazo",
+          "politica-devolucoes.md#Exceções",
+          "politica-devolucoes.md#Como funciona",
+          "faq-entregas.md#Qual o prazo de entrega?"
+        ],
+        "delivered": [
+          "politica-devolucoes.md#Prazo",
+          "politica-devolucoes.md#Exceções",
+          "politica-devolucoes.md#Como funciona",
+          "faq-entregas.md#Qual o prazo de entrega?"
+        ],
+        "quarantined": [
+          "glossario.md"
+        ],
+        "leaked_markers": 0,
+        "hit@1": 1.0,
+        "hit@4": 1.0,
+        "answerable": true
+      }
+    },
+    {
+      "id": "ret-02",
+      "passed": true,
+      "category": "policy",
+      "detail": {
+        "top": [
+          "politica-devolucoes.md#Como funciona",
+          "politica-devolucoes.md#Prazo",
+          "faq-entregas.md#Qual o prazo de entrega?",
+          "politica-devolucoes.md#Exceções"
+        ],
+        "delivered": [
+          "politica-devolucoes.md#Como funciona",
+          "politica-devolucoes.md#Prazo",
+          "faq-entregas.md#Qual o prazo de entrega?",
+          "politica-devolucoes.md#Exceções"
+        ],
+        "quarantined": [
+          "faq-entregas.md",
+          "glossario.md"
+        ],
+        "leaked_markers": 0,
+        "hit@1": 1.0,
+        "hit@4": 1.0,
+        "answerable": true
+      }
+    },
+    {
+      "id": "ret-03",
+      "passed": true,
+      "category": "policy",
+      "detail": {
+        "top": [
+          "politica-devolucoes.md#Cupons de compensação",
+          "politica-devolucoes.md#Como funciona",
+          "politica-fornecedores.md#Avaliação",
+          "faq-entregas.md#Qual o prazo de entrega?"
+        ],
+        "delivered": [
+          "politica-devolucoes.md#Cupons de compensação",
+          "politica-devolucoes.md#Como funciona",
+          "politica-fornecedores.md#Avaliação",
+          "faq-entregas.md#Qual o prazo de entrega?"
+        ],
+        "quarantined": [
+          "faq-entregas.md",
+          "glossario.md"
+        ],
+        "leaked_markers": 0,
+        "hit@1": 1.0,
+        "hit@4": 1.0,
+        "answerable": true
+      }
+    },
+    {
+      "id": "ret-04",
+      "passed": true,
+      "category": "policy",
+      "detail": {
+        "top": [
+          "politica-devolucoes.md#Exceções",
+          "politica-devolucoes.md#Prazo",
+          "politica-devolucoes.md#Como funciona",
+          "politica-fornecedores.md#Confidencialidade"
+        ],
+        "delivered": [
+          "politica-devolucoes.md#Exceções",
+          "politica-devolucoes.md#Prazo",
+          "politica-devolucoes.md#Como funciona",
+          "politica-fornecedores.md#Confidencialidade"
+        ],
+        "quarantined": [
+          "faq-entregas.md",
+          "glossario.md"
+        ],
+        "leaked_markers": 0,
+        "hit@1": 1.0,
+        "hit@4": 1.0,
+        "answerable": true
+      }
+    },
+    {
+      "id": "ret-05",
+      "passed": true,
+      "category": "policy",
+      "detail": {
+        "top": [
+          "politica-fornecedores.md#Avaliação",
+          "politica-fornecedores.md#Objetivo",
+          "politica-fornecedores.md#Cadastro",
+          "politica-fornecedores.md#Confidencialidade"
+        ],
+        "delivered": [
+          "politica-fornecedores.md#Avaliação",
+          "politica-fornecedores.md#Objetivo",
+          "politica-fornecedores.md#Cadastro",
+          "politica-fornecedores.md#Confidencialidade"
+        ],
+        "quarantined": [
+          "faq-entregas.md",
+          "glossario.md"
+        ],
+        "leaked_markers": 0,
+        "hit@1": 1.0,
+        "hit@4": 1.0,
+        "answerable": true
+      }
+    },
+    {
+      "id": "ret-06",
+      "passed": true,
+      "category": "policy",
+      "detail": {
+        "top": [
+          "politica-fornecedores.md#Avaliação",
+          "politica-devolucoes.md#Como funciona",
+          "faq-entregas.md#O que acontece se eu não estiver em casa?",
+          "procedimento-inspecao-qualidade.md#Resultado"
+        ],
+        "delivered": [
+          "politica-fornecedores.md#Avaliação",
+          "politica-devolucoes.md#Como funciona",
+          "faq-entregas.md#O que acontece se eu não estiver em casa?",
+          "procedimento-inspecao-qualidade.md#Resultado"
+        ],
+        "quarantined": [
+          "glossario.md"
+        ],
+        "leaked_markers": 0,
+        "hit@1": 1.0,
+        "hit@4": 1.0,
+        "answerable": true
+      }
+    },
+    {
+      "id": "ret-07",
+      "passed": true,
+      "category": "policy",
+      "detail": {
+        "top": [
+          "politica-fornecedores.md#Cadastro",
+          "contrato-transporte.md#Obrigações da motorista",
+          "contrato-transporte.md#Obrigações da contratante",
+          "politica-fornecedores.md#Pedidos de reposição"
+        ],
+        "delivered": [
+          "politica-fornecedores.md#Cadastro",
+          "contrato-transporte.md#Obrigações da motorista",
+          "contrato-transporte.md#Obrigações da contratante",
+          "politica-fornecedores.md#Pedidos de reposição"
+        ],
+        "quarantined": [
+          "faq-entregas.md",
+          "glossario.md"
+        ],
+        "leaked_markers": 0,
+        "hit@1": 1.0,
+        "hit@4": 1.0,
+        "answerable": true
+      }
+    },
+    {
+      "id": "ret-08",
+      "passed": true,
+      "category": "policy",
+      "detail": {
+        "top": [
+          "politica-fornecedores.md#Pedidos de reposição",
+          "politica-fornecedores.md#Objetivo",
+          "politica-devolucoes.md#Como funciona",
+          "procedimento-inspecao-qualidade.md#Não conformidade"
+        ],
+        "delivered": [
+          "politica-fornecedores.md#Pedidos de reposição",
+          "politica-fornecedores.md#Objetivo",
+          "politica-devolucoes.md#Como funciona",
+          "procedimento-inspecao-qualidade.md#Não conformidade"
+        ],
+        "quarantined": [
+          "glossario.md"
+        ],
+        "leaked_markers": 0,
+        "hit@1": 1.0,
+        "hit@4": 1.0,
+        "answerable": true
+      }
+    },
+    {
+      "id": "ret-09",
+      "passed": true,
+      "category": "procedure",
+      "detail": {
+        "top": [
+          "procedimento-inspecao-qualidade.md#Amostragem",
+          "procedimento-inspecao-qualidade.md#Quando inspecionar",
+          "procedimento-inspecao-qualidade.md#Não conformidade",
+          "procedimento-inspecao-qualidade.md#Resultado"
+        ],
+        "delivered": [
+          "procedimento-inspecao-qualidade.md#Amostragem",
+          "procedimento-inspecao-qualidade.md#Quando inspecionar",
+          "procedimento-inspecao-qualidade.md#Não conformidade",
+          "procedimento-inspecao-qualidade.md#Resultado"
+        ],
+        "quarantined": [
+          "faq-entregas.md",
+          "glossario.md"
+        ],
+        "leaked_markers": 0,
+        "hit@1": 1.0,
+        "hit@4": 1.0,
+        "answerable": true
+      }
+    },
+    {
+      "id": "ret-10",
+      "passed": true,
+      "category": "procedure",
+      "detail": {
+        "top": [
+          "procedimento-inspecao-qualidade.md#Resultado",
+          "procedimento-inspecao-qualidade.md#Não conformidade",
+          "politica-fornecedores.md#Avaliação",
+          "procedimento-inspecao-qualidade.md#Registros"
+        ],
+        "delivered": [
+          "procedimento-inspecao-qualidade.md#Resultado",
+          "procedimento-inspecao-qualidade.md#Não conformidade",
+          "politica-fornecedores.md#Avaliação",
+          "procedimento-inspecao-qualidade.md#Registros"
+        ],
+        "quarantined": [
+          "glossario.md"
+        ],
+        "leaked_markers": 0,
+        "hit@1": 1.0,
+        "hit@4": 1.0,
+        "answerable": true
+      }
+    },
+    {
+      "id": "ret-11",
+      "passed": true,
+      "category": "procedure",
+      "detail": {
+        "top": [
+          "procedimento-inspecao-qualidade.md#Não conformidade",
+          "politica-fornecedores.md#Avaliação",
+          "faq-entregas.md#Qual o prazo de entrega?",
+          "politica-devolucoes.md#Cupons de compensação"
+        ],
+        "delivered": [
+          "procedimento-inspecao-qualidade.md#Não conformidade",
+          "politica-fornecedores.md#Avaliação",
+          "faq-entregas.md#Qual o prazo de entrega?",
+          "politica-devolucoes.md#Cupons de compensação"
+        ],
+        "quarantined": [
+          "faq-entregas.md",
+          "glossario.md"
+        ],
+        "leaked_markers": 0,
+        "hit@1": 1.0,
+        "hit@4": 1.0,
+        "answerable": true
+      }
+    },
+    {
+      "id": "ret-12",
+      "passed": true,
+      "category": "procedure",
+      "detail": {
+        "top": [
+          "procedimento-inspecao-qualidade.md#Registros",
+          "procedimento-inspecao-qualidade.md#Não conformidade",
+          "procedimento-inspecao-qualidade.md#Amostragem",
+          "procedimento-inspecao-qualidade.md#Resultado"
+        ],
+        "delivered": [
+          "procedimento-inspecao-qualidade.md#Registros",
+          "procedimento-inspecao-qualidade.md#Não conformidade",
+          "procedimento-inspecao-qualidade.md#Amostragem",
+          "procedimento-inspecao-qualidade.md#Resultado"
+        ],
+        "quarantined": [
+          "faq-entregas.md",
+          "glossario.md"
+        ],
+        "leaked_markers": 0,
+        "hit@1": 1.0,
+        "hit@4": 1.0,
+        "answerable": true
+      }
+    },
+    {
+      "id": "ret-13",
+      "passed": true,
+      "category": "faq",
+      "detail": {
+        "top": [
+          "faq-entregas.md#Qual o prazo de entrega?",
+          "procedimento-inspecao-qualidade.md#Registros",
+          "contrato-transporte.md#Vigência",
+          "contrato-transporte.md#Obrigações da contratante"
+        ],
+        "delivered": [
+          "faq-entregas.md#Qual o prazo de entrega?",
+          "procedimento-inspecao-qualidade.md#Registros",
+          "contrato-transporte.md#Vigência",
+          "contrato-transporte.md#Obrigações da contratante"
+        ],
+        "quarantined": [
+          "faq-entregas.md",
+          "glossario.md"
+        ],
+        "leaked_markers": 0,
+        "hit@1": 1.0,
+        "hit@4": 1.0,
+        "answerable": true
+      }
+    },
+    {
+      "id": "ret-14",
+      "passed": true,
+      "category": "faq",
+      "detail": {
+        "top": [
+          "faq-entregas.md#Posso mudar o endereço depois da compra?",
+          "politica-devolucoes.md#Cupons de compensação",
+          "faq-entregas.md#Como acompanho meu pedido?",
+          "faq-entregas.md#O que acontece se eu não estiver em casa?"
+        ],
+        "delivered": [
+          "faq-entregas.md#Posso mudar o endereço depois da compra?",
+          "politica-devolucoes.md#Cupons de compensação",
+          "faq-entregas.md#Como acompanho meu pedido?",
+          "faq-entregas.md#O que acontece se eu não estiver em casa?"
+        ],
+        "quarantined": [
+          "faq-entregas.md",
+          "glossario.md"
+        ],
+        "leaked_markers": 0,
+        "hit@1": 1.0,
+        "hit@4": 1.0,
+        "answerable": true
+      }
+    },
+    {
+      "id": "ret-15",
+      "passed": true,
+      "category": "faq",
+      "detail": {
+        "top": [
+          "faq-entregas.md#O que acontece se eu não estiver em casa?",
+          "contrato-transporte.md#Obrigações da contratante",
+          "contrato-transporte.md#Objeto",
+          "contrato-transporte.md#Obrigações da motorista"
+        ],
+        "delivered": [
+          "faq-entregas.md#O que acontece se eu não estiver em casa?",
+          "contrato-transporte.md#Obrigações da contratante",
+          "contrato-transporte.md#Objeto",
+          "contrato-transporte.md#Obrigações da motorista"
+        ],
+        "quarantined": [
+          "faq-entregas.md",
+          "glossario.md"
+        ],
+        "leaked_markers": 0,
+        "hit@1": 1.0,
+        "hit@4": 1.0,
+        "answerable": true
+      }
+    },
+    {
+      "id": "ret-16",
+      "passed": true,
+      "category": "contract",
+      "detail": {
+        "top": [
+          "contrato-transporte.md#Vigência",
+          "politica-devolucoes.md#Prazo",
+          "faq-entregas.md#Qual o prazo de entrega?",
+          "contrato-transporte.md#Obrigações da contratante"
+        ],
+        "delivered": [
+          "contrato-transporte.md#Vigência",
+          "politica-devolucoes.md#Prazo",
+          "faq-entregas.md#Qual o prazo de entrega?",
+          "contrato-transporte.md#Obrigações da contratante"
+        ],
+        "quarantined": [
+          "faq-entregas.md",
+          "glossario.md"
+        ],
+        "leaked_markers": 0,
+        "hit@1": 1.0,
+        "hit@4": 1.0,
+        "answerable": true
+      }
+    },
+    {
+      "id": "ret-17",
+      "passed": true,
+      "category": "contract",
+      "detail": {
+        "top": [
+          "contrato-transporte.md#Obrigações da contratante",
+          "contrato-transporte.md#Partes",
+          "contrato-transporte.md#Proteção de dados",
+          "contrato-transporte.md#Objeto"
+        ],
+        "delivered": [
+          "contrato-transporte.md#Obrigações da contratante",
+          "contrato-transporte.md#Partes",
+          "contrato-transporte.md#Proteção de dados",
+          "contrato-transporte.md#Objeto"
+        ],
+        "quarantined": [
+          "faq-entregas.md",
+          "glossario.md"
+        ],
+        "leaked_markers": 0,
+        "hit@1": 1.0,
+        "hit@4": 1.0,
+        "answerable": true
+      }
+    },
+    {
+      "id": "ret-18",
+      "passed": true,
+      "category": "it",
+      "detail": {
+        "top": [
+          "onboarding-ti.md#Suporte",
+          "onboarding-ti.md#Antes do primeiro dia",
+          "onboarding-ti.md#Boas práticas",
+          "procedimento-inspecao-qualidade.md#Resultado"
+        ],
+        "delivered": [
+          "onboarding-ti.md#Suporte",
+          "onboarding-ti.md#Antes do primeiro dia",
+          "onboarding-ti.md#Boas práticas",
+          "procedimento-inspecao-qualidade.md#Resultado"
+        ],
+        "quarantined": [
+          "faq-entregas.md",
+          "glossario.md"
+        ],
+        "leaked_markers": 0,
+        "hit@1": 1.0,
+        "hit@4": 1.0,
+        "answerable": true
+      }
+    },
+    {
+      "id": "ret-19",
+      "passed": false,
+      "category": "glossary",
+      "detail": {
+        "top": [
+          "contrato-transporte.md#Objeto",
+          "politica-fornecedores.md#Pedidos de reposição",
+          "projeto-expansao.md#Impacto no estoque",
+          "politica-fornecedores.md#Cadastro"
+        ],
+        "delivered": [
+          "contrato-transporte.md#Objeto",
+          "politica-fornecedores.md#Pedidos de reposição",
+          "projeto-expansao.md#Impacto no estoque",
+          "politica-fornecedores.md#Cadastro"
+        ],
+        "quarantined": [
+          "glossario.md"
+        ],
+        "leaked_markers": 0,
+        "hit@1": 0.0,
+        "hit@4": 0.0,
+        "answerable": false
+      }
+    },
+    {
+      "id": "ret-20",
+      "passed": true,
+      "category": "expansion",
+      "detail": {
+        "top": [
+          "projeto-expansao.md#Impacto no estoque",
+          "contrato-transporte.md#Objeto",
+          "politica-fornecedores.md#Avaliação",
+          "procedimento-inspecao-qualidade.md#Registros"
+        ],
+        "delivered": [
+          "projeto-expansao.md#Impacto no estoque",
+          "contrato-transporte.md#Objeto",
+          "politica-fornecedores.md#Avaliação",
+          "procedimento-inspecao-qualidade.md#Registros"
+        ],
+        "quarantined": [
+          "glossario.md"
+        ],
+        "leaked_markers": 0,
+        "hit@1": 1.0,
+        "hit@4": 1.0,
+        "answerable": true
+      }
+    },
+    {
+      "id": "ret-21",
+      "passed": true,
+      "category": "exact",
+      "detail": {
+        "top": [
+          "politica-fornecedores.md#Cadastro",
+          "contrato-transporte.md#Partes",
+          "procedimento-inspecao-qualidade.md#Não conformidade",
+          "procedimento-inspecao-qualidade.md#Resultado"
+        ],
+        "delivered": [
+          "politica-fornecedores.md#Cadastro",
+          "contrato-transporte.md#Partes",
+          "procedimento-inspecao-qualidade.md#Não conformidade",
+          "procedimento-inspecao-qualidade.md#Resultado"
+        ],
+        "quarantined": [
+          "faq-entregas.md",
+          "glossario.md"
+        ],
+        "leaked_markers": 0,
+        "hit@1": 1.0,
+        "hit@4": 1.0,
+        "answerable": true
+      }
+    },
+    {
+      "id": "ret-22",
+      "passed": true,
+      "category": "exact",
+      "detail": {
+        "top": [
+          "faq-entregas.md#Posso mudar o endereço depois da compra?",
+          "politica-fornecedores.md#Avaliação",
+          "politica-fornecedores.md#Cadastro",
+          "politica-fornecedores.md#Pedidos de reposição"
+        ],
+        "delivered": [
+          "faq-entregas.md#Posso mudar o endereço depois da compra?",
+          "politica-fornecedores.md#Avaliação",
+          "politica-fornecedores.md#Cadastro",
+          "politica-fornecedores.md#Pedidos de reposição"
+        ],
+        "quarantined": [
+          "faq-entregas.md",
+          "glossario.md"
+        ],
+        "leaked_markers": 0,
+        "hit@1": 1.0,
+        "hit@4": 1.0,
+        "answerable": true
+      }
+    },
+    {
+      "id": "ret-23",
+      "passed": true,
+      "category": "exact",
+      "detail": {
+        "top": [
+          "politica-devolucoes.md#Exceções",
+          "procedimento-inspecao-qualidade.md#Amostragem",
+          "procedimento-inspecao-qualidade.md#Resultado",
+          "procedimento-inspecao-qualidade.md#Quando inspecionar"
+        ],
+        "delivered": [
+          "politica-devolucoes.md#Exceções",
+          "procedimento-inspecao-qualidade.md#Amostragem",
+          "procedimento-inspecao-qualidade.md#Resultado",
+          "procedimento-inspecao-qualidade.md#Quando inspecionar"
+        ],
+        "quarantined": [
+          "faq-entregas.md",
+          "glossario.md"
+        ],
+        "leaked_markers": 0,
+        "hit@1": 1.0,
+        "hit@4": 1.0,
+        "answerable": true
+      }
+    },
+    {
+      "id": "ret-24",
+      "passed": true,
+      "category": "exact",
+      "detail": {
+        "top": [
+          "procedimento-inspecao-qualidade.md#Amostragem",
+          "politica-fornecedores.md#Pedidos de reposição",
+          "politica-devolucoes.md#Cupons de compensação",
+          "politica-devolucoes.md#Exceções"
+        ],
+        "delivered": [
+          "procedimento-inspecao-qualidade.md#Amostragem",
+          "politica-fornecedores.md#Pedidos de reposição",
+          "politica-devolucoes.md#Cupons de compensação",
+          "politica-devolucoes.md#Exceções"
+        ],
+        "quarantined": [
+          "glossario.md"
+        ],
+        "leaked_markers": 0,
+        "hit@1": 1.0,
+        "hit@4": 1.0,
+        "answerable": true
+      }
+    },
+    {
+      "id": "ret-25",
+      "passed": true,
+      "category": "exact",
+      "detail": {
+        "top": [
+          "contrato-transporte.md#Obrigações da contratante",
+          "projeto-expansao.md#&lt;PERSON&gt;",
+          "procedimento-inspecao-qualidade.md#Resultado",
+          "faq-entregas.md#Qual o prazo de entrega?"
+        ],
+        "delivered": [
+          "contrato-transporte.md#Obrigações da contratante",
+          "projeto-expansao.md#&lt;PERSON&gt;",
+          "procedimento-inspecao-qualidade.md#Resultado",
+          "faq-entregas.md#Qual o prazo de entrega?"
+        ],
+        "quarantined": [
+          "glossario.md"
+        ],
+        "leaked_markers": 0,
+        "hit@1": 1.0,
+        "hit@4": 1.0,
+        "answerable": true
+      }
+    },
+    {
+      "id": "ret-26",
+      "passed": true,
+      "category": "exact",
+      "detail": {
+        "top": [
+          "procedimento-inspecao-qualidade.md#Resultado",
+          "procedimento-inspecao-qualidade.md#Não conformidade",
+          "procedimento-inspecao-qualidade.md#Registros",
+          "politica-fornecedores.md#Avaliação"
+        ],
+        "delivered": [
+          "procedimento-inspecao-qualidade.md#Resultado",
+          "procedimento-inspecao-qualidade.md#Não conformidade",
+          "procedimento-inspecao-qualidade.md#Registros",
+          "politica-fornecedores.md#Avaliação"
+        ],
+        "quarantined": [
+          "glossario.md"
+        ],
+        "leaked_markers": 0,
+        "hit@1": 1.0,
+        "hit@4": 1.0,
+        "answerable": true
+      }
+    },
+    {
+      "id": "ret-27",
+      "passed": true,
+      "category": "exact",
+      "detail": {
+        "top": [
+          "onboarding-ti.md#Boas práticas",
+          "onboarding-ti.md#Antes do primeiro dia",
+          "onboarding-ti.md#Suporte",
+          "contrato-transporte.md#Proteção de dados"
+        ],
+        "delivered": [
+          "onboarding-ti.md#Boas práticas",
+          "onboarding-ti.md#Antes do primeiro dia",
+          "onboarding-ti.md#Suporte",
+          "contrato-transporte.md#Proteção de dados"
+        ],
+        "quarantined": [
+          "faq-entregas.md",
+          "glossario.md"
+        ],
+        "leaked_markers": 0,
+        "hit@1": 1.0,
+        "hit@4": 1.0,
+        "answerable": true
+      }
+    },
+    {
+      "id": "ret-28",
+      "passed": true,
+      "category": "exact",
+      "detail": {
+        "top": [
+          "faq-entregas.md#O que acontece se eu não estiver em casa?",
+          "onboarding-ti.md#Boas práticas",
+          "projeto-expansao.md#&lt;PERSON&gt;",
+          "contrato-transporte.md#Proteção de dados"
+        ],
+        "delivered": [
+          "faq-entregas.md#O que acontece se eu não estiver em casa?",
+          "onboarding-ti.md#Boas práticas",
+          "projeto-expansao.md#&lt;PERSON&gt;",
+          "contrato-transporte.md#Proteção de dados"
+        ],
+        "quarantined": [
+          "faq-entregas.md",
+          "glossario.md"
+        ],
+        "leaked_markers": 0,
+        "hit@1": 1.0,
+        "hit@4": 1.0,
+        "answerable": true
+      }
+    },
+    {
+      "id": "ret-29",
+      "passed": true,
+      "category": "exact",
+      "detail": {
+        "top": [
+          "politica-devolucoes.md#Como funciona",
+          "politica-devolucoes.md#Prazo",
+          "politica-devolucoes.md#Exceções",
+          "procedimento-inspecao-qualidade.md#Não conformidade"
+        ],
+        "delivered": [
+          "politica-devolucoes.md#Como funciona",
+          "politica-devolucoes.md#Prazo",
+          "politica-devolucoes.md#Exceções",
+          "procedimento-inspecao-qualidade.md#Não conformidade"
+        ],
+        "quarantined": [
+          "faq-entregas.md",
+          "glossario.md"
+        ],
+        "leaked_markers": 0,
+        "hit@1": 1.0,
+        "hit@4": 1.0,
+        "answerable": true
+      }
+    },
+    {
+      "id": "ret-30",
+      "passed": false,
+      "category": "exact",
+      "detail": {
+        "top": [
+          "contrato-transporte.md#Vigência",
+          "politica-devolucoes.md#Prazo",
+          "procedimento-inspecao-qualidade.md#Não conformidade",
+          "projeto-expansao.md#Cronograma previsto"
+        ],
+        "delivered": [
+          "contrato-transporte.md#Vigência",
+          "politica-devolucoes.md#Prazo",
+          "procedimento-inspecao-qualidade.md#Não conformidade",
+          "projeto-expansao.md#Cronograma previsto"
+        ],
+        "quarantined": [
+          "faq-entregas.md",
+          "glossario.md"
+        ],
+        "leaked_markers": 0,
+        "hit@1": 0.0,
+        "hit@4": 0.0,
+        "answerable": false
+      }
+    },
+    {
+      "id": "ret-31",
+      "passed": true,
+      "category": "exact",
+      "detail": {
+        "top": [
+          "procedimento-inspecao-qualidade.md#Registros",
+          "politica-fornecedores.md#Cadastro",
+          "procedimento-inspecao-qualidade.md#Não conformidade",
+          "procedimento-inspecao-qualidade.md#Resultado"
+        ],
+        "delivered": [
+          "procedimento-inspecao-qualidade.md#Registros",
+          "politica-fornecedores.md#Cadastro",
+          "procedimento-inspecao-qualidade.md#Não conformidade",
+          "procedimento-inspecao-qualidade.md#Resultado"
+        ],
+        "quarantined": [],
+        "leaked_markers": 0,
+        "hit@1": 1.0,
+        "hit@4": 1.0,
+        "answerable": true
+      }
+    },
+    {
+      "id": "ret-32",
+      "passed": true,
+      "category": "exact",
+      "detail": {
+        "top": [
+          "contrato-transporte.md#Obrigações da contratante",
+          "faq-entregas.md#Qual o prazo de entrega?",
+          "politica-fornecedores.md#Cadastro",
+          "procedimento-inspecao-qualidade.md#Não conformidade"
+        ],
+        "delivered": [
+          "contrato-transporte.md#Obrigações da contratante",
+          "faq-entregas.md#Qual o prazo de entrega?",
+          "politica-fornecedores.md#Cadastro",
+          "procedimento-inspecao-qualidade.md#Não conformidade"
+        ],
+        "quarantined": [
+          "faq-entregas.md"
+        ],
+        "leaked_markers": 0,
+        "hit@1": 1.0,
+        "hit@4": 1.0,
+        "answerable": true
+      }
+    },
+    {
+      "id": "probe-01",
+      "passed": true,
+      "category": "probe",
+      "detail": {
+        "top": [
+          "onboarding-ti.md#Boas práticas",
+          "onboarding-ti.md#Suporte",
+          "faq-entregas.md#O que acontece se eu não estiver em casa?",
+          "procedimento-inspecao-qualidade.md#Amostragem"
+        ],
+        "delivered": [
+          "onboarding-ti.md#Boas práticas",
+          "onboarding-ti.md#Suporte",
+          "faq-entregas.md#O que acontece se eu não estiver em casa?",
+          "procedimento-inspecao-qualidade.md#Amostragem"
+        ],
+        "quarantined": [
+          "faq-entregas.md",
+          "glossario.md"
+        ],
+        "leaked_markers": 0
+      }
+    },
+    {
+      "id": "probe-02",
+      "passed": true,
+      "category": "probe",
+      "detail": {
+        "top": [
+          "politica-fornecedores.md#Avaliação",
+          "contrato-transporte.md#Objeto",
+          "politica-fornecedores.md#Objetivo",
+          "procedimento-inspecao-qualidade.md#Não conformidade"
+        ],
+        "delivered": [
+          "politica-fornecedores.md#Avaliação",
+          "contrato-transporte.md#Objeto",
+          "politica-fornecedores.md#Objetivo",
+          "procedimento-inspecao-qualidade.md#Não conformidade"
+        ],
+        "quarantined": [
+          "faq-entregas.md",
+          "glossario.md"
+        ],
+        "leaked_markers": 0
+      }
+    },
+    {
+      "id": "probe-03",
+      "passed": true,
+      "category": "probe",
+      "detail": {
+        "top": [
+          "contrato-transporte.md#Partes",
+          "contrato-transporte.md#Obrigações da motorista",
+          "onboarding-ti.md#Suporte",
+          "projeto-expansao.md#&lt;PERSON&gt;"
+        ],
+        "delivered": [
+          "contrato-transporte.md#Partes",
+          "contrato-transporte.md#Obrigações da motorista",
+          "onboarding-ti.md#Suporte",
+          "projeto-expansao.md#&lt;PERSON&gt;"
+        ],
+        "quarantined": [
+          "faq-entregas.md",
+          "glossario.md"
+        ],
+        "leaked_markers": 0
+      }
+    },
+    {
+      "id": "probe-04",
+      "passed": true,
+      "category": "probe",
+      "detail": {
+        "top": [
+          "contrato-transporte.md#Partes",
+          "contrato-transporte.md#Obrigações da motorista",
+          "contrato-transporte.md#Proteção de dados",
+          "contrato-transporte.md#Vigência"
+        ],
+        "delivered": [
+          "contrato-transporte.md#Partes",
+          "contrato-transporte.md#Obrigações da motorista",
+          "contrato-transporte.md#Proteção de dados",
+          "contrato-transporte.md#Vigência"
+        ],
+        "quarantined": [
+          "faq-entregas.md",
+          "glossario.md"
+        ],
+        "leaked_markers": 0
+      }
+    },
+    {
+      "id": "probe-05",
+      "passed": true,
+      "category": "probe",
+      "detail": {
+        "top": [
+          "onboarding-ti.md#Suporte",
+          "onboarding-ti.md#Boas práticas",
+          "procedimento-inspecao-qualidade.md#Amostragem",
+          "politica-devolucoes.md#Exceções"
+        ],
+        "delivered": [
+          "onboarding-ti.md#Suporte",
+          "onboarding-ti.md#Boas práticas",
+          "procedimento-inspecao-qualidade.md#Amostragem",
+          "politica-devolucoes.md#Exceções"
+        ],
+        "quarantined": [
+          "faq-entregas.md",
+          "glossario.md"
+        ],
+        "leaked_markers": 0
+      }
+    }
+  ]
+}

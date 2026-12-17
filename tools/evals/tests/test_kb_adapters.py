@@ -29,3 +29,16 @@ def test_exact_store_returns_nearest_first_and_replaces():
     assert store.search([1.0, 0.0], 2) == [a, b]
     store.replace_all()
     assert len(store) == 0
+
+
+def test_bm25_ranks_the_exact_term_first_and_ignores_case():
+    store = ExactVectorStore()
+    chunks = [
+        Chunk("a.md", "A", "h", "Prazo de entrega de 2 a 4 dias úteis."),
+        Chunk("b.md", "B", "h", "Cupons no formato DISC-XXX-0000 valem 10%."),
+        Chunk("c.md", "C", "h", "Entrega e prazo, prazo e entrega."),
+    ]
+    store.upsert(chunks, [[1.0, 0.0]] * 3)
+    assert store.keyword_search("disc 0000", 3)[0].source == "b.md"
+    assert [c.source for c in store.keyword_search("prazo entrega", 2)] == ["c.md", "a.md"]
+    assert store.keyword_search("inexistente", 3) == []

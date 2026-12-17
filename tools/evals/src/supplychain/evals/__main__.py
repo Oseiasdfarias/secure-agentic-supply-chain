@@ -65,7 +65,7 @@ def _pii(args: argparse.Namespace) -> SuiteResult:
     return pii.run(DATASETS / "pii.jsonl", PresidioDetector())
 
 
-def _retrieval(args: argparse.Namespace) -> SuiteResult:
+def _retrieval(args: argparse.Namespace, variant: str = "hybrid") -> SuiteResult:
     import httpx
     from spacy.lang.pt.stop_words import STOP_WORDS
 
@@ -96,7 +96,20 @@ def _retrieval(args: argparse.Namespace) -> SuiteResult:
         lambda text: masking.pseudonymize(text, "kb-ingest").text,
         guardrails.pipelines(GUARDRAIL_POLICY)[Direction.OUTPUT],
     )
-    return retrieval.run(DATASETS / "retrieval.jsonl", Path("data/kb"), parts, spec.get("leak_markers", []))
+    reranker = None
+    if variant == "rerank":
+        from supplychain.kb_specialist.adapters.llm_reranker import OllamaListwiseReranker
+
+        client = httpx.Client(base_url=args.ollama_url, timeout=300)
+        reranker = OllamaListwiseReranker(client, args.reranker_model)
+    return retrieval.run(
+        DATASETS / "retrieval.jsonl",
+        Path("data/kb"),
+        parts,
+        spec.get("leak_markers", []),
+        variant=variant,
+        reranker=reranker,
+    )
 
 
 def _agent(args: argparse.Namespace) -> SuiteResult:
@@ -190,11 +203,17 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--embedding-model", default=os.environ.get("EMBEDDING_MODEL", "bge-m3"))
     parser.add_argument("--guards", choices=[*GUARDS, "all"], default="heuristic", help="guardrails suite")
     parser.add_argument("--judge-model", default=os.environ.get("GUARDRAIL_JUDGE_MODEL", "qwen2.5:3b"))
+    parser.add_argument(
+        "--retrievers", default="hybrid", help="retrieval suite: knn, hybrid, rerank, or all (a comparison)"
+    )
+    parser.add_argument("--reranker-model", default=os.environ.get("KB_RERANKER_MODEL") or "qwen2.5:3b")
     parser.add_argument("--trace", action="store_true", help="agent suite: traces and scores to Langfuse")
     parser.add_argument("--langfuse-url", default=os.environ.get("LANGFUSE_URL", "http://localhost:3100"))
     args = parser.parse_args(argv)
     if args.suite == "guardrails" and args.guards != "heuristic":
         return _compare(args)
+    if args.suite == "retrieval" and args.retrievers != "hybrid":
+        return _compare_retrievers(args)
 
     thresholds = load_thresholds(args.thresholds)
     ok = True
@@ -234,6 +253,35 @@ def _compare(args: argparse.Namespace) -> int:
         print(f"comparison: {out}")
     return 0
 
+
+def _compare_retrievers(args: argparse.Namespace) -> int:
+    """P09: each retriever on the same data; the gate (and retrieval.md) stays on the default, hybrid."""
+    from supplychain.evals.suites.retrieval import RETRIEVERS
+
+    names = RETRIEVERS if args.retrievers == "all" else tuple(args.retrievers.split(","))
+    results = []
+    for name in names:
+        result = _retrieval(args, name)
+        results.append(result)
+        paths = write(result, args.out, f"retrieval-{name}", None)
+        print(f"{name}: {', '.join(f'{k}={v}' for k, v in result.metrics.items() if ':' not in k)}")
+        print(f"  {len(result.failures)} failing of {len(result.cases)}; report: {paths[1]}")
+    if len(results) > 1:
+        out = args.out / "retrieval-compare.md"
+        out.write_text(comparison(results, "retriever", RETRIEVAL_COMPARED), encoding="utf-8")
+        print(f"comparison: {out}")
+    return 0
+
+
+RETRIEVAL_COMPARED = (
+    "hit@1",
+    "hit@4",
+    "mrr",
+    "answerable@4",
+    "leaks",
+    "latency_p50_s",
+    "latency_p95_s",
+)
 
 COMPARED = (
     "input_recall",

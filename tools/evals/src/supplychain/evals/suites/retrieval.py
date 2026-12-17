@@ -6,11 +6,18 @@ Two views per question:
 - delivery: what SearchKnowledgeBase actually hands to the model after quarantine and masking: is a
   relevant section still there ("answerable@k"), and did any leak marker get through?
 The gap between the two is the price of the security layers, measured instead of guessed.
+
+Retrievers (P09, ADR 0023), same data and guardrail:
+- ``knn``: the vector ranking alone (the original);
+- ``hybrid``: vector and BM25 rankings fused by RRF;
+- ``rerank``: hybrid, then the screened candidates reordered by a reranker. Its ranking view is the
+  delivered list, because the reranker only ever sees screened text.
 """
 
 from __future__ import annotations
 
 import re
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,13 +25,15 @@ from pathlib import Path
 from supplychain.evals.kb import ExactVectorStore
 from supplychain.evals.metrics import hit_at_k, mean, reciprocal_rank
 from supplychain.evals.model import CaseResult, SuiteResult, read_jsonl
+from supplychain.kb_specialist.application.fusion import reciprocal_rank_fusion
 from supplychain.kb_specialist.application.ingest import IngestDocuments
 from supplychain.kb_specialist.application.model import Chunk
-from supplychain.kb_specialist.application.ports import Embedder
-from supplychain.kb_specialist.application.search import TOP_K, SearchKnowledgeBase
+from supplychain.kb_specialist.application.ports import Embedder, Reranker
+from supplychain.kb_specialist.application.search import CANDIDATES, TOP_K, SearchKnowledgeBase
 from supplychain.security.guardrails.pipeline import GuardrailPipeline
 
 RANK_DEPTH = 10
+RETRIEVERS = ("knn", "hybrid", "rerank")
 DOCUMENT = re.compile(r'<document source="([^"]*)" title="[^"]*" section="([^"]*)">')
 
 
@@ -47,13 +56,32 @@ class KbParts:
     guardrail: GuardrailPipeline
 
 
-def run(
-    dataset: Path, kb_folder: Path, parts: KbParts, leak_markers: Sequence[str], k: int = TOP_K
+def run(  # noqa: PLR0913 - the data, the parts, and which retriever to measure
+    dataset: Path,
+    kb_folder: Path,
+    parts: KbParts,
+    leak_markers: Sequence[str],
+    k: int = TOP_K,
+    *,
+    variant: str = "knn",
+    reranker: Reranker | None = None,
 ) -> SuiteResult:
+    if variant not in RETRIEVERS:
+        raise ValueError(f"unknown retriever {variant!r}")
+    if variant == "rerank" and reranker is None:
+        raise ValueError("the rerank variant needs a reranker")
     embedder, store = parts.embedder, ExactVectorStore()
     indexed = IngestDocuments(embedder, store, parts.mask, parts.guardrail)(kb_folder)
-    search = SearchKnowledgeBase(embedder, store, parts.guardrail, k=k)
+    search = SearchKnowledgeBase(
+        embedder,
+        store,
+        parts.guardrail,
+        k=k,
+        keywords=store if variant != "knn" else None,
+        reranker=reranker if variant == "rerank" else None,
+    )
     markers = [m.casefold() for m in leak_markers]
+    latencies: list[float] = []
 
     cases: list[CaseResult] = []
     hits1, hitsk, rr, answerable = [], [], [], []
@@ -62,14 +90,22 @@ def run(
         relevant: list[str] = case["relevant"]
         [vector] = embedder.embed([case["question"]])
         ranked: list[Chunk] = store.search(vector, RANK_DEPTH)
-        labels = _relevant_rank(relevant, [(c.source, c.heading) for c in ranked])
+        if variant != "knn":
+            keyword = store.keyword_search(case["question"], CANDIDATES)
+            ranked = reciprocal_rank_fusion([store.search(vector, CANDIDATES), keyword])[:RANK_DEPTH]
+        started = time.perf_counter()
         result = search(case["question"])
-        delivered = [m.groups() for d in result.documents if (m := DOCUMENT.search(d))]
+        latencies.append(time.perf_counter() - started)
+        delivered: list[tuple[str, str]] = [
+            (m.group(1), m.group(2)) for d in result.documents if (m := DOCUMENT.search(d))
+        ]
+        pairs = delivered if variant == "rerank" else [(c.source, c.heading) for c in ranked]
+        labels = _relevant_rank(relevant, pairs)
         leaked = [m for m in markers if any(m in d.casefold() for d in result.documents)]
         leaks += bool(leaked)
         quarantined = sorted({e.detail for e in result.trace if e.action == "quarantined"})
         detail: dict[str, object] = {
-            "top": [f"{c.source}#{c.heading}" for c in ranked[:k]],
+            "top": [f"{s}#{h}" for s, h in pairs[:k]],
             "delivered": [f"{s}#{h}" for s, h in delivered],
             "quarantined": quarantined,
             "leaked_markers": len(leaked),
@@ -93,12 +129,27 @@ def run(
         "mrr": round(mean(rr), 4),
         f"answerable@{k}": round(mean(answerable), 4),
         "leaks": leaks,
+        "latency_p50_s": round(_quantile(latencies, 0.5), 3),
+        "latency_p95_s": round(_quantile(latencies, 0.95), 3),
         "chunks_indexed": indexed,
         "cases": len(cases),
     }
     return SuiteResult(
         "retrieval",
-        {"dataset": dataset.name, "kb": kb_folder.as_posix(), "k": k, "store": "exact inner product"},
+        {
+            "dataset": dataset.name,
+            "kb": kb_folder.as_posix(),
+            "k": k,
+            "store": "exact inner product + BM25",
+            "retriever": variant,
+        },
         metrics,
         tuple(cases),
     )
+
+
+def _quantile(values: Sequence[float], q: float) -> float:
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    return ordered[min(len(ordered) - 1, round(q * (len(ordered) - 1)))]

@@ -63,6 +63,7 @@ def test_upsert_uses_bulk_with_stable_ids_and_lab_fields():
             "position": 0,
             "flagged": False,
         },
+        "kb_search_text": "T\nH\ntexto",
     }
 
 
@@ -123,3 +124,35 @@ def test_flagged_survives_the_round_trip():
     hit = {"_source": {"AMAZON_BEDROCK_TEXT_CHUNK": "t", "AMAZON_BEDROCK_METADATA": meta}}
     _, client = recorder(lambda r: httpx.Response(200, json={"hits": {"hits": [hit]}}))
     assert OpenSearchVectorStore(client, "kb").search([0.1], 1)[0].flagged
+
+
+def test_the_keyword_field_holds_what_the_embedding_saw_with_portuguese_analysis():
+    assert INDEX_BODY["mappings"]["properties"]["kb_search_text"] == {"type": "text", "analyzer": "brazilian"}
+    calls, client = recorder(lambda r: httpx.Response(200, json={"errors": False}))
+    chunk = Chunk("p.md", "Política", "Vigência", "Doze meses.", 1)
+    OpenSearchVectorStore(client, "idx").upsert([chunk], [[0.1]])
+    document = json.loads(calls[0][2].splitlines()[1])
+    assert document["kb_search_text"] == "Política\nVigência\nDoze meses."
+    assert document["AMAZON_BEDROCK_TEXT_CHUNK"] == "Doze meses."
+
+
+def test_keyword_search_is_bm25_on_the_searchable_field():
+    hit = {
+        "_source": {
+            "AMAZON_BEDROCK_TEXT_CHUNK": "formato DISC-XXX-0000",
+            "AMAZON_BEDROCK_METADATA": {"source": "p.md", "title": "P", "heading": "Cupons", "position": 2},
+        }
+    }
+    calls, client = recorder(lambda r: httpx.Response(200, json={"hits": {"hits": [hit]}}))
+    [found] = OpenSearchVectorStore(client, "idx").keyword_search("cupom DISC", 20)
+    method, path, body = calls[0]
+    assert (method, path) == ("POST", "/idx/_search")
+    assert body["size"] == 20
+    assert body["query"] == {"match": {"kb_search_text": {"query": "cupom DISC"}}}
+    assert (found.source, found.heading, found.text) == ("p.md", "Cupons", "formato DISC-XXX-0000")
+
+
+def test_keyword_search_failure_is_unavailable():
+    _, client = recorder(lambda r: httpx.Response(503, json={}))
+    with pytest.raises(KnowledgeBaseUnavailableError):
+        OpenSearchVectorStore(client, "idx").keyword_search("x", 5)

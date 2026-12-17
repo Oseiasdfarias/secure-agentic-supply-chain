@@ -1,4 +1,5 @@
-"""Ports of the kb-specialist: the embedding model and the vector store (OpenSearch here, AOSS on AWS)."""
+"""Ports of the kb-specialist: the embedding model, the vector store (OpenSearch here, AOSS on AWS), and for
+hybrid retrieval (P09) a keyword index and a reranker."""
 
 from __future__ import annotations
 
@@ -25,4 +26,16 @@ class VectorStore(Protocol):
 
     def search(self, vector: list[float], k: int) -> list[Chunk]:
         """The ``k`` chunks nearest to ``vector``, nearest first."""
+        ...
+
+
+class KeywordSearch(Protocol):
+    def keyword_search(self, query: str, k: int) -> list[Chunk]:
+        """The ``k`` best chunks for the query's words (BM25), best first."""
+        ...
+
+
+class Reranker(Protocol):
+    def rerank(self, query: str, passages: Sequence[str]) -> list[int]:
+        """Indices of ``passages``, most relevant first (it may omit some; the caller completes the order)."""
         ...

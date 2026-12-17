@@ -19,6 +19,7 @@ from starlette.responses import JSONResponse
 from strands import Agent
 from strands.multiagent.a2a import A2AServer
 
+from supplychain.kb_specialist.adapters.llm_reranker import OllamaListwiseReranker
 from supplychain.kb_specialist.adapters.models import ModelSettings, make_model
 from supplychain.kb_specialist.adapters.ollama_embedder import OllamaEmbedder
 from supplychain.kb_specialist.adapters.opensearch_store import OpenSearchVectorStore
@@ -72,6 +73,10 @@ class Settings(BaseSettings):
     allowed_clients: str = "analyst-client,supervisor-client"
     guardrail_policy_path: Path = Path("policy/guardrail.yaml")
     kb_documents_path: Path = Path("data/kb")
+    # Retrieval (P09, ADR 0023): BM25 fused with k-NN by RRF; the LLM reranker is opt-in (latency on CPU)
+    kb_hybrid: bool = True
+    kb_reranker: str = ""  # "" (off) or "llm": a listwise rerank by the local chat model
+    kb_reranker_model: str = ""  # empty: the chat model (OLLAMA_MODEL)
     # Observability (P02, ADR 0016): empty endpoint = no export
     otel_exporter_otlp_endpoint: str = ""
     otel_exporter_otlp_headers: SecretStr = SecretStr("")
@@ -123,6 +128,18 @@ def telemetry_settings(s: Settings) -> TelemetrySettings:
     )
 
 
+def search_of(s: Settings, store: OpenSearchVectorStore, embedder: OllamaEmbedder) -> SearchKnowledgeBase:
+    reranker = None
+    if s.kb_reranker == "llm":
+        client = httpx.Client(base_url=s.ollama_base_url, timeout=s.request_timeout)
+        reranker = OllamaListwiseReranker(client, s.kb_reranker_model or s.ollama_model)
+    elif s.kb_reranker:
+        raise ValueError(f"unknown KB_RERANKER {s.kb_reranker!r}: use '' or 'llm'")
+    return SearchKnowledgeBase(
+        embedder, store, output_guardrail(s), keywords=store if s.kb_hybrid else None, reranker=reranker
+    )
+
+
 def create_app(settings: Settings | None = None, verifier: TokenVerifier | None = None) -> Starlette:
     s = settings or Settings()
     install_for_service()
@@ -130,7 +147,7 @@ def create_app(settings: Settings | None = None, verifier: TokenVerifier | None 
     clients = frozenset(c.strip() for c in s.allowed_clients.split(",") if c.strip())
     verifier = verifier or JwksTokenVerifier(s.keycloak_issuer, s.keycloak_jwks_url, clients)
     store, embedder = store_and_embedder(s)
-    search = SearchKnowledgeBase(embedder, store, output_guardrail(s))
+    search = search_of(s, store, embedder)
     model = make_model(
         ModelSettings(
             s.llm_provider,

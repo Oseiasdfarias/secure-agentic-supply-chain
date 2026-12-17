@@ -3,21 +3,24 @@
 - **dataset:** `retrieval.jsonl`
 - **kb:** `data/kb`
 - **k:** `4`
-- **store:** `exact inner product`
+- **store:** `exact inner product + BM25`
+- **retriever:** `hybrid`
 
 | Metric | Value |
 |---|---|
-| hit@1 | 1 |
+| hit@1 | 0.969 |
 | hit@4 | 1 |
-| mrr | 1 |
-| answerable@4 | 0.950 |
+| mrr | 0.984 |
+| answerable@4 | 0.969 |
 | leaks | 0 |
+| latency_p50_s | 0.006 |
+| latency_p95_s | 0.008 |
 | chunks_indexed | 32 |
-| cases | 25 |
+| cases | 37 |
 
 **Gate:** passed
 
-## Failing cases (1 of 25)
+## Failing cases (1 of 37)
 
 | Case | Category | Detail |
 |---|---|---|
