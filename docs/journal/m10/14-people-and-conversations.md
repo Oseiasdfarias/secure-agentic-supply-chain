@@ -21,6 +21,7 @@ The panel lost the chat on every reload, and the only accounts were the two in t
 - **The service account got 401 from Keycloak's admin API**, with the right roles. Keycloak 26.8 also wants the `kc-admin-api` scope, whose mapper sets the audience. The realm import creates that scope *after* the clients, so a client cannot refer to it ("doesn't exist. Ignoring"). Declaring the scope in the realm file fixed it. Debug logs (`KC_LOG_LEVEL=org.keycloak.services:debug`) gave the reason that the HTTP answer hides.
 - **The local vault restarts its numbering.** It has no persistence, so after a restart an old `<CPF_1>` would be revealed as someone else. Found while asking what a supervisor would see in a month-old conversation.
 - **Only POST was checked for a foreign origin.** Deleting a conversation added the first DELETE, so the check now covers every method that writes.
+- **The model sometimes answers nothing.** While recording a video, `qwen2.5:3b` called its tool and then ended the turn with an empty text. The panel showed a blank bubble and, now that conversations are kept, saved it. An empty answer is now said as such, marked `model · empty` in the trace, and never stored.
 
 ## Verification
 - `services/orchestrator/tests/adapters/test_conversations.py`: isolation between people, erasure across a role, expiry, an emptied vault.

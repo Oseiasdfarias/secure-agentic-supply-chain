@@ -34,6 +34,8 @@ from supplychain.security.routing import ModelRoutingPolicy
 
 DEFAULT_MAX_CHARS = 4000
 BUDGET_MESSAGE = "This request needed more steps than allowed. Try a narrower question."
+# A small model sometimes ends its turn without a word: say so, and keep the blank out of the conversation.
+EMPTY_MESSAGE = "The model returned an empty answer. Please ask again."
 # Added by the application, never left to the model: a degraded answer must say so every time (P06).
 DEGRADED_NOTICE = "Note: company documents could not be consulted right now; this answer uses live data only."
 
@@ -139,6 +141,9 @@ class AnswerQuestion:
         except Exception as e:  # any failure below (model, network, MCP) is reported the same way
             raise AgentUnavailableError("agent unavailable") from e
         _add(trace, resilience)
+        if not reply.strip():
+            _add(trace, [TraceEvent("model", "empty")])
+            return Answer(EMPTY_MESSAGE, tuple(trace))
         degraded = any(e.action == "degraded" for e in resilience)
 
         emit("status", {"stage": "checking_answer"})
