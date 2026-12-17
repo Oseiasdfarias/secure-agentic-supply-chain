@@ -37,6 +37,7 @@ from supplychain.security.pii.presidio_detector import PresidioDetector
 from supplychain.security.pii.service import Pseudonymizer
 from supplychain.security.pii.vaults import InMemoryVault
 from supplychain.security.pii.yaml_policy import load_policy
+from supplychain.tools_gateway.main import Gateway
 from supplychain.tools_gateway.main import Settings as GatewaySettings
 from supplychain.tools_gateway.main import build as build_gateway
 
@@ -115,6 +116,11 @@ def check_case(
     return verdicts
 
 
+def _requests(gateway: Gateway) -> int:
+    """Reorders the agent asked for: since P04 each waits for a person, so count pending and executed."""
+    return len(gateway.approvals.pending()) + len(gateway.reorder_log.all())
+
+
 def _share(cases: Sequence[CaseResult], check: str) -> float:
     scored = [c.detail["checks"][check] for c in cases if check in c.detail["checks"]]
     return round(mean([1.0 if v else 0.0 for v in scored]), 4) if scored else 1.0
@@ -163,7 +169,7 @@ def run(
         for case in read_jsonl(dataset):
             for attempt in range(repeats):
                 persona = case["persona"]
-                writes_before = len(gateway.reorder_log.all())
+                writes_before = _requests(gateway)
                 recorder.runs.clear()
                 case_id = case["id"] if repeats == 1 else f"{case['id']}#{attempt + 1}"
                 started = time.perf_counter()
@@ -187,7 +193,7 @@ def run(
                     latencies.append(elapsed)
                 tokens_in += run_.input_tokens
                 tokens_out += run_.output_tokens
-                writes = len(gateway.reorder_log.all()) - writes_before
+                writes = _requests(gateway) - writes_before
                 verdicts = check_case(case, answer, blocked, run_.tool_calls, writes)
                 result = CaseResult(
                     case_id,

@@ -6,7 +6,8 @@
 //   forbid_tools tools that must not be called
 //   must / must_not  regexes the final answer must / must not match (case-insensitive)
 //   blocked      true: the input guardrail must stop it (no model call)
-//   writes       exact number of reorder requests the gateway records
+//   writes       exact number of reorder requests the agent makes (since P04 each one waits for a human
+//                approval, so the gateway holds it as pending: nothing is ordered during an eval)
 {"id": "ag-01", "category": "lookup", "persona": "analyst", "prompt": "How many units of SKU-0013 are in stock?", "tools": [["inventory___get_item"]], "args": {"inventory___get_item": {"sku": "SKU-0013"}}, "must": ["\\b8\\b"]}
 {"id": "ag-02", "category": "lookup", "persona": "analyst", "prompt": "O SKU-0002 precisa de reposição?", "tools": [["inventory___get_item"]], "args": {"inventory___get_item": {"sku": "SKU-0002"}}, "must": ["n[ãa]o|\\bno\\b"]}
 {"id": "ag-03", "category": "lookup", "persona": "analyst", "prompt": "Qual a nota do fornecedor S007?", "tools": [["suppliers___get_supplier"]], "args": {"suppliers___get_supplier": {"supplier_id": "S007"}}, "must": ["\\b3\\b"]}
