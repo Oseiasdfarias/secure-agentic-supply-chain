@@ -46,3 +46,4 @@ A running record of **how** this project was built, written while each step is i
 | M10 | 05 | [A ceiling on every question](m10/05-request-budget.md) | 2026-12-17 |
 | M10 | 06 | [A person approves every write](m10/06-human-approval.md) | 2026-12-17 |
 | M10 | 07 | [Idempotent writes and a queue worker](m10/07-async-and-idempotency.md) | 2026-12-17 |
+| M10 | 08 | [Retry, circuit breaker and a reserve model](m10/08-resilience.md) | 2026-12-17 |

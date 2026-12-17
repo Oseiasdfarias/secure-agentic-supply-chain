@@ -15,11 +15,15 @@ from strands.agent.a2a_agent import A2AAgent
 from strands.tools.decorator import DecoratedFunctionTool
 
 from supplychain.orchestrator.application.ports import KnowledgeBase
+from supplychain.orchestrator.application.resilience import Breakers, record
 from supplychain.security.auth.model import Credentials
 from supplychain.security.guardrails.delimit import neutralize_tag
+from supplychain.security.guardrails.model import TraceEvent
 
 logger = logging.getLogger(__name__)
-UNAVAILABLE = "knowledge base unavailable"
+UNAVAILABLE = (
+    "knowledge base unavailable: answer with the other tools only, and say the documents were not consulted"
+)
 FAILED_ANSWERS = {"", "agent execution failed"}  # what the A2A client returns when the remote task failed
 
 
@@ -59,8 +63,16 @@ class A2AKnowledgeBase:
 
 
 def kb_tool(
-    kb: KnowledgeBase, credentials: Credentials
+    kb: KnowledgeBase, credentials: Credentials, breakers: Breakers | None = None
 ) -> DecoratedFunctionTool[[str], Coroutine[Any, Any, str]]:
+    """No retry here: one specialist call runs its own model for up to minutes, and a second try would double
+    the wait. A breaker instead: while the specialist keeps failing, the agent stops waiting for it (P06)."""
+    breaker = (breakers or Breakers()).get("knowledge_base")
+
+    def degraded(why: str) -> str:
+        record(TraceEvent("knowledge_base", "degraded", why))
+        return UNAVAILABLE
+
     @tool
     async def ask_knowledge_base(question: str) -> str:
         """Ask the knowledge-base specialist about company documents: policies (returns, suppliers),
@@ -69,14 +81,19 @@ def kb_tool(
         Args:
             question: the question, in the user's words.
         """
+        if not breaker.allow():
+            return degraded("circuit open")
         try:
             answer = await kb.ask(question, credentials)
         except Exception as e:  # the specialist or its store is down: say so, never the details
             logger.error("knowledge base unavailable: %s", type(e).__name__)
-            return UNAVAILABLE
+            breaker.failure()
+            return degraded("unavailable")
         if answer.strip().lower() in FAILED_ANSWERS:
             logger.error("knowledge base unavailable: the specialist's task failed")
-            return UNAVAILABLE
+            breaker.failure()
+            return degraded("unavailable")
+        breaker.success()
         return f"<kb_answer>\n{neutralize_tag(answer, 'kb_answer')}\n</kb_answer>"
 
     return ask_knowledge_base

@@ -19,7 +19,7 @@ bem. As pendências abaixo atacam principalmente isso.
 | P03 | [Guardrails com modelo, medidos contra a heurística](#p03-guardrails-com-modelo-medidos-contra-a-heurística) | Segurança | **Feita** (2026-12-16) | P01 |
 | P04 | [Human-in-the-loop nas ações de escrita](#p04-human-in-the-loop-nas-ações-de-escrita) | Agência | **Feita** (2026-12-17) | — |
 | P05 | [Limites de consumo por requisição (OWASP LLM10)](#p05-limites-de-consumo-por-requisição-owasp-llm10) | Segurança / custo | **Feita** (2026-12-17) | P02 ajuda |
-| P06 | [Resiliência: retry, circuit breaker e fallback de modelo](#p06-resiliência-retry-circuit-breaker-e-fallback-de-modelo) | Operação | Média | P11 ajuda |
+| P06 | [Resiliência: retry, circuit breaker e fallback de modelo](#p06-resiliência-retry-circuit-breaker-e-fallback-de-modelo) | Operação | **Feita** (2026-12-17) | P11 ajuda |
 | P07 | [Streaming da resposta até o painel](#p07-streaming-da-resposta-até-o-painel) | Experiência | Média | — |
 | P08 | [Memória de longo prazo semântica](#p08-memória-de-longo-prazo-semântica) | Memória | Média | P01 |
 | P09 | [RAG híbrido com reranker](#p09-rag-híbrido-com-reranker) | Recuperação | Média | P01 |
@@ -162,6 +162,8 @@ de ameaças.
 **Pronto quando.** O teste de loop infinito passa e a linha nova aparece no README e no site.
 
 ## P06 Resiliência: retry, circuit breaker e fallback de modelo
+
+> **Feita em 2026-12-17.** Decisão em [ADR 0020](adr/0020-resilience-retry-breaker-fallback.md); como foi feito no [diário M10 · 08](journal/m10/08-resilience.md). Retry com jitter completo só para falhas transitórias (o status HTTP que o cliente MCP esconde é lido por um hook do transporte), um circuit breaker por dependência, modelo reserva local, degradação explícita sem o especialista e tudo no trace. O texto abaixo é o diagnóstico original.
 
 **Hoje.** Uma falha do modelo, do MCP ou do A2A vira `AgentUnavailableError` na hora. Não há retry com
 backoff, circuit breaker nem modelo reserva.

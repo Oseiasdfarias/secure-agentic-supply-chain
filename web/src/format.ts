@@ -8,6 +8,10 @@ const TONES: Record<string, Tone> = {
   stopped: "bad",
   flagged: "warn",
   masked: "warn",
+  retried: "warn", // P06: the answer came, but not the usual way
+  fallback: "warn",
+  degraded: "warn",
+  circuit_open: "warn",
   pseudonymized: "info",
   recalled: "info",
   stored: "info",

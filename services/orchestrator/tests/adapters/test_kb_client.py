@@ -3,7 +3,7 @@ import contextlib
 
 import httpx
 
-from supplychain.orchestrator.adapters.kb_client import A2AKnowledgeBase, kb_tool
+from supplychain.orchestrator.adapters.kb_client import UNAVAILABLE, A2AKnowledgeBase, kb_tool
 from supplychain.orchestrator.adapters.strands_agent import system_prompt_for
 from supplychain.security.auth.model import Credentials
 
@@ -31,7 +31,7 @@ def test_the_tool_forwards_the_callers_credentials():
 def test_kb_unavailable_is_reported_to_the_model():
     kb = FakeKnowledgeBase(error=httpx.ConnectError("refused 10.0.0.9"))
     text = asyncio.run(kb_tool(kb, Credentials("t"))("x"))
-    assert text == "knowledge base unavailable"
+    assert text == UNAVAILABLE
 
 
 def test_the_specialist_answer_is_marked_as_data():
@@ -61,10 +61,7 @@ def test_a2a_client_sends_the_bearer_token():
 
 def test_a_failed_specialist_is_unavailable_not_an_answer():
     for failed in ("Agent execution failed", "", "   "):
-        assert (
-            asyncio.run(kb_tool(FakeKnowledgeBase(failed), Credentials("t"))("x"))
-            == "knowledge base unavailable"
-        )
+        assert asyncio.run(kb_tool(FakeKnowledgeBase(failed), Credentials("t"))("x")) == UNAVAILABLE
 
 
 def test_the_token_only_goes_to_the_configured_origin():

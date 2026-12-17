@@ -5,7 +5,7 @@ Env var names follow the AWS lab (GATEWAY_URL, MEMORY_ID) so the same code runs 
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -21,10 +21,12 @@ from supplychain.orchestrator.adapters.extraction_worker import ThreadExtraction
 from supplychain.orchestrator.adapters.kb_client import A2AKnowledgeBase
 from supplychain.orchestrator.adapters.llm_extractor import LlmMemoryExtractor
 from supplychain.orchestrator.adapters.models import ModelSettings, make_model
+from supplychain.orchestrator.adapters.resilient_model import ResilientModel
 from supplychain.orchestrator.adapters.sqlite_memory import SqliteMemoryStore
 from supplychain.orchestrator.adapters.strands_agent import AgentOptions, StrandsChatAgent
 from supplychain.orchestrator.adapters.tracing import TracedAnswerQuestion
 from supplychain.orchestrator.application.memory import ConversationMemory, ExtractMemories, PurgeMemory
+from supplychain.orchestrator.application.resilience import Backoff, Breakers, CircuitBreaker
 from supplychain.orchestrator.application.use_cases import AnswerQuestion
 from supplychain.security.auth.jwks import JwksTokenVerifier
 from supplychain.security.auth.ports import TokenVerifier
@@ -97,12 +99,39 @@ class Settings(BaseSettings):
     budget_max_tool_calls: int = DEFAULT_MAX_TOOL_CALLS
     budget_max_tokens: int = DEFAULT_MAX_TOKENS
     budget_max_seconds: float = DEFAULT_MAX_SECONDS
+    # Resilience (P06, ADR 0020): retries with full jitter for transient failures only, a breaker per
+    # dependency, and a local reserve model (empty: none). An external reserve waits for P11's routing.
+    retry_attempts: int = 3
+    retry_base_seconds: float = 0.5
+    retry_cap_seconds: float = 4.0
+    breaker_failures: int = 5
+    breaker_reset_seconds: float = 30.0
+    ollama_fallback_model: str = ""
 
 
 def model_settings(s: Settings) -> ModelSettings:
     return ModelSettings(
         s.llm_provider, s.ollama_base_url, s.ollama_model, s.openai_api_key, s.openai_model, s.request_timeout
     )
+
+
+def backoff_of(s: Settings) -> Backoff:
+    return Backoff(s.retry_attempts, s.retry_base_seconds, s.retry_cap_seconds)
+
+
+def breakers_of(s: Settings) -> Breakers:
+    return Breakers(lambda: CircuitBreaker(s.breaker_failures, s.breaker_reset_seconds))
+
+
+def make_resilient_model(s: Settings, breakers: Breakers) -> ResilientModel:
+    """The configured model, retried; the reserve is always local, so no data leaves for a fallback."""
+    primary_name = s.ollama_model if s.llm_provider == "ollama" else s.openai_model
+    primary = (primary_name, make_model(model_settings(s)))
+    fallback = None
+    if s.ollama_fallback_model:
+        local = replace(model_settings(s), provider="ollama", ollama_model=s.ollama_fallback_model)
+        fallback = (s.ollama_fallback_model, make_model(local))
+    return ResilientModel(primary, fallback, backoff_of(s), breakers)
 
 
 def make_pseudonymizer(s: Settings) -> Pseudonymizer:
@@ -192,13 +221,15 @@ def _build(s: Settings, verifier: TokenVerifier | None, pseudonymizer: Pseudonym
     setup_tracing("orchestrator", telemetry_settings(s))  # no-op without an endpoint
     clients = frozenset(c.strip() for c in s.allowed_clients.split(",") if c.strip())
     verifier = verifier or JwksTokenVerifier(s.keycloak_issuer, s.keycloak_jwks_url, clients)
-    model = make_model(model_settings(s))
+    breakers = breakers_of(s)  # one per dependency, shared by every request of this process
+    model = make_resilient_model(s, breakers)
     pseudonymizer = pseudonymizer or make_pseudonymizer(s)
     inbound, outbound = make_guardrails(s)
     memory, scheduler, purge = make_memory(s, model, pseudonymizer, outbound)
     kb = A2AKnowledgeBase(s.kb_specialist_url, timeout=s.request_timeout) if s.kb_specialist_url else None
     budget = RequestBudget(s.budget_max_tool_calls, s.budget_max_tokens, s.budget_max_seconds)
-    agent = StrandsChatAgent(model, s.gateway_url, knowledge_base=kb, options=AgentOptions(budget=budget))
+    options = AgentOptions(budget=budget, backoff=backoff_of(s), breakers=breakers)
+    agent = StrandsChatAgent(model, s.gateway_url, knowledge_base=kb, options=options)
     answer = AnswerQuestion(agent, pseudonymizer, (inbound, outbound), memory=memory)
     return _Parts(answer, verifier, purge, scheduler)
 

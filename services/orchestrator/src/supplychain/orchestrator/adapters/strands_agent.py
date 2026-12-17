@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import logging
+import random
+import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
@@ -12,12 +15,23 @@ from strands.tools.mcp import MCPClient
 
 from supplychain.orchestrator.adapters.budget_hooks import BudgetHooks, WallClock
 from supplychain.orchestrator.adapters.kb_client import kb_tool
+from supplychain.orchestrator.adapters.mcp_transport import recording_transport
 from supplychain.orchestrator.application.errors import BudgetExceededError
 from supplychain.orchestrator.application.memory import AgentContext, Turn
 from supplychain.orchestrator.application.ports import KnowledgeBase
+from supplychain.orchestrator.application.resilience import (
+    Backoff,
+    Breakers,
+    CircuitOpenError,
+    record,
+    transient_failure,
+)
 from supplychain.security.auth.model import Credentials
 from supplychain.security.budget import BudgetMeter, RequestBudget
 from supplychain.security.guardrails.delimit import neutralize_tag
+from supplychain.security.guardrails.model import TraceEvent
+
+logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = """You are the supply-chain assistant of Rota Sul Logística.
 Use the tools for every fact about the business; never invent ids, numbers, names or statuses.
@@ -108,6 +122,9 @@ class AgentOptions:
     startup_timeout: int = 30  # seconds to open the MCP session
     on_run: Callable[[AgentRun], None] | None = None  # observer of each run (evals)
     budget: RequestBudget = field(default_factory=RequestBudget)  # per-request limits (OWASP LLM10)
+    backoff: Backoff = field(default_factory=Backoff)  # retries of the MCP session (P06)
+    breakers: Breakers = field(default_factory=Breakers)  # shared by every request of the process
+    sleep: Callable[[float], None] = time.sleep
 
 
 class StrandsChatAgent:
@@ -128,6 +145,40 @@ class StrandsChatAgent:
         self._system_prompt = system_prompt_for(knowledge_base is not None)
         self._startup_timeout = o.startup_timeout
         self._on_run = o.on_run  # an observer (evals, tracing); it gets pseudonymized text only
+        self._backoff, self._breakers, self._sleep = o.backoff, o.breakers, o.sleep
+
+    def _open_session(self, headers: dict[str, str]) -> tuple[MCPClient, list[Any]]:
+        """The MCP session, retried on transient failures and guarded by the gateway's circuit breaker."""
+        breaker = self._breakers.get("gateway")
+        last_error: BaseException | None = None
+        for attempt in range(self._backoff.attempts):
+            if not breaker.allow():
+                record(TraceEvent("gateway", "circuit_open", "tools gateway"))
+                raise CircuitOpenError("gateway") from last_error
+            if attempt > 0:
+                record(TraceEvent("gateway", "retried", f"attempt {attempt + 1}"))
+                self._sleep(self._backoff.delay(attempt - 1, random.random))
+            statuses: list[int] = []
+            client = MCPClient(
+                recording_transport(self._gateway_url, headers, statuses),
+                startup_timeout=self._startup_timeout,
+            )
+            try:
+                client.start()
+                tools = list(client.list_tools_sync())
+            except Exception as e:
+                client.stop(None, None, None)
+                if not transient_failure(statuses, e):  # a refused token or a bad request: the gateway is up
+                    breaker.success()
+                    raise
+                logger.warning("tools gateway unavailable (%s), attempt %d", type(e).__name__, attempt + 1)
+                breaker.failure()
+                last_error = e
+                continue
+            breaker.success()
+            return client, tools
+        assert last_error is not None  # noqa: S101 - the loop ran at least once
+        raise last_error
 
     def answer(self, prompt: str, credentials: Credentials, context: AgentContext | None = None) -> str:
         context = context or AgentContext()
@@ -136,11 +187,10 @@ class StrandsChatAgent:
         headers = credentials.as_header()
         if context.request_key:
             headers["Idempotency-Key"] = context.request_key
-        client = MCPClient(url=self._gateway_url, headers=headers, startup_timeout=self._startup_timeout)
-        with client:
-            tools: list[Any] = list(client.list_tools_sync())
+        client, tools = self._open_session(headers)
+        try:
             if self._knowledge_base is not None:  # delegation over A2A, with the caller's token
-                tools.append(kb_tool(self._knowledge_base, credentials))
+                tools.append(kb_tool(self._knowledge_base, credentials, self._breakers))
             agent = Agent(
                 model=self._model,
                 tools=tools,
@@ -148,6 +198,7 @@ class StrandsChatAgent:
                 messages=to_messages(context.history),  # type: ignore[arg-type]
                 callback_handler=None,
                 hooks=[hooks := BudgetHooks(BudgetMeter(self._budget))],
+                retry_strategy=None,  # retries are ResilientModel's: one policy, with jitter, within budget
             )
             first_new = len(agent.messages)
             with WallClock(agent, hooks.meter) as clock:
@@ -169,3 +220,5 @@ class StrandsChatAgent:
                     )
                 )
             return text
+        finally:
+            client.stop(None, None, None)

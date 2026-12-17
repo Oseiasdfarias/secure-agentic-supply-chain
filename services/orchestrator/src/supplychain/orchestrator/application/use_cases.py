@@ -16,6 +16,7 @@ from supplychain.orchestrator.application.errors import (
 )
 from supplychain.orchestrator.application.memory import AgentContext, ConversationMemory, validate_session_id
 from supplychain.orchestrator.application.ports import ChatAgent
+from supplychain.orchestrator.application.resilience import collect_events
 from supplychain.security.auth.model import READ, Credentials, Principal
 from supplychain.security.auth.policy import authorize
 from supplychain.security.guardrails.model import TraceEvent
@@ -25,6 +26,8 @@ from supplychain.security.pii.service import Pseudonymizer, Redaction
 
 DEFAULT_MAX_CHARS = 4000
 BUDGET_MESSAGE = "This request needed more steps than allowed. Try a narrower question."
+# Added by the application, never left to the model: a degraded answer must say so every time (P06).
+DEGRADED_NOTICE = "Note: company documents could not be consulted right now; this answer uses live data only."
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,11 +95,14 @@ class AnswerQuestion:
         # one key per question: retries inside it share the key, a redelivery of it reuses it
         context = replace(context, request_key=request_key or secrets.token_urlsafe(16))
         try:
-            reply = self._agent.answer(redaction.text, credentials, context)
+            with collect_events() as resilience:  # retries, fallbacks, open circuits, degradations (P06)
+                reply = self._agent.answer(redaction.text, credentials, context)
         except BudgetExceededError as e:  # a clean stop: nothing half-done is returned (OWASP LLM10)
-            return Answer(BUDGET_MESSAGE, (*trace, TraceEvent("budget", "stopped", e.reason)))
+            return Answer(BUDGET_MESSAGE, (*trace, *resilience, TraceEvent("budget", "stopped", e.reason)))
         except Exception as e:  # any failure below (model, network, MCP) is reported the same way
             raise AgentUnavailableError("agent unavailable") from e
+        trace += resilience
+        degraded = any(e.action == "degraded" for e in resilience)
 
         released = _guard(self._output, reply)
         trace += released.trace
@@ -109,4 +115,5 @@ class AnswerQuestion:
         flagged = any(e.action == "flagged" for e in released.trace)
         if self._memory is not None and not flagged:  # only clean, released, pseudonymized text is remembered
             trace += self._memory.remember(caller.client_id, session, redaction.text, residual.text)
-        return Answer(residual.text, tuple(trace))
+        text = f"{residual.text}\n\n{DEGRADED_NOTICE}" if degraded else residual.text
+        return Answer(text, tuple(trace))
