@@ -28,6 +28,8 @@ bem. As pendências abaixo atacam principalmente isso.
 | P12 | [Execução assíncrona e idempotência das ferramentas](#p12-execução-assíncrona-e-idempotência-das-ferramentas) | Arquitetura | **Feita** (2026-12-17) | P04 |
 | P13 | [Diagramas em padrão profissional](#p13-diagramas-em-padrão-profissional) | Documentação | **Feita** (2026-12-16) | — |
 | P14 | [Conversas salvas e gestão de operadores](adr/0026-people-conversations-and-operators.md) | Experiência / identidade | **Feita** (2026-12-17) | P04, P08 |
+| P15 | [Aprovação guardada como registro](adr/0027-approval-as-a-record.md) | Agência / confiabilidade | **Feita** (2026-12-20) | P04 |
+| P16 | [Tarefas com dono: claims com token de cerca](adr/0028-task-claims-and-fencing.md) | Confiabilidade | **Feita** (2026-12-20) | P12 |
 
 **Ordem sugerida.** P13 e P01 (feitas) primeiro: os diagramas são a primeira impressão do repositório, e os
 evals dão a régua para medir tudo que vem depois. Depois P02 e P05, que juntos respondem "quanto custa e

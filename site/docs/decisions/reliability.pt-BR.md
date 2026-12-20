@@ -1,6 +1,6 @@
 # Confiabilidade e controle de custo: orçamento por pergunta, retentativas com disjuntor, ferramentas idempotentes
 
-<small>ADRs [0017](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0017-request-budget.md), [0019](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0019-async-execution-and-idempotency.md), [0020](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0020-resilience-retry-breaker-fallback.md)</small>
+<small>ADRs [0017](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0017-request-budget.md), [0019](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0019-async-execution-and-idempotency.md), [0020](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0020-resilience-retry-breaker-fallback.md), [0028](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0028-task-claims-and-fencing.md)</small>
 
 ## 1. O problema de negócio
 Um laço de agente não tem fim natural:
@@ -39,6 +39,7 @@ O laço do agente é o event loop do Strands. As chamadas de ferramenta vão por
     - Cada pergunta ganha uma chave, enviada em toda chamada de ferramenta.
     - O gateway guarda chave + ferramenta + argumentos → resultado por 7 dias, então uma escrita repetida devolve o primeiro resultado.
     - Com isso, a execução assíncrona por fila e worker não exige mudança no agente.
+- **Um dono por sessão (ADR 0028).** Um worker toma a sessão (um prazo de 120 s, renovado enquanto trabalha), e cada resultado que ele grava é cercado pelo token do claim, que sobe a cada novo dono. Um worker que trava e acorda tarde não grava nada. Medido: 1000 rodadas de 8 workers, 0 com dois donos; 200 gravações atrasadas, 0 aceitas.
 
 ## 5. Números medidos
 | O quê | Valor |
