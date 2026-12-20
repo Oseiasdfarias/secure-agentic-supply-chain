@@ -18,6 +18,7 @@ from supplychain.orchestrator.application.jobs import Delivery, Job
 
 MAX_STREAM_LENGTH = 10_000  # approximate trim: the stream is a queue, not an archive
 RESULT_TTL_SECONDS = 3600
+RELEASED_IDLE_MS = 86_400_000  # longer than any reclaim idle time: a released entry is taken by the next poll
 
 
 class ValkeyJobQueue:
@@ -53,6 +54,18 @@ class ValkeyJobQueue:
         if deliveries:  # XCLAIM to the same owner with JUSTID: only the idle time changes
             self._client.xclaim(
                 self._stream, self._group, consumer, 0, [d.receipt for d in deliveries], justid=True
+            )
+
+    def release(self, consumer: str, deliveries: Sequence[Delivery]) -> None:
+        if deliveries:  # XCLAIM ... IDLE: the entry looks idle for a day, so the next XAUTOCLAIM takes it
+            self._client.xclaim(
+                self._stream,
+                self._group,
+                consumer,
+                0,
+                [d.receipt for d in deliveries],
+                idle=RELEASED_IDLE_MS,
+                justid=True,
             )
 
     def ack(self, delivery: Delivery) -> None:

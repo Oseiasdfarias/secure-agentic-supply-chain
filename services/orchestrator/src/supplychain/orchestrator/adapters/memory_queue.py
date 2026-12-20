@@ -57,6 +57,13 @@ class InMemoryJobQueue:
                 if held is not None and held[1] == consumer:
                     self._pending[d.receipt] = (held[0], consumer, now)
 
+    def release(self, consumer: str, deliveries: Sequence[Delivery]) -> None:
+        with self._lock:
+            for d in deliveries:
+                held = self._pending.get(d.receipt)
+                if held is not None and held[1] == consumer:  # idle "forever": any reclaim takes it
+                    self._pending[d.receipt] = (held[0], consumer, float("-inf"))
+
     def ack(self, delivery: Delivery) -> None:
         with self._lock:
             self._pending.pop(delivery.receipt, None)

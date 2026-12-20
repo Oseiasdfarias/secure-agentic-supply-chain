@@ -126,3 +126,20 @@ def test_without_claims_the_worker_behaves_as_before():
     queue.publish(Job("j1", "s1", {}))
     assert w.run_once("c1", block_ms=0) == 1
     assert results.get("j1") == {"result": "ok"}
+
+
+def test_a_session_held_elsewhere_is_run_on_the_next_poll_once_it_is_free():
+    """Review finding: a job read by a worker that could not claim its session used to sit pending on that
+    worker until the reclaim time (10 min) ran out, although the owner finished seconds later."""
+    clock = Clock()
+    claims = InMemoryTaskClaims(clock)
+    queue, results = InMemoryJobQueue(), InMemoryResults(claims)
+    held = claims.claim("session:s1", "worker-a", SESSION_LEASE)  # A is answering s1
+    assert held is not None
+    b = Worker(queue, results, lambda job: {"result": job.id}, claims=claims, owner="worker-b")
+    queue.publish(Job("j2", "s1", {}))
+
+    assert b.run_once("b", block_ms=0) == 0  # held by A: handed back, not run
+    claims.release(held)  # A finishes
+    assert b.run_once("b", block_ms=0) == 1  # production reclaim idle (600 s), and still taken at once
+    assert results.get("j2") == {"result": "j2"}

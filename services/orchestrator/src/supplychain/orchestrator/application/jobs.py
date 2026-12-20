@@ -55,6 +55,11 @@ class JobQueue(Protocol):
         """Reset the idle time of deliveries this consumer holds: they wait their turn, they are not lost."""
         ...
 
+    def release(self, consumer: str, deliveries: Sequence[Delivery]) -> None:
+        """Hand back deliveries this consumer cannot run now: the next ``reclaim`` of any consumer takes them,
+        however short its idle time, so they do not wait out the reclaim time of a consumer that is alive."""
+        ...
+
     def ack(self, delivery: Delivery) -> None:
         """Done: the entry is removed, so the caller's token it carries does not linger."""
         ...
@@ -120,8 +125,10 @@ class Worker:
             return self._run_jobs(consumer, deliveries, None)
         session = deliveries[0].job.session_id
         claim = self._claims.claim(f"session:{session}", self._owner or consumer, self._lease)
-        if claim is None:  # another worker runs this session: its jobs wait (XAUTOCLAIM if that worker dies)
-            log.info("session %s: held by another worker, %d job(s) left for it", session, len(deliveries))
+        if claim is None:  # another worker runs this session: hand its jobs back for the next poll to take,
+            # rather than leaving them pending on this consumer until the reclaim time (10 min) runs out
+            self._queue.release(consumer, deliveries)
+            log.info("session %s: held by another worker, %d job(s) handed back", session, len(deliveries))
             return 0
         stop = threading.Event()
         beat = threading.Thread(target=self._heartbeat, args=(claim, stop), daemon=True)
@@ -138,7 +145,12 @@ class Worker:
         if self._claims is None:
             return
         while not stop.wait(self._lease.total_seconds() / 3):
-            if self._claims.renew(claim, self._lease) is None:
+            try:
+                renewed = self._claims.renew(claim, self._lease)
+            except Exception:  # the store is down: the lease lapses and the fenced put drops the result
+                log.exception("session %s: lease renewal failed; the result will be dropped", claim.resource)
+                return
+            if renewed is None:
                 log.warning("session %s: lease lost while running", claim.resource)
                 return
 
