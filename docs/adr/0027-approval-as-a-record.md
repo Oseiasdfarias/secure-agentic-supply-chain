@@ -27,9 +27,9 @@ ADR 0018 holds every write the agent asks for until a person approves it. The de
 
 ## Consequences
 - The supervisor's "approve" and the order are one fact. A failure leaves the record pending, and pressing Approve again works.
-- `undecide`, its test and the `DEL` on `approval:*` in the gateway's ACL are gone. The gateway now needs `+rpush +lrange +evalsha +script|load`.
+- `undecide`, its test and the `DEL` on `approval:*` in the gateway's ACL are gone. The gateway now needs `+rpush +lrange +evalsha +script|load`, in their own `~approval:*` selector so they never reach `pii:*`.
 - Locally, Valkey runs without persistence, so the year of retention holds only while the container lives. The durable store is DynamoDB.
 - The pending list on DynamoDB is a `Scan` with a filter: fine for a queue of dozens. Production adds a GSI on `status` and moves to `Query`.
 
 ## On AWS
-`infra/terraform/state.tf`: `approvals` (TTL on `expires_at`: the action's expiry while pending, a year once decided) and `reorder_requests` (PK `approval_id`, the order's idempotency key), both on demand, encrypted, with point-in-time recovery. The runtime role gets `GetItem`, `PutItem`, `UpdateItem`, `Scan`, `ConditionCheckItem` on these tables only, and no delete. The runtimes reach DynamoDB through a gateway endpoint (`policy/network-aws.yaml`).
+`infra/terraform/state.tf`: `approvals` (TTL on `expires_at`: the action's expiry while pending, a year once decided) and `reorder_requests` (PK `approval_id`, the order's idempotency key), both on demand, encrypted, with point-in-time recovery. Each runtime has its own role (`infra/terraform/runtime.tf`), and only the **tools-gateway's** gets `GetItem`, `PutItem`, `UpdateItem`, `Scan`, `ConditionCheckItem` on these tables, with no delete: the orchestrator and the agent runtimes cannot mark an approval approved or write an order, on AWS as on Valkey. A transaction DynamoDB cancels for a concurrent one (`TransactionConflict`) is retried three times and then raised as an error; only a failed condition reads as "decided, expired or changed". The runtimes reach DynamoDB through a gateway endpoint (`policy/network-aws.yaml`).
