@@ -74,7 +74,7 @@ export function Approvals({ refreshKey, onCount }: { refreshKey: number; onCount
               <dd className="num">{remaining(item.expires_at)}</dd>
               {item.evidence?.stock !== undefined && (
                 <>
-                  <dt>Stock now</dt>
+                  <dt>Stock when requested</dt>
                   <dd className="num">
                     {item.evidence.stock.toLocaleString()} (reorder at {item.evidence.reorder_point?.toLocaleString()})
                   </dd>
