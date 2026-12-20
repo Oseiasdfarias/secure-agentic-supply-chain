@@ -11,6 +11,7 @@ conditioned on no order existing for that id. DynamoDB applies both or neither."
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import Callable, Iterator, Sequence
 from datetime import datetime
 from typing import Any
@@ -19,6 +20,7 @@ from supplychain.domain.approval import RECORD_RETENTION, ApprovalRecord, Decisi
 from supplychain.domain.catalog import Sku
 from supplychain.domain.procurement import ReorderRequest
 
+CONFLICT_RETRIES = 3  # a TransactionConflict is another transaction on the same item, not a failed condition
 STATUS = {Decision.APPROVE: Status.APPROVED, Decision.REJECT: Status.REJECTED}
 Item = dict[str, dict[str, str]]
 
@@ -104,11 +106,17 @@ class DynamoApprovalLedger:
                     }
                 }
             )
-        try:
-            self._client.transact_write_items(TransactItems=writes)
-        except self._client.exceptions.TransactionCanceledException:
-            return False
-        return True
+        for attempt in range(CONFLICT_RETRIES + 1):
+            try:
+                self._client.transact_write_items(TransactItems=writes)
+                return True
+            except self._client.exceptions.TransactionCanceledException as e:
+                if not _conflict(e):
+                    return False  # a condition failed: decided, expired or changed; the caller re-reads
+                if attempt == CONFLICT_RETRIES:
+                    raise  # still racing another transaction: an error, never "already decided"
+                time.sleep(0.05 * 2**attempt)
+        return False  # not reached: the last attempt returns or raises
 
     def orders(self) -> Sequence[ReorderRequest]:
         return sorted((_order(i) for i in self._scan(self._orders)), key=lambda o: o.created_at)
@@ -212,3 +220,10 @@ def _order(i: Item) -> ReorderRequest:
         i["approval_id"]["S"],
         i["approved_by"]["S"],
     )
+
+
+def _conflict(error: Any) -> bool:
+    """True when DynamoDB cancelled the transaction for a concurrent one, not for a condition that failed."""
+    reasons = error.response.get("CancellationReasons", [])
+    codes = {r.get("Code") for r in reasons}
+    return "TransactionConflict" in codes and "ConditionalCheckFailed" not in codes
