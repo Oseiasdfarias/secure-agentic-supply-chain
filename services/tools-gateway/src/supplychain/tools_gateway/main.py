@@ -39,6 +39,7 @@ from supplychain.tools_gateway.application.ports import ApprovalLedger
 from supplychain.tools_gateway.application.use_cases import (
     DecideAction,
     FindOrdersByCustomerCpf,
+    GetApprovalStatus,
     GetDeliveryDetails,
     GetInspections,
     GetItem,
@@ -112,6 +113,7 @@ def build_use_cases(
         request_reorder=RequestReorder(
             repos.inventory, ledger, clock=_now, ttl=approval_ttl, idempotency=idempotency
         ),
+        get_approval_status=GetApprovalStatus(ledger),
         get_delivery_details=GetDeliveryDetails(repos.orders, repos.customers, repos.drivers),
         find_orders_by_customer_cpf=FindOrdersByCustomerCpf(repos.customers, repos.orders),
     )

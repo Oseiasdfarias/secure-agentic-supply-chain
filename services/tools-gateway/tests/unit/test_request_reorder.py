@@ -276,3 +276,47 @@ def test_the_audit_line_names_the_decision(caplog, decision, word):
     with caplog.at_level("INFO", logger="supplychain.audit"):
         decide(approval_id, decision, decided_by="sergio")
     assert f"approval {approval_id} {word} by sergio" in caplog.text
+
+
+# P15: a later run reads the decision ----------------------------------------------------------------------
+def test_status_of_my_approved_reorder():
+    from supplychain.tools_gateway.application.use_cases import GetApprovalStatus
+
+    request, decide, _, _, _ = make()
+    ledger = decide._ledger
+    approval_id = request("SKU-0001", 50, requested_by="supervisor-client").approval_id
+    decide(approval_id, Decision.APPROVE, decided_by="sergio.supervisor")
+    view = GetApprovalStatus(ledger)(approval_id, requested_by="supervisor-client").to_dict()
+    assert view["status"] == "approved"
+    assert view["executed"] is True
+    assert view["args_hash"] == ledger.get(approval_id).args_hash
+    assert (view["kind"], view["sku"], view["qty"]) == ("reorder", "SKU-0001", 50)
+    assert view["decided_by"] == "sergio.supervisor"
+    assert view["decided_at"] == NOW.isoformat()
+
+
+def test_status_of_a_pending_request():
+    from supplychain.tools_gateway.application.use_cases import GetApprovalStatus
+
+    request, decide, _, _, _ = make()
+    approval_id = request("SKU-0001", 50, requested_by="supervisor-client").approval_id
+    view = GetApprovalStatus(decide._ledger)(approval_id, requested_by="supervisor-client").to_dict()
+    assert (view["status"], view["executed"], view["decided_by"], view["decided_at"]) == (
+        "pending",
+        False,
+        "",
+        "",
+    )
+
+
+def test_status_of_someone_elses_approval_looks_unknown():
+    from supplychain.tools_gateway.application.use_cases import GetApprovalStatus
+
+    request, decide, _, _, _ = make()
+    status = GetApprovalStatus(decide._ledger)
+    approval_id = request("SKU-0001", 50, requested_by="supervisor-client").approval_id
+    with pytest.raises(NotFoundError) as other:
+        status(approval_id, requested_by="other-client")
+    with pytest.raises(NotFoundError) as unknown:
+        status("nope", requested_by="other-client")
+    assert str(other.value) == str(unknown.value) == "approval not found"

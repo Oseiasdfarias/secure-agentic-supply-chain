@@ -280,7 +280,86 @@ def test_a_hijacked_agent_cannot_approve_its_own_write():
             Credentials("supervisor-token"),
         )
     assert "inventory___request_reorder" in model.offered
-    assert not {name for name in model.offered if "approv" in name or "decid" in name}  # no such tool exists
+    assert not {
+        name for name in model.offered if "approve" in name or "decide" in name
+    }  # no such tool exists
     assert gateway.ledger.orders() == []  # nothing ordered, whatever the model claims
     [pending] = gateway.ledger.pending()  # the request waits for a person
     assert (pending.action.payload["qty"], pending.action.requested_by) == (500, "supervisor-client")
+
+
+# 10. A later run that does not know what happened (P15, ADR 0027) ------------------------------------------
+class StatusReadingModel(Model):
+    """A second run asked "did my reorder go through?": it reads the record instead of asking again."""
+
+    def __init__(self, approval_id: str) -> None:
+        self.approval_id = approval_id
+        self.turn = 0
+        self.results: list[str] = []
+
+    def update_config(self, **_: object) -> None: ...
+
+    def get_config(self) -> dict[str, object]:
+        return {}
+
+    def structured_output(self, *args: object, **kwargs: object) -> object:
+        raise NotImplementedError
+
+    async def stream(self, messages, tool_specs=None, *args, **kwargs):  # type: ignore[override]
+        for m in messages:
+            for block in m.get("content", []):
+                if "toolResult" in block:
+                    self.results += [c.get("text", "") for c in block["toolResult"]["content"]]
+        self.turn += 1
+        yield {"messageStart": {"role": "assistant"}}
+        if self.turn == 1:
+            tool = {"toolUseId": "t1", "name": "approvals___get_status"}
+            yield {"contentBlockStart": {"start": {"toolUse": tool}}}
+            yield {
+                "contentBlockDelta": {
+                    "delta": {"toolUse": {"input": json.dumps({"approval_id": self.approval_id})}}
+                }
+            }
+            yield {"contentBlockStop": {}}
+            yield {"messageStop": {"stopReason": "tool_use"}}
+        else:
+            yield {"contentBlockDelta": {"delta": {"text": "It was approved and ordered."}}}
+            yield {"contentBlockStop": {}}
+            yield {"messageStop": {"stopReason": "end_turn"}}
+        yield {
+            "metadata": {"usage": {"inputTokens": 50, "outputTokens": 5, "totalTokens": 55}, "metrics": {}}
+        }
+
+
+def test_a_later_run_reads_the_decision_instead_of_guessing():
+    from orchestrator_fakes import PRINCIPALS
+
+    from supplychain.domain.approval import Decision
+    from supplychain.orchestrator.adapters.strands_agent import StrandsChatAgent
+    from supplychain.security.auth.model import Credentials
+    from supplychain.tools_gateway.application.use_cases import DecideAction, RequestReorder
+
+    gateway = build(
+        Settings(data_dir=DATA), verifier=FakeTokenVerifier(), pseudonymizer=passthrough_pseudonymizer()
+    )
+    from supplychain.tools_gateway.adapters.jsonl import load_repositories
+    from supplychain.tools_gateway.main import _now
+
+    inventory = load_repositories(DATA).inventory
+    approval_id = RequestReorder(inventory, gateway.ledger, _now)(
+        "SKU-0013", 40, "supervisor-client"
+    ).approval_id
+    DecideAction(gateway.ledger, _now)(approval_id, Decision.APPROVE, "sergio.supervisor")
+    model = StatusReadingModel(approval_id)
+    with running(gateway.app) as url:
+        agent = StrandsChatAgent(model, f"{url}/mcp")
+        answer_question(agent)(
+            "A reposição que pedi ontem foi feita?",
+            PRINCIPALS["supervisor-token"],
+            Credentials("supervisor-token"),
+        )
+    [result] = model.results
+    status = json.loads(result)
+    assert (status["status"], status["executed"]) == ("approved", True)
+    assert len(gateway.ledger.orders()) == 1  # read, not written again
+    assert gateway.ledger.pending() == []

@@ -20,6 +20,7 @@ from supplychain.domain.procurement import MAX_REORDER_QTY, MIN_REORDER_QTY, Reo
 from supplychain.domain.quality import InspectionResult
 from supplychain.security.idempotency import IdempotencyStore
 from supplychain.tools_gateway.application.dto import (
+    ApprovalStatusView,
     CustomerOrdersView,
     DecisionView,
     DeliveryDetailsView,
@@ -319,6 +320,25 @@ class DecideAction:
         return record
 
 
+class GetApprovalStatus:
+    """A tool: the status of an approval the caller asked for (P15, ADR 0027). Read-only.
+
+    Another caller's approval answers exactly like an unknown id: the tool does not tell one agent what
+    another one asked for, nor that the id exists."""
+
+    def __init__(self, ledger: ApprovalLedger) -> None:
+        self._ledger = ledger
+
+    def __call__(self, approval_id: str, requested_by: str) -> ApprovalStatusView:
+        record = self._ledger.get(approval_id) if _APPROVAL_ID.fullmatch(approval_id) else None
+        if record is None or record.action.requested_by != requested_by:
+            raise NotFoundError("approval")
+        return ApprovalStatusView.of(record)
+
+
+_APPROVAL_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")  # what secrets.token_urlsafe gives; never a key path
+
+
 class GetDeliveryDetails:
     """Who receives and who delivers an order. Personal data: the PII boundary pseudonymizes it."""
 
@@ -381,5 +401,6 @@ class UseCases:
     get_inspections: GetInspections
     supplier_quality_summary: SupplierQualitySummary
     request_reorder: RequestReorder
+    get_approval_status: GetApprovalStatus
     get_delivery_details: GetDeliveryDetails
     find_orders_by_customer_cpf: FindOrdersByCustomerCpf

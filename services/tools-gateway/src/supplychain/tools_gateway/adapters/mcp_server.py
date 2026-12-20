@@ -32,6 +32,7 @@ TOOL_NAMES = (
     "inventory___request_reorder",
     "orders___get_delivery_details",
     "customers___find_orders_by_cpf",
+    "approvals___get_status",
 )
 
 Json = dict[str, Any]
@@ -190,6 +191,19 @@ def build_server(
         caller = principal.client_id if principal else "unknown"
         key = request_key(ctx)  # P12: the caller's per-question key, from a header the model never sees
         return _safe(lambda: uc.request_reorder(sku, qty, requested_by=caller, request_key=key))
+
+    @server.tool(
+        structured_output=False,
+        name="approvals___get_status",
+        description="What became of a reorder you asked for: pending, approved or rejected, when and by "
+        "whom, and whether the order was placed. Input: the approval_id inventory___request_reorder "
+        "returned. Read only: it cannot approve. Use it instead of asking for the same reorder again.",
+    )
+    @requires_scope(READ)
+    def get_approval_status(approval_id: str) -> Json:
+        principal = current_principal()
+        caller = principal.client_id if principal else "unknown"
+        return _safe(lambda: uc.get_approval_status(approval_id, requested_by=caller), protect)
 
     @server.tool(
         structured_output=False,

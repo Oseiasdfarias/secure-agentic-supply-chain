@@ -138,6 +138,39 @@ class PendingView(_View):
 
 
 @dataclass(frozen=True, slots=True)
+class ApprovalStatusView(_View):
+    """What became of an approval, for a later run that does not remember (P15). Read-only: knowing the
+    status gives no way to change it. ``decided_by`` is a person: tokenized like any personal field."""
+
+    PERSONAL_FIELDS: ClassVar[dict[str, PiiType]] = {"decided_by": PiiType.PERSON}
+
+    approval_id: str
+    status: str  # pending | approved | rejected
+    kind: str
+    sku: str
+    qty: int
+    args_hash: str  # what was approved, exactly: the hash of the arguments taken at request time
+    decided_at: str
+    decided_by: str
+    executed: bool  # the order exists (stored in the same step as the approval)
+
+    @classmethod
+    def of(cls, r: ApprovalRecord) -> ApprovalStatusView:
+        a = r.action
+        return cls(
+            a.id,
+            r.status.value,
+            a.kind,
+            str(a.payload["sku"]),
+            int(a.payload["qty"]),
+            r.args_hash,
+            r.decided_at.isoformat() if r.decided_at else "",
+            r.decided_by,
+            r.executed_at is not None,
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class DecisionView(_View):
     approval_id: str
     decision: str
