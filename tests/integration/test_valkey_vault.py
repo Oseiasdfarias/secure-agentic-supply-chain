@@ -1,6 +1,7 @@
 """Valkey-only guarantees: encryption at rest, tamper detection, per-service ACL. Needs `make up`."""
 
 import os
+import secrets
 
 import pytest
 
@@ -122,9 +123,10 @@ def test_the_gateways_list_and_script_grants_reach_approval_keys_only():
     gateway = redis.Redis(
         host="127.0.0.1", port=6379, username="gateway", password=env_value("VALKEY_GATEWAY_PASSWORD")
     )
-    gateway.rpush("approval:acl-probe:orders", "1")
-    gateway.expire("approval:acl-probe:orders", 60)  # the gateway cannot delete approval keys
-    assert gateway.lrange("approval:acl-probe:orders", 0, -1) == [b"1"]
+    probe = f"approval:acl-probe-{secrets.token_hex(4)}:orders"  # one per run: the gateway cannot delete it
+    gateway.rpush(probe, "1")
+    gateway.expire(probe, 60)
+    assert gateway.lrange(probe, 0, -1) == [b"1"]
     with pytest.raises(redis.exceptions.NoPermissionError):
         gateway.rpush("pii:acl-probe:fwd:list", "1")
     with pytest.raises(redis.exceptions.NoPermissionError):
