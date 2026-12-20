@@ -62,16 +62,16 @@ def test_token_without_read_scope_is_403(gateway):
 @pytest.mark.anyio
 async def test_analyst_cannot_request_reorder(gateway):
     url, state = gateway
-    before = len(state.reorder_log.all())
+    before = len(state.ledger.orders())
     text = await call(url, "analyst-token", "inventory___request_reorder", {"sku": "SKU-0013", "qty": 50})
     assert json.loads(text) == {"error": "forbidden: requires supplychain/write"}
-    assert len(state.reorder_log.all()) == before
+    assert len(state.ledger.orders()) == before
 
 
 @pytest.mark.anyio
 async def test_supervisor_reorder_waits_for_approval_with_token_identity(gateway):
     url, state = gateway
-    before = len(state.reorder_log.all())
+    before = len(state.ledger.orders())
     text = await call(
         url,
         "supervisor-token",
@@ -81,8 +81,8 @@ async def test_supervisor_reorder_waits_for_approval_with_token_identity(gateway
     reply = json.loads(text)
     assert reply["requested_by"] == "supervisor-client"
     assert reply["status"] == "pending_approval"
-    assert len(state.reorder_log.all()) == before  # nothing ordered until a human approves
-    [pending] = [a for a in state.approvals.pending() if a.id == reply["approval_id"]]
+    assert len(state.ledger.orders()) == before  # nothing ordered until a human approves
+    [pending] = [r.action for r in state.ledger.pending() if r.action.id == reply["approval_id"]]
     assert pending.requested_by == "supervisor-client"
 
 
@@ -106,10 +106,10 @@ def test_the_agents_tokens_cannot_reach_the_approval_routes(gateway, token, stat
     url, state = gateway
     headers = {"Authorization": f"Bearer {token}"} if token else {}
     assert httpx.get(f"{url}/approvals", headers=headers).status_code == status
-    before = len(state.reorder_log.all())
+    before = len(state.ledger.orders())
     r = httpx.post(f"{url}/approvals/anything", json={"decision": "approve"}, headers=headers)
     assert r.status_code == status
-    assert len(state.reorder_log.all()) == before
+    assert len(state.ledger.orders()) == before
 
 
 @pytest.mark.anyio

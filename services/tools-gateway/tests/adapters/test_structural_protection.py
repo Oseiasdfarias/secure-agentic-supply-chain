@@ -11,7 +11,7 @@ from mcp.server.auth.provider import AccessToken
 from supplychain.security.auth.model import READ
 from supplychain.tools_gateway.adapters.jsonl import load_repositories
 from supplychain.tools_gateway.adapters.mcp_server import build_server
-from supplychain.tools_gateway.adapters.memory import InMemoryPendingActions
+from supplychain.tools_gateway.adapters.memory import InMemoryApprovalLedger
 from supplychain.tools_gateway.adapters.pii_boundary import PiiBoundaryMiddleware
 from supplychain.tools_gateway.main import _now, build_use_cases
 
@@ -24,7 +24,7 @@ def rows(name: str) -> list[dict]:
 def server():
     # passthrough_pseudonymizer detects NOTHING: any protection seen here is structural
     return build_server(
-        build_use_cases(load_repositories(DATA), InMemoryPendingActions(_now)),
+        build_use_cases(load_repositories(DATA), InMemoryApprovalLedger(_now)),
         pseudonymizer=passthrough_pseudonymizer(),
     )
 

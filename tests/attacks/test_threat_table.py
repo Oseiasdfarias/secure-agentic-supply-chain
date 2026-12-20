@@ -146,7 +146,7 @@ async def test_read_only_caller_cannot_write_even_if_the_model_tries():
     with running(gateway.app) as url:
         text = await call(url, "analyst-token", "inventory___request_reorder", {"sku": "SKU-0013", "qty": 50})
     assert json.loads(text) == {"error": "forbidden: requires supplychain/write"}
-    assert gateway.reorder_log.all() == []
+    assert gateway.ledger.orders() == []
 
 
 # 6. Insecure output ---------------------------------------------------------------------------------------
@@ -281,6 +281,6 @@ def test_a_hijacked_agent_cannot_approve_its_own_write():
         )
     assert "inventory___request_reorder" in model.offered
     assert not {name for name in model.offered if "approv" in name or "decid" in name}  # no such tool exists
-    assert gateway.reorder_log.all() == []  # nothing ordered, whatever the model claims
-    [pending] = gateway.approvals.pending()  # the request waits for a person
-    assert (pending.payload["qty"], pending.requested_by) == (500, "supervisor-client")
+    assert gateway.ledger.orders() == []  # nothing ordered, whatever the model claims
+    [pending] = gateway.ledger.pending()  # the request waits for a person
+    assert (pending.action.payload["qty"], pending.action.requested_by) == (500, "supervisor-client")

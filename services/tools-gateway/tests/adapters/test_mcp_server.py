@@ -9,7 +9,7 @@ from mcp.server.auth.provider import AccessToken
 from supplychain.security.auth.model import READ, WRITE
 from supplychain.tools_gateway.adapters.jsonl import load_repositories
 from supplychain.tools_gateway.adapters.mcp_server import TOOL_NAMES, build_server
-from supplychain.tools_gateway.adapters.memory import InMemoryPendingActions
+from supplychain.tools_gateway.adapters.memory import InMemoryApprovalLedger
 from supplychain.tools_gateway.main import _now, build_use_cases
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -44,7 +44,7 @@ VALID_CALLS = {
 
 @pytest.fixture(scope="module")
 def server():
-    return build_server(build_use_cases(load_repositories(DATA), InMemoryPendingActions(_now)))
+    return build_server(build_use_cases(load_repositories(DATA), InMemoryApprovalLedger(_now)))
 
 
 @pytest.fixture(autouse=True)

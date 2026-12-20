@@ -11,6 +11,8 @@ export type Approval = {
   requested_by: string;
   created_at: string;
   expires_at: string;
+  // what the gateway read from its own data when the request came in, never what the model wrote
+  evidence?: { stock?: number; reorder_point?: number; supplier_id?: string };
 };
 export type Conversation = { id: string; title: string; updated_at: string };
 export type StoredMessage = { role: "user" | "assistant"; text: string; at: string; trace: TraceEvent[] };
