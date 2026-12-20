@@ -3,7 +3,14 @@ name = "supplychain-tools-gateway"
 version = "0.1.0"
 description = "MCP tools gateway: inventory, suppliers, quality and orders tools over the supply-chain data."
 requires-python = ">=3.12"
-dependencies = ["supplychain-domain", "supplychain-security[presidio,valkey,telemetry]", "mcp==2.3.*", "pydantic-settings>=2.6", "uvicorn>=0.34"]
+dependencies = [
+    "supplychain-domain",
+    "supplychain-security[presidio,valkey,telemetry]",
+    "mcp==2.3.*",
+    "pydantic-settings>=2.6",
+    "uvicorn>=0.34",
+    "boto3>=1.35",
+]
 
 [build-system]
 requires = ["hatchling"]

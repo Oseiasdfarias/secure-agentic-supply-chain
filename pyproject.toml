@@ -17,6 +17,7 @@ dev = [
     "import-linter>=2.1",
     "pre-commit>=4",
     "fakeredis[lua]>=2.26",
+    "moto[dynamodb]>=5",
 ]
 docs = [
     "mkdocs-material>=9.5",

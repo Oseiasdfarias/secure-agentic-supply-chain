@@ -72,6 +72,32 @@ def fake_valkey(clock: Clock):
     return _valkey_ledger(fakeredis.FakeRedis(), clock)
 
 
+def dynamodb(clock: Clock):
+    import json
+
+    import boto3
+    from moto import mock_aws
+
+    from supplychain.tools_gateway.adapters.dynamo_ledger import DynamoApprovalLedger, create_tables
+
+    mock = mock_aws()
+    mock.start()
+    client = boto3.client("dynamodb", region_name="us-east-1")
+    create_tables(client)
+    ledger = DynamoApprovalLedger(client, clock)
+    ledger._mock = mock  # stopped by the fixture
+
+    def tamper(approval_id: str, payload: dict[str, str | int]) -> None:
+        client.update_item(
+            TableName="approvals",
+            Key={"approval_id": {"S": approval_id}},
+            UpdateExpression="SET payload = :p",
+            ExpressionAttributeValues={":p": {"S": json.dumps(payload, sort_keys=True)}},
+        )
+
+    return ledger, tamper
+
+
 def valkey(clock: Clock):
     import redis
 
@@ -81,7 +107,11 @@ def valkey(clock: Clock):
     return _valkey_ledger(client, clock)
 
 
-FACTORIES = [pytest.param(in_memory, id="in-memory"), pytest.param(fake_valkey, id="fake-valkey")]
+FACTORIES = [
+    pytest.param(in_memory, id="in-memory"),
+    pytest.param(fake_valkey, id="fake-valkey"),
+    pytest.param(dynamodb, id="dynamodb"),
+]
 if INTEGRATION:
     FACTORIES.append(pytest.param(valkey, id="valkey", marks=pytest.mark.integration))
 
@@ -90,7 +120,10 @@ if INTEGRATION:
 def store(request):
     clock = Clock()
     ledger, tamper = request.param(clock)
-    return ledger, clock, tamper
+    yield ledger, clock, tamper
+    mock = getattr(ledger, "_mock", None)
+    if mock is not None:
+        mock.stop()
 
 
 def record(clock: Clock, hours: int = 24) -> ApprovalRecord:
@@ -221,3 +254,18 @@ def test_decided_record_outlives_the_action(store):
     assert got.status is Status.APPROVED
     clock.now = at + timedelta(days=366)
     assert ledger.get(r.action.id) is None
+
+
+def test_transaction_is_all_or_nothing(store):
+    """An order already stored under this id makes the order write fail: the decision must not stay."""
+    ledger, clock, _ = store
+    if not hasattr(ledger, "_mock"):
+        pytest.skip("DynamoDB only: it is the one ledger whose two writes go to two tables")
+    r = record(clock)
+    ledger.request(r)
+    at = clock.now
+    ledger._client.put_item(
+        TableName="reorder_requests", Item={"approval_id": {"S": r.action.id}, "sku": {"S": "SKU-0001"}}
+    )
+    assert ledger.decide(r.action.id, Decision.APPROVE, "sergio.supervisor", at, order_for(r, at)) is False
+    assert ledger.get(r.action.id).status is Status.PENDING
