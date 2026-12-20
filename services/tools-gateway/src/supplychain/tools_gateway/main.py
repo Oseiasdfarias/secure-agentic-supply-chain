@@ -34,6 +34,7 @@ from supplychain.tools_gateway.adapters.mcp_auth import McpTokenVerifier, curren
 from supplychain.tools_gateway.adapters.mcp_server import build_server
 from supplychain.tools_gateway.adapters.memory import InMemoryApprovalLedger
 from supplychain.tools_gateway.adapters.pii_boundary import PiiBoundaryMiddleware
+from supplychain.tools_gateway.adapters.valkey_ledger import ValkeyApprovalLedger
 from supplychain.tools_gateway.application.ports import ApprovalLedger
 from supplychain.tools_gateway.application.use_cases import (
     DecideAction,
@@ -163,7 +164,7 @@ def _valkey(s: Settings) -> redis.Redis:
 
 def make_approval_ledger(s: Settings) -> ApprovalLedger:
     if s.approval_store == "valkey":
-        raise NotImplementedError("the Valkey approval ledger comes with P15 step 2")
+        return ValkeyApprovalLedger(_valkey(s), _now)
     return InMemoryApprovalLedger(_now)
 
 

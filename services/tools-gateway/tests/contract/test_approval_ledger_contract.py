@@ -1,4 +1,5 @@
-"""One contract for every ApprovalLedger: in-memory always, Valkey with RUN_INTEGRATION=1 (make up).
+"""One contract for every ApprovalLedger: in-memory and fake Valkey (its Lua runs) always, real Valkey
+with RUN_INTEGRATION=1 (make up).
 
 The decision and the order it causes are one atomic step (P15, ADR 0027): there is no state in which a
 record says approved and no order exists, or an order exists for a record still pending."""
@@ -48,29 +49,39 @@ def in_memory(clock: Clock):
     return ledger, tamper
 
 
-def valkey(clock: Clock):
+def _valkey_ledger(client, clock: Clock):
     import json
-
-    import redis
 
     from supplychain.tools_gateway.adapters.valkey_ledger import ValkeyApprovalLedger
 
-    client = redis.Redis(
-        host="127.0.0.1", port=6379, username="gateway", password=env_value("VALKEY_GATEWAY_PASSWORD")
-    )
     prefix = f"approval:test-{secrets.token_hex(4)}"
     ledger = ValkeyApprovalLedger(client, clock, prefix=prefix)
 
     def tamper(approval_id: str, payload: dict[str, str | int]) -> None:
         key = f"{prefix}:{approval_id}"
-        row = json.loads(client.hget(key, "record"))
+        row = json.loads(client.get(key))
         row["payload"] = payload
-        client.hset(key, "record", json.dumps(row))
+        client.set(key, json.dumps(row), keepttl=True)
 
     return ledger, tamper
 
 
-FACTORIES = [pytest.param(in_memory, id="in-memory")]
+def fake_valkey(clock: Clock):
+    import fakeredis
+
+    return _valkey_ledger(fakeredis.FakeRedis(), clock)
+
+
+def valkey(clock: Clock):
+    import redis
+
+    client = redis.Redis(
+        host="127.0.0.1", port=6379, username="gateway", password=env_value("VALKEY_GATEWAY_PASSWORD")
+    )
+    return _valkey_ledger(client, clock)
+
+
+FACTORIES = [pytest.param(in_memory, id="in-memory"), pytest.param(fake_valkey, id="fake-valkey")]
 if INTEGRATION:
     FACTORIES.append(pytest.param(valkey, id="valkey", marks=pytest.mark.integration))
 
