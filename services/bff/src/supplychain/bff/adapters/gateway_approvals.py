@@ -12,6 +12,7 @@ from supplychain.bff.application.errors import (
     AlreadyDecidedError,
     ApprovalForbiddenError,
     ApprovalsUnavailableError,
+    ArgumentsChangedError,
     NotFoundError,
 )
 from supplychain.security.auth.model import Credentials
@@ -44,6 +45,8 @@ class HttpApprovals:
         if response.status_code == HTTPStatus.NOT_FOUND:
             raise NotFoundError
         if response.status_code == HTTPStatus.CONFLICT:
+            if response.json().get("error") == "approved arguments changed":
+                raise ArgumentsChangedError
             raise AlreadyDecidedError
         if response.status_code != HTTPStatus.OK:
             raise ApprovalsUnavailableError

@@ -42,6 +42,7 @@ from supplychain.bff.application.errors import (
     AlreadyDecidedError,
     ApprovalForbiddenError,
     ApprovalsUnavailableError,
+    ArgumentsChangedError,
     ErasureForbiddenError,
     IdentityUnavailableError,
     InvalidCpfError,
@@ -426,5 +427,7 @@ def _approval_errors() -> Iterator[None]:
         raise HTTPException(404, "not found or expired") from e
     except AlreadyDecidedError as e:
         raise HTTPException(409, "already decided") from e
+    except ArgumentsChangedError as e:
+        raise HTTPException(409, str(e)) from e
     except (IdentityUnavailableError, ApprovalsUnavailableError) as e:
         raise HTTPException(503, "approvals unavailable") from e

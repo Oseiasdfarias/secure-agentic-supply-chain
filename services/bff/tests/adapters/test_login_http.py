@@ -122,3 +122,17 @@ def test_the_persona_picker_is_off_unless_enabled():
 def test_config_tells_the_panel_whether_to_show_the_login():
     c, _, _ = panel()
     assert c.get("/api/config").json()["login"] is True
+
+
+def test_changed_arguments_reach_the_panel_as_such():
+    from supplychain.bff.application.errors import ArgumentsChangedError
+
+    c, gateway, _ = panel()
+    sign_in(c, "sergio-code")
+
+    def tampered(credentials, approval_id, decision):
+        raise ArgumentsChangedError
+
+    gateway.decide = tampered
+    r = c.post("/api/approvals/a1", json={"decision": "approve"})
+    assert (r.status_code, r.json()) == (409, {"detail": "approved arguments changed"})

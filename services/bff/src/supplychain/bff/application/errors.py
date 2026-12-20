@@ -48,6 +48,13 @@ class AlreadyDecidedError(Exception):
         super().__init__("already decided")
 
 
+class ArgumentsChangedError(Exception):
+    """The gateway refused a record whose approved arguments no longer match their hash (P15)."""
+
+    def __init__(self) -> None:
+        super().__init__("approved arguments changed")
+
+
 class ApprovalsUnavailableError(Exception):
     def __init__(self) -> None:
         super().__init__("approvals unavailable")
