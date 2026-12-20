@@ -31,7 +31,7 @@ EXPECTED_INTERFACE = {
 
 def test_the_endpoint_allowlist_is_exactly_the_reviewed_one():
     assert set(NETWORK["interfaceEndpoints"]) == EXPECTED_INTERFACE
-    assert NETWORK["gatewayEndpoints"] == ["s3"]
+    assert NETWORK["gatewayEndpoints"] == ["s3", "dynamodb"]  # ECR layers; approvals and claims (P15, P16)
     assert NETWORK["endpointIngress"] == {"port": 443, "from": "runtimes"}
 
 
@@ -69,7 +69,7 @@ def test_interface_endpoints_resolve_privately_and_admit_the_runtimes_only():
 
 def test_runtimes_egress_goes_to_the_endpoints_and_s3_only():
     egress = re.findall(r'resource "aws_vpc_security_group_egress_rule" "(\w+)"', ALL_TF)
-    assert sorted(egress) == ["runtimes_to_endpoints", "runtimes_to_s3"]
+    assert sorted(egress) == ["runtimes_to_dynamodb", "runtimes_to_endpoints", "runtimes_to_s3"]
     for inline_rule in ("ingress {", "egress {"):  # rules are separate resources, so the tests see them
         assert inline_rule not in ALL_TF
 
@@ -88,3 +88,41 @@ def test_personas_have_the_scopes_of_keycloak():
     assert 'analyst    = ["supplychain/read"]' in identity
     assert 'supervisor = ["supplychain/read", "supplychain/write"]' in identity
     assert 'allowed_oauth_flows                  = ["client_credentials"]' in identity
+
+
+STATE_TABLES = {"approvals": "approval_id", "reorder_requests": "approval_id", "task_claims": "resource"}
+
+
+def _table(name: str) -> str:
+    return TF["state.tf"].split(f'resource "aws_dynamodb_table" "{name}"')[1].split("\n}\n")[0]
+
+
+@pytest.mark.parametrize(("name", "key"), STATE_TABLES.items())
+def test_state_tables_are_encrypted_with_pitr_and_ttl(name, key):
+    """P15, P16 (ADR 0027, 0028): the approval record, its order and the task claims, kept in DynamoDB."""
+    table = _table(name)
+    assert f'hash_key     = "{key}"' in table
+    assert 'billing_mode = "PAY_PER_REQUEST"' in table
+    assert re.search(r"server_side_encryption \{\s*enabled = true", table)
+    assert re.search(r"point_in_time_recovery \{\s*enabled = true", table)
+    has_ttl = bool(re.search(r'ttl \{\s*attribute_name = "expires_at"\s*enabled\s*= true', table))
+    # an approval expires (pending: with the action; decided: after a year); an order and a claim stay,
+    # a claim because its fencing token must outlive every lease
+    assert has_ttl is (name == "approvals")
+
+
+def test_runtime_reaches_only_the_three_tables():
+    runtime = TF["runtime.tf"]
+    statement = re.split(r'sid\s*=\s*"OwnStateTables"', runtime)[1].split("\n  }\n")[0]
+    actions = set(re.findall(r'"(dynamodb:\w+)"', statement))
+    assert actions == {
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:Scan",
+        "dynamodb:ConditionCheckItem",
+    }
+    for table in STATE_TABLES:
+        assert f"aws_dynamodb_table.{table}.arn" in statement
+    assert '"dynamodb:*"' not in ALL_TF
+    assert "dynamodb:DeleteItem" not in ALL_TF  # a record is never deleted by the agents, only expired

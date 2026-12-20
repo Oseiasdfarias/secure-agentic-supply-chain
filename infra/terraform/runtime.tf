@@ -55,6 +55,21 @@ data "aws_iam_policy_document" "runtime" {
     resources = ["*"] # this action has no resource-level permissions
   }
   statement {
+    sid = "OwnStateTables" # P15, P16: a transaction needs each write's own action; no delete
+    actions = [
+      "dynamodb:GetItem",
+      "dynamodb:PutItem",
+      "dynamodb:UpdateItem",
+      "dynamodb:Scan",
+      "dynamodb:ConditionCheckItem",
+    ]
+    resources = [
+      aws_dynamodb_table.approvals.arn,
+      aws_dynamodb_table.reorder_requests.arn,
+      aws_dynamodb_table.task_claims.arn,
+    ]
+  }
+  statement {
     sid       = "OwnLogs"
     actions   = ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"]
     resources = ["arn:aws:logs:${var.region}:${data.aws_caller_identity.current.account_id}:log-group:/aws/bedrock-agentcore/*"]
