@@ -1,8 +1,9 @@
 # Rendered into users.acl (git-ignored) by scripts/init-env.sh with SHA-256 password hashes.
 user default off
 # orchestrator: tokenizes (reads/writes fwd and seq) and stores encrypted values, but can NEVER read them back;
-# its queue worker (P12) consumes the question stream and keeps results, each scoped by a selector
-user orchestrator on #${ORCHESTRATOR_HASH} resetchannels -@all +get +set +incrby +expire +ping +client|setinfo %RW~pii:*:fwd:* %RW~pii:*:seq:* %W~pii:*:rev:* (~queue:* +xadd +xreadgroup +xack +xdel +xlen +xautoclaim +xclaim +xgroup|create) (~result:* +get +set +incrby +expire)
+# its queue worker (P12) consumes the question stream and keeps results, and claims a session before running
+# its job (P16: one Lua script per claim operation, by EVALSHA), each scoped by a selector
+user orchestrator on #${ORCHESTRATOR_HASH} resetchannels -@all +get +set +incrby +expire +ping +client|setinfo %RW~pii:*:fwd:* %RW~pii:*:seq:* %W~pii:*:rev:* (~queue:* +xadd +xreadgroup +xack +xdel +xlen +xautoclaim +xclaim +xgroup|create) (~result:* +get +set +incrby +expire) (~claim:* +evalsha +script|load +hget +hset)
 # gateway: resolves pseudonyms in tool arguments and tokenizes tool results; keeps approval records and their
 # orders (P04, P15: one Lua script decides and orders, run by EVALSHA, loaded once by SCRIPT LOAD);
 # idempotency keys of its write tools (P12), the only keys it may delete (a selector scopes +del to idem:*)
