@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import os
+import secrets
 import socket
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
@@ -76,7 +77,8 @@ def main() -> None:  # pragma: no cover - wiring, exercised by `make run-worker`
         ValkeyResults(client),
         make_handler(answer, verifier),
         claims=claims,
-        owner=f"{socket.gethostname()}:{os.getpid()}",
+        # a restarted container keeps its hostname and often pid 1: the random part makes it a new owner
+        owner=f"{socket.gethostname()}:{os.getpid()}:{secrets.token_hex(4)}",
     )
     log.info("worker %s consuming queue:questions", consumer)
     while True:
