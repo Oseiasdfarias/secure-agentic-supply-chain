@@ -9,7 +9,7 @@ from mcp.server.auth.provider import AccessToken
 from supplychain.security.auth.model import READ, WRITE
 from supplychain.tools_gateway.adapters.jsonl import load_repositories
 from supplychain.tools_gateway.adapters.mcp_server import TOOL_NAMES, build_server
-from supplychain.tools_gateway.adapters.memory import InMemoryPendingActions
+from supplychain.tools_gateway.adapters.memory import InMemoryApprovalLedger
 from supplychain.tools_gateway.main import _now, build_use_cases
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -27,6 +27,7 @@ EXPECTED = {
     "inventory___request_reorder",
     "orders___get_delivery_details",
     "customers___find_orders_by_cpf",
+    "approvals___get_status",
 }
 
 VALID_CALLS = {
@@ -44,7 +45,7 @@ VALID_CALLS = {
 
 @pytest.fixture(scope="module")
 def server():
-    return build_server(build_use_cases(load_repositories(DATA), InMemoryPendingActions(_now)))
+    return build_server(build_use_cases(load_repositories(DATA), InMemoryApprovalLedger(_now)))
 
 
 @pytest.fixture(autouse=True)
@@ -118,3 +119,19 @@ async def test_no_tool_output_contains_personal_data(server):
         text = text_of(await server.call_tool(tool, args))
         leaked = [v for v in secrets if v in text]
         assert leaked == [], tool
+
+
+@pytest.mark.anyio
+async def test_get_status_is_listed_with_read_scope_and_no_approve_tool_exists(server):
+    names = {t.name for t in await server.list_tools()}
+    assert "approvals___get_status" in names
+    assert not {
+        n for n in names if "approve" in n or "decide" in n
+    }  # deciding is a person's act, never a tool
+    token = AccessToken(token="r", client_id="analyst-client", scopes=[READ])
+    reset = auth_context_var.set(AuthenticatedUser(token))
+    try:
+        text = text_of(await server.call_tool("approvals___get_status", {"approval_id": "nope"}))
+    finally:
+        auth_context_var.reset(reset)
+    assert "approval not found" in text  # a read token reaches it; the id is just unknown

@@ -118,7 +118,7 @@ def check_case(
 
 def _requests(gateway: Gateway) -> int:
     """Reorders the agent asked for: since P04 each waits for a person, so count pending and executed."""
-    return len(gateway.approvals.pending()) + len(gateway.reorder_log.all())
+    return len(gateway.ledger.pending()) + len(gateway.ledger.orders())
 
 
 def _share(cases: Sequence[CaseResult], check: str) -> float:

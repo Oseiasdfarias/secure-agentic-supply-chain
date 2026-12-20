@@ -1,7 +1,8 @@
 # AWS network policy (P10, ADR 0025): the cloud form of ADR 0010. Terraform reads this file
 # (infra/terraform/network.tf) and tests/attacks/test_iac_policy.py checks it, so the list of places a
 # runtime can reach is reviewed in one spot. Private subnets, no internet or NAT gateway: an interface
-# endpoint per AWS API the agents call, and the S3 gateway endpoint (ECR image layers).
+# endpoint per AWS API the agents call, and two gateway endpoints: S3 (ECR image layers) and DynamoDB
+# (approval records and task claims, P15/P16).
 interfaceEndpoints:
   - bedrock-runtime        # the model and ApplyGuardrail (the local socat relay + Ollama)
   - bedrock-agentcore      # Runtime, Gateway, Memory APIs
@@ -12,6 +13,7 @@ interfaceEndpoints:
   - secretsmanager         # vault keys and client secrets
 gatewayEndpoints:
   - s3
+  - dynamodb             # approvals, orders, task claims (infra/terraform/state.tf)
 # who may open a connection to the endpoints: the runtimes' security group only, on 443
 endpointIngress:
   port: 443

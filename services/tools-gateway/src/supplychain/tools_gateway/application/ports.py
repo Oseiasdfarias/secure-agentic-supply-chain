@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from datetime import datetime
 from typing import Protocol
 
-from supplychain.domain.approval import Decision, PendingAction
+from supplychain.domain.approval import ApprovalRecord, Decision
 from supplychain.domain.catalog import InventoryItem, Sku, Supplier
 from supplychain.domain.identifiers import Cpf
 from supplychain.domain.orders import Order
@@ -33,32 +34,29 @@ class InspectionRepository(Protocol):
     def all(self) -> Sequence[Inspection]: ...
 
 
-class ReorderLog(Protocol):
-    """Where reorder requests are recorded. Implementations: in-memory (local), DynamoDB (AWS, planned)."""
+class ApprovalLedger(Protocol):
+    """Approvals kept as records, with the orders they caused (P15, ADR 0027).
 
-    def add(self, request: ReorderRequest) -> None: ...
-    def all(self) -> Sequence[ReorderRequest]: ...
+    Implementations: in-memory (local), Valkey with one Lua script (stack), DynamoDB with one
+    TransactWriteItems (AWS). In each the decision and the order are stored in one atomic step."""
 
-
-class PendingActions(Protocol):
-    """Writes waiting for a human. Implementations: in-memory (local), Valkey with a TTL (stack)."""
-
-    def add(self, action: PendingAction) -> None: ...
-    def get(self, action_id: str) -> PendingAction | None:
-        """None when unknown or expired (a decided action is still found: deciding it again is a conflict)."""
+    def request(self, record: ApprovalRecord) -> None: ...
+    def get(self, approval_id: str) -> ApprovalRecord | None:
+        """Record if known and (pending and unexpired) or decided within retention; else None."""
         ...
 
-    def pending(self) -> Sequence[PendingAction]:
-        """Undecided, unexpired actions, oldest first."""
+    def pending(self) -> Sequence[ApprovalRecord]:
+        """Pending, unexpired records, oldest first."""
         ...
 
-    def decide(self, action_id: str, decision: Decision, by: str) -> bool:
-        """Record the decision once: True for the first caller, False if it was already decided."""
+    def decide(
+        self, approval_id: str, decision: Decision, by: str, at: datetime, order: ReorderRequest | None
+    ) -> bool:
+        """Atomic: True only if the record was pending, unexpired and intact; then the decision and (on
+        approve) the order are stored together. False otherwise; nothing stored."""
         ...
 
-    def undecide(self, action_id: str) -> None:
-        """Withdraw a decision whose write failed: the action waits for a human again."""
-        ...
+    def orders(self) -> Sequence[ReorderRequest]: ...
 
 
 class CustomerRepository(Protocol):

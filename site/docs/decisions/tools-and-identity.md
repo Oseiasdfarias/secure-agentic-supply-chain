@@ -1,6 +1,6 @@
 # Tools and identity: MCP, per-tool scopes, the caller's token, a human approves writes
 
-<small>ADRs [0004](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0004-mcp-tool-naming-and-data-minimisation.md), [0005](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0005-oauth2-jwt-and-per-tool-scopes.md), [0018](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0018-human-approval-of-writes.md), [0026](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0026-people-conversations-and-operators.md)</small>
+<small>ADRs [0004](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0004-mcp-tool-naming-and-data-minimisation.md), [0005](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0005-oauth2-jwt-and-per-tool-scopes.md), [0018](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0018-human-approval-of-writes.md), [0026](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0026-people-conversations-and-operators.md), [0027](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0027-approval-as-a-record.md)</small>
 
 ## 1. The business problem
 An agent with tools is an employee with system access who can be talked into things. The risks:
@@ -41,6 +41,7 @@ Tools are served over MCP by a gateway, in the place of AgentCore Gateway. Ident
     - The agent's token never carries `approve`.
 - **Operators are managed by a separate role (ADR 0026).** An `admin` creates accounts, changes roles and disables people, and has no agent, no data and no approvals. Keycloak keeps the passwords; the BFF uses a service account that can only manage users. Taking access away ends the person's open sessions.
 - **Idempotency.** The request key per question means a re-run creates at most one pending reorder (ADR 0019).
+- **An approval is a record (ADR 0027).** The decision and the order are stored in one atomic step (a Lua script on Valkey, one `TransactWriteItems` on DynamoDB), bound to a hash of the arguments, with the stock and supplier the gateway read shown to the supervisor. A later run reads the outcome with the read-only `approvals___get_status`. 500 crashes injected between decision and order: 0 approvals left without their order.
 
 ## 5. Measured numbers
 | What | Value |

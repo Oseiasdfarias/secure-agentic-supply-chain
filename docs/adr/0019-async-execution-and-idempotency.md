@@ -1,6 +1,6 @@
 # ADR 0019 — Idempotent writes, and an optional queue worker: why not Lambda
 
-- **Status:** accepted · 2026-12-17 · backlog P12
+- **Status:** accepted · 2026-12-17 · backlog P12 · superseded in part by [ADR 0028](0028-task-claims-and-fencing.md): several workers now share a queue with one owner per session
 
 ## Context
 Every call was synchronous: the panel waited for the whole agent loop, and `request_reorder` had no idempotency key. Nothing re-sent a message, so duplicates never showed. Any queue (delivery is *at-least-once*), any retry (P06) or any impatient user pressing "send" twice would show them. Since P04 a write first becomes a pending action, so a duplicate means two pending reorders for one question. A tired supervisor could approve both.

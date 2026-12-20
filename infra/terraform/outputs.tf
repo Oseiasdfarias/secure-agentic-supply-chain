@@ -6,8 +6,8 @@ output "runtime_security_group_id" {
   value = aws_security_group.runtimes.id
 }
 
-output "runtime_role_arn" {
-  value = aws_iam_role.runtime.arn
+output "runtime_role_arns" {
+  value = { for k, r in aws_iam_role.runtime : k => r.arn }
 }
 
 output "discovery_url" {

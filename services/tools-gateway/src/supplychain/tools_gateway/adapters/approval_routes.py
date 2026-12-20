@@ -19,7 +19,11 @@ from supplychain.domain.approval import Decision
 from supplychain.security.auth.errors import InvalidTokenError
 from supplychain.security.auth.model import APPROVE, SUPERVISOR_ROLE, Principal
 from supplychain.security.auth.ports import TokenVerifier
-from supplychain.tools_gateway.application.errors import AlreadyDecidedError, NotFoundError
+from supplychain.tools_gateway.application.errors import (
+    AlreadyDecidedError,
+    IntegrityError,
+    NotFoundError,
+)
 from supplychain.tools_gateway.application.use_cases import DecideAction, ListPending
 
 Handler = Callable[[Request, Principal], Awaitable[Response]]
@@ -61,6 +65,8 @@ def approval_routes(list_pending: ListPending, decide: DecideAction, verifier: T
             return _error(404, "approval not found or expired")
         except AlreadyDecidedError:
             return _error(409, "already decided")
+        except IntegrityError:
+            return _error(409, "approved arguments changed")
         return JSONResponse(view.to_dict())
 
     return [

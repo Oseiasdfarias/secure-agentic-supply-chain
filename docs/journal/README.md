@@ -53,3 +53,5 @@ A running record of **how** this project was built, written while each step is i
 | M10 | 12 | [Semantic memory and consolidation, measured](m10/12-semantic-memory.md) | 2026-12-17 |
 | M10 | 13 | [The AWS path made real, without an AWS account](m10/13-bedrock-local.md) | 2026-12-17 |
 | M10 | 14 | [Memory belongs to a person: saved conversations and operators](m10/14-people-and-conversations.md) | 2026-12-17 |
+| M10 | 15 | [An approval is a record: the decision and the order in one step](m10/15-approval-records.md) | 2026-12-20 |
+| M10 | 16 | [One owner per session: claims with a fencing token](m10/16-task-claims.md) | 2026-12-20 |

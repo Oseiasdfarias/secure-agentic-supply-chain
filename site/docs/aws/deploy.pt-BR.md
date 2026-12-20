@@ -160,7 +160,9 @@ A **role do IAM** de cada runtime recebe só o que ela usa:
 |---|---|
 | orquestrador | `bedrock:InvokeModel` (o seu modelo), `bedrock:ApplyGuardrail`, as APIs de eventos e registros da sua memória, os segredos do cofre |
 | especialista | `bedrock:Retrieve` na sua base de conhecimento, `bedrock:InvokeModel` (o seu modelo) |
-| ambos | gravar logs no seu próprio log group do CloudWatch |
+| tools-gateway | as tabelas `approvals` e `reorder_requests` (P15): get, put, update, scan, condition check; sem delete |
+| orquestrador, também | a tabela `task_claims` (P16): get, put, update, condition check; sem scan, sem delete |
+| todas | gravar logs no seu próprio log group do CloudWatch |
 
 Nenhuma das roles consegue gerenciar recursos nem ler os segredos da outra.
 

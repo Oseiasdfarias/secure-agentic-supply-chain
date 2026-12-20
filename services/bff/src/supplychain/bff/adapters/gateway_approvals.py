@@ -12,6 +12,7 @@ from supplychain.bff.application.errors import (
     AlreadyDecidedError,
     ApprovalForbiddenError,
     ApprovalsUnavailableError,
+    ArgumentsChangedError,
     NotFoundError,
 )
 from supplychain.security.auth.model import Credentials
@@ -44,8 +45,19 @@ class HttpApprovals:
         if response.status_code == HTTPStatus.NOT_FOUND:
             raise NotFoundError
         if response.status_code == HTTPStatus.CONFLICT:
+            if _error(response) == "approved arguments changed":
+                raise ArgumentsChangedError
             raise AlreadyDecidedError
         if response.status_code != HTTPStatus.OK:
             raise ApprovalsUnavailableError
         result: dict[str, Any] = response.json()
         return result
+
+
+def _error(response: httpx.Response) -> str:
+    """The gateway's ``error`` field; empty when a proxy answered with something that is not its JSON."""
+    try:
+        body = response.json()
+    except ValueError:
+        return ""
+    return str(body.get("error", "")) if isinstance(body, dict) else ""

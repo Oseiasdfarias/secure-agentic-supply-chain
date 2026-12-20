@@ -72,6 +72,20 @@ export function Approvals({ refreshKey, onCount }: { refreshKey: number; onCount
               <dd className="mono">{item.requested_by}</dd>
               <dt>Expires in</dt>
               <dd className="num">{remaining(item.expires_at)}</dd>
+              {item.evidence?.stock !== undefined && (
+                <>
+                  <dt>Stock when requested</dt>
+                  <dd className="num">
+                    {item.evidence.stock.toLocaleString()} (reorder at {item.evidence.reorder_point?.toLocaleString()})
+                  </dd>
+                </>
+              )}
+              {item.evidence?.supplier_id && (
+                <>
+                  <dt>Supplier</dt>
+                  <dd className="mono">{item.evidence.supplier_id}</dd>
+                </>
+              )}
               <dt>Approval id</dt>
               <dd className="mono" title="also the write's idempotency key">{item.approval_id.slice(0, 10)}…</dd>
             </dl>

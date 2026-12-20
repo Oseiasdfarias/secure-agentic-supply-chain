@@ -1,21 +1,26 @@
 """usage: python -m supplychain.orchestrator.worker  (async mode, P12; same env as the orchestrator)
 
 Consumes questions from a Valkey Stream (consumer group ``workers``) and keeps each result for an hour under
-``result:<job id>``. A job carries the prompt, the caller's access token and the agent session id. The
-token is verified when the job runs, so a job that waited past the token's expiry is refused, not run
-with stale rights. The job id is the question's idempotency key: a redelivered job never repeats a write.
+``result:<job id>``. Each session has one owner at a time (``claim:session:<id>``, P16): several workers can
+run side by side without two of them answering one conversation at once. A job carries the prompt, the
+caller's access token and the agent session id. The token is verified when the job runs, so a job that
+waited past the token's expiry is refused, not run with stale rights. The job id is the question's
+idempotency key: a redelivered job never repeats a write.
 """
 
 from __future__ import annotations
 
 import logging
 import os
+import secrets
 import socket
 from collections.abc import Callable, Mapping
+from datetime import UTC, datetime
 from typing import Any
 
 import redis
 
+from supplychain.orchestrator.adapters.valkey_claims import ValkeyTaskClaims
 from supplychain.orchestrator.adapters.valkey_queue import ValkeyJobQueue, ValkeyResults
 from supplychain.orchestrator.application.errors import InvalidPromptError
 from supplychain.orchestrator.application.jobs import Handler, Job, Worker
@@ -65,8 +70,16 @@ def main() -> None:  # pragma: no cover - wiring, exercised by `make run-worker`
     client = redis.Redis.from_url(
         s.valkey_url, username=s.valkey_username, password=password, socket_timeout=BLOCK_MS / 1000 + 10
     )
-    worker = Worker(ValkeyJobQueue(client), ValkeyResults(client), make_handler(answer, verifier))
     consumer = f"{socket.gethostname()}-{os.getpid()}"
+    claims = ValkeyTaskClaims(client, lambda: datetime.now(UTC))  # P16: one worker per session at a time
+    worker = Worker(
+        ValkeyJobQueue(client),
+        ValkeyResults(client),
+        make_handler(answer, verifier),
+        claims=claims,
+        # a restarted container keeps its hostname and often pid 1: the random part makes it a new owner
+        owner=f"{socket.gethostname()}:{os.getpid()}:{secrets.token_hex(4)}",
+    )
     log.info("worker %s consuming queue:questions", consumer)
     while True:
         worker.run_once(consumer, block_ms=BLOCK_MS)

@@ -10,7 +10,7 @@ from starlette.testclient import TestClient
 from supplychain.security.auth.errors import InvalidTokenError
 from supplychain.security.auth.model import APPROVE, READ, WRITE, Principal
 from supplychain.tools_gateway.adapters.approval_routes import approval_routes
-from supplychain.tools_gateway.adapters.memory import InMemoryPendingActions, InMemoryReorderLog
+from supplychain.tools_gateway.adapters.memory import InMemoryApprovalLedger
 from supplychain.tools_gateway.application.use_cases import DecideAction, ListPending, RequestReorder
 
 NOW = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
@@ -31,14 +31,21 @@ class Verifier:
 
 @pytest.fixture
 def world():
-    actions = InMemoryPendingActions(lambda: NOW)
-    log = InMemoryReorderLog()
-    request = RequestReorder(InMemoryInventoryRepository(ITEMS), actions, clock=lambda: NOW)
+    ledger = InMemoryApprovalLedger(lambda: NOW)
+    request = RequestReorder(InMemoryInventoryRepository(ITEMS), ledger, clock=lambda: NOW)
     app = Starlette(
-        routes=approval_routes(ListPending(actions), DecideAction(actions, log, lambda: NOW), Verifier())
+        routes=approval_routes(ListPending(ledger), DecideAction(ledger, lambda: NOW), Verifier())
     )
     pending_id = request("SKU-0001", 40, requested_by="supervisor-client").approval_id
-    return TestClient(app), log, pending_id
+    return TestClient(app), Orders(ledger), pending_id
+
+
+class Orders:
+    def __init__(self, ledger: InMemoryApprovalLedger) -> None:
+        self._ledger = ledger
+
+    def all(self):  # type: ignore[no-untyped-def]
+        return list(self._ledger.orders())
 
 
 def auth(token: str) -> dict[str, str]:
@@ -93,7 +100,7 @@ def test_unknown_id(world):
     assert log.all() == []
 
 
-class StoreThatChokes(InMemoryPendingActions):
+class StoreThatChokes(InMemoryApprovalLedger):
     """Valkey keys ``approval:<id>``: an id like ``x:decision`` reads a key that is not an action."""
 
     def get(self, action_id):
@@ -102,11 +109,29 @@ class StoreThatChokes(InMemoryPendingActions):
 
 @pytest.mark.parametrize("action_id", ["abc:decision", "a.b", "x" * 65, "a%20b"])
 def test_an_id_that_is_not_an_approval_id_is_404_without_touching_the_store(action_id):
-    actions = StoreThatChokes(lambda: NOW)
+    ledger = StoreThatChokes(lambda: NOW)
     app = Starlette(
-        routes=approval_routes(
-            ListPending(actions), DecideAction(actions, InMemoryReorderLog(), lambda: NOW), Verifier()
-        )
+        routes=approval_routes(ListPending(ledger), DecideAction(ledger, lambda: NOW), Verifier())
     )
     r = TestClient(app).post(f"/approvals/{action_id}", json={"decision": "approve"}, headers=auth("sergio"))
     assert r.status_code == 404
+
+
+def test_the_listing_carries_the_evidence(world):
+    client, _, _ = world
+    [listed] = client.get("/approvals", headers=auth("sergio")).json()["approvals"]
+    assert set(listed["evidence"]) == {"stock", "reorder_point", "supplier_id"}
+
+
+def test_tampered_arguments_are_a_409(world):
+    import dataclasses
+
+    client, log, pending_id = world
+    ledger = log._ledger
+    r = ledger._records[pending_id]
+    ledger._records[pending_id] = dataclasses.replace(
+        r, action=dataclasses.replace(r.action, payload={"sku": "SKU-0001", "qty": 9000})
+    )
+    resp = client.post(f"/approvals/{pending_id}", json={"decision": "approve"}, headers=auth("sergio"))
+    assert (resp.status_code, resp.json()) == (409, {"error": "approved arguments changed"})
+    assert log.all() == []

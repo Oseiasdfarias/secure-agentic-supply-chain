@@ -12,6 +12,7 @@ const TONES: Record<string, Tone> = {
   fallback: "warn",
   degraded: "warn",
   circuit_open: "warn",
+  empty: "warn", // the model ended its turn without an answer
   pseudonymized: "info",
   recalled: "info",
   rerouted: "info", // P11: confidential data kept on a local model

@@ -63,11 +63,11 @@ def run_twice(first_key: str, second_key: str):
 
 def test_a_redelivered_question_creates_one_request():
     gateway, replies = run_twice("msg-1", "msg-1")
-    assert len(gateway.approvals.pending()) == 1
+    assert len(gateway.ledger.pending()) == 1
     assert replies[0]["approval_id"] == replies[1]["approval_id"]
     assert replies[1]["replayed"] is True
 
 
 def test_two_different_questions_create_two_requests():
     gateway, _ = run_twice("msg-1", "msg-2")
-    assert len(gateway.approvals.pending()) == 2
+    assert len(gateway.ledger.pending()) == 2

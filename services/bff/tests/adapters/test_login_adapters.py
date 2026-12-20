@@ -117,8 +117,26 @@ def test_approvals_client_maps_statuses(status, error):
     assert seen[0].url.path == "/approvals/a1"
 
 
+def test_changed_arguments_are_not_reported_as_already_decided():
+    """The gateway refuses a record whose arguments no longer match their hash (P15): the supervisor must see
+    that reason, not "already decided", which would hide a tampered record behind a harmless one."""
+    from supplychain.bff.application.errors import ArgumentsChangedError
+
+    client, _ = approvals(409, {"error": "approved arguments changed"})
+    with pytest.raises(ArgumentsChangedError, match="approved arguments changed"):
+        client.decide(Credentials("person"), "a1", "approve")
+
+
 def test_approval_id_cannot_escape_the_route():
     client, seen = approvals(200, {})
     with pytest.raises(NotFoundError):
         client.decide(Credentials("person"), "../mcp", "approve")
     assert seen == []
+
+
+def test_a_conflict_without_the_gateways_json_is_already_decided():
+    """A proxy's 409 page is not JSON: the supervisor sees "already decided", not a server error."""
+    page = httpx.MockTransport(lambda request: httpx.Response(409, text="<html>Conflict</html>"))
+    client = HttpApprovals(httpx.Client(base_url="http://gw", transport=page))
+    with pytest.raises(AlreadyDecidedError):
+        client.decide(Credentials("person"), "a1", "approve")

@@ -17,3 +17,10 @@ class InvalidInputError(ToolError):
 class AlreadyDecidedError(ToolError):
     def __init__(self) -> None:
         super().__init__("already decided")
+
+
+class IntegrityError(ToolError):
+    """The stored arguments no longer match the hash taken when the approval was requested."""
+
+    def __init__(self) -> None:
+        super().__init__("approved arguments changed")

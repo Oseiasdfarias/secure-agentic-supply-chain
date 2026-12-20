@@ -4,8 +4,8 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from gateway_fakes import ITEMS, InMemoryInventoryRepository
 
-from supplychain.domain.approval import Decision
-from supplychain.tools_gateway.adapters.memory import InMemoryPendingActions, InMemoryReorderLog
+from supplychain.domain.approval import Decision, Status
+from supplychain.tools_gateway.adapters.memory import InMemoryApprovalLedger
 from supplychain.tools_gateway.application.errors import (
     AlreadyDecidedError,
     InvalidInputError,
@@ -26,10 +26,19 @@ class Clock:
 
 def make():
     clock = Clock()
-    log = InMemoryReorderLog()
-    actions = InMemoryPendingActions(clock)
-    request = RequestReorder(InMemoryInventoryRepository(ITEMS), actions, clock=clock)
-    return request, DecideAction(actions, log, clock), ListPending(actions), log, clock
+    ledger = InMemoryApprovalLedger(clock)
+    request = RequestReorder(InMemoryInventoryRepository(ITEMS), ledger, clock=clock)
+    return request, DecideAction(ledger, clock), ListPending(ledger), Orders(ledger), clock
+
+
+class Orders:
+    """The orders a ledger holds, read like the old log: ``all()``."""
+
+    def __init__(self, ledger: InMemoryApprovalLedger) -> None:
+        self._ledger = ledger
+
+    def all(self):  # type: ignore[no-untyped-def]
+        return list(self._ledger.orders())
 
 
 def test_a_request_creates_a_pending_action_and_writes_nothing():
@@ -134,7 +143,7 @@ def make_idempotent():
     from supplychain.security.idempotency import InMemoryIdempotencyStore
 
     clock = Clock()
-    actions = InMemoryPendingActions(clock)
+    actions = InMemoryApprovalLedger(clock)
     request = RequestReorder(
         InMemoryInventoryRepository(ITEMS), actions, clock=clock, idempotency=InMemoryIdempotencyStore()
     )
@@ -188,7 +197,7 @@ def test_a_replay_after_the_action_expired_creates_a_new_one():
     from supplychain.security.idempotency import InMemoryIdempotencyStore
 
     clock = Clock()
-    actions = InMemoryPendingActions(clock)
+    actions = InMemoryApprovalLedger(clock)
     request = RequestReorder(
         InMemoryInventoryRepository(ITEMS), actions, clock=clock, idempotency=InMemoryIdempotencyStore()
     )
@@ -201,30 +210,61 @@ def test_a_replay_after_the_action_expired_creates_a_new_one():
     assert request("SKU-0001", 50, requested_by="supervisor-client", request_key="msg-1").replayed
 
 
-class FlakyLog(InMemoryReorderLog):
-    def __init__(self) -> None:
-        super().__init__()
+class FlakyLedger(InMemoryApprovalLedger):
+    """The order write fails once, inside the atomic step: nothing of the decision may stay behind."""
+
+    def __init__(self, clock) -> None:  # type: ignore[no-untyped-def]
+        super().__init__(clock)
         self.fail = True
 
-    def add(self, request):  # type: ignore[no-untyped-def]
+    def _store_order(self, order):  # type: ignore[no-untyped-def]
         if self.fail:
             self.fail = False
             raise RuntimeError("store down")
-        super().add(request)
+        super()._store_order(order)
 
 
-def test_a_failed_write_releases_the_decision_so_a_retry_can_approve():
+def test_failed_order_write_leaves_it_pending():
     clock = Clock()
-    actions = InMemoryPendingActions(clock)
-    log = FlakyLog()
-    request = RequestReorder(InMemoryInventoryRepository(ITEMS), actions, clock=clock)
-    decide = DecideAction(actions, log, clock)
+    ledger = FlakyLedger(clock)
+    request = RequestReorder(InMemoryInventoryRepository(ITEMS), ledger, clock=clock)
+    decide = DecideAction(ledger, clock)
     approval_id = request("SKU-0001", 50, requested_by="supervisor-client").approval_id
     with pytest.raises(RuntimeError):
         decide(approval_id, Decision.APPROVE, decided_by="sergio")
-    assert [p.approval_id for p in ListPending(actions)()] == [approval_id]  # still waiting for a human
+    assert ledger.get(approval_id).status is Status.PENDING  # still waiting for a human
+    assert [p.approval_id for p in ListPending(ledger)()] == [approval_id]
     decide(approval_id, Decision.APPROVE, decided_by="sergio")
-    assert len(log.all()) == 1
+    assert len(ledger.orders()) == 1
+
+
+def test_pending_view_shows_the_evidence_from_inventory():
+    request, _, pending, _, _ = make()
+    item = next(i for i in ITEMS if i.sku.value == "SKU-0001")
+    request("SKU-0001", 50, requested_by="supervisor-client")
+    [view] = pending()
+    assert view.to_dict()["evidence"] == {
+        "stock": item.stock,
+        "reorder_point": item.reorder_point,
+        "supplier_id": item.supplier_id,
+    }
+
+
+def test_a_tampered_record_is_refused_with_an_integrity_error():
+    import dataclasses
+
+    from supplychain.tools_gateway.application.errors import IntegrityError
+
+    request, decide, _, log, _ = make()
+    ledger = decide._ledger
+    approval_id = request("SKU-0001", 50, requested_by="supervisor-client").approval_id
+    r = ledger._records[approval_id]
+    ledger._records[approval_id] = dataclasses.replace(
+        r, action=dataclasses.replace(r.action, payload={"sku": "SKU-0001", "qty": 5000})
+    )
+    with pytest.raises(IntegrityError, match="approved arguments changed"):
+        decide(approval_id, Decision.APPROVE, decided_by="sergio")
+    assert log.all() == []
 
 
 @pytest.mark.parametrize(
@@ -236,3 +276,47 @@ def test_the_audit_line_names_the_decision(caplog, decision, word):
     with caplog.at_level("INFO", logger="supplychain.audit"):
         decide(approval_id, decision, decided_by="sergio")
     assert f"approval {approval_id} {word} by sergio" in caplog.text
+
+
+# P15: a later run reads the decision ----------------------------------------------------------------------
+def test_status_of_my_approved_reorder():
+    from supplychain.tools_gateway.application.use_cases import GetApprovalStatus
+
+    request, decide, _, _, _ = make()
+    ledger = decide._ledger
+    approval_id = request("SKU-0001", 50, requested_by="supervisor-client").approval_id
+    decide(approval_id, Decision.APPROVE, decided_by="sergio.supervisor")
+    view = GetApprovalStatus(ledger)(approval_id, requested_by="supervisor-client").to_dict()
+    assert view["status"] == "approved"
+    assert view["executed"] is True
+    assert view["args_hash"] == ledger.get(approval_id).args_hash
+    assert (view["kind"], view["sku"], view["qty"]) == ("reorder", "SKU-0001", 50)
+    assert view["decided_by"] == "sergio.supervisor"
+    assert view["decided_at"] == NOW.isoformat()
+
+
+def test_status_of_a_pending_request():
+    from supplychain.tools_gateway.application.use_cases import GetApprovalStatus
+
+    request, decide, _, _, _ = make()
+    approval_id = request("SKU-0001", 50, requested_by="supervisor-client").approval_id
+    view = GetApprovalStatus(decide._ledger)(approval_id, requested_by="supervisor-client").to_dict()
+    assert (view["status"], view["executed"], view["decided_by"], view["decided_at"]) == (
+        "pending",
+        False,
+        "",
+        "",
+    )
+
+
+def test_status_of_someone_elses_approval_looks_unknown():
+    from supplychain.tools_gateway.application.use_cases import GetApprovalStatus
+
+    request, decide, _, _, _ = make()
+    status = GetApprovalStatus(decide._ledger)
+    approval_id = request("SKU-0001", 50, requested_by="supervisor-client").approval_id
+    with pytest.raises(NotFoundError) as other:
+        status(approval_id, requested_by="other-client")
+    with pytest.raises(NotFoundError) as unknown:
+        status("nope", requested_by="other-client")
+    assert str(other.value) == str(unknown.value) == "approval not found"

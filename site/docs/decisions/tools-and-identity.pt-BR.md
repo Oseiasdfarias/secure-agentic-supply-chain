@@ -1,6 +1,6 @@
 # Ferramentas e identidade: MCP, escopo por ferramenta, o token de quem pergunta, uma pessoa aprova escritas
 
-<small>ADRs [0004](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0004-mcp-tool-naming-and-data-minimisation.md), [0005](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0005-oauth2-jwt-and-per-tool-scopes.md), [0018](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0018-human-approval-of-writes.md), [0026](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0026-people-conversations-and-operators.md)</small>
+<small>ADRs [0004](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0004-mcp-tool-naming-and-data-minimisation.md), [0005](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0005-oauth2-jwt-and-per-tool-scopes.md), [0018](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0018-human-approval-of-writes.md), [0026](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0026-people-conversations-and-operators.md), [0027](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0027-approval-as-a-record.md)</small>
 
 ## 1. O problema de negócio
 Um agente com ferramentas é um funcionário com acesso aos sistemas que pode ser convencido a fazer coisas. Os riscos:
@@ -41,6 +41,7 @@ As ferramentas são servidas por MCP num gateway, no lugar do AgentCore Gateway.
     - O token do agente nunca carrega `approve`.
 - **Os operadores são geridos por um papel separado (ADR 0026).** Um `admin` cria contas, troca papéis e desativa pessoas, e não tem agente, dados nem aprovações. O Keycloak guarda as senhas; o BFF usa uma conta de serviço que só gerencia usuários. Tirar o acesso encerra as sessões abertas da pessoa.
 - **Idempotência.** A chave por pergunta faz com que repetir a pergunta crie no máximo uma reposição pendente (ADR 0019).
+- **A aprovação é um registro (ADR 0027).** A decisão e o pedido são gravados num único passo atômico (um script Lua no Valkey, um `TransactWriteItems` no DynamoDB), presos a um hash dos argumentos, com o estoque e o fornecedor que o gateway leu mostrados ao supervisor. Uma execução seguinte lê o resultado com a ferramenta de leitura `approvals___get_status`. 500 quedas injetadas entre a decisão e o pedido: 0 aprovações sem o pedido.
 
 ## 5. Números medidos
 | O quê | Valor |

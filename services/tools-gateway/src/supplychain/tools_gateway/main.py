@@ -32,13 +32,14 @@ from supplychain.tools_gateway.adapters.approval_routes import approval_routes
 from supplychain.tools_gateway.adapters.jsonl import Repositories, load_repositories
 from supplychain.tools_gateway.adapters.mcp_auth import McpTokenVerifier, current_principal
 from supplychain.tools_gateway.adapters.mcp_server import build_server
-from supplychain.tools_gateway.adapters.memory import InMemoryPendingActions, InMemoryReorderLog
+from supplychain.tools_gateway.adapters.memory import InMemoryApprovalLedger
 from supplychain.tools_gateway.adapters.pii_boundary import PiiBoundaryMiddleware
-from supplychain.tools_gateway.adapters.valkey_pending import ValkeyPendingActions
-from supplychain.tools_gateway.application.ports import PendingActions, ReorderLog
+from supplychain.tools_gateway.adapters.valkey_ledger import ValkeyApprovalLedger
+from supplychain.tools_gateway.application.ports import ApprovalLedger
 from supplychain.tools_gateway.application.use_cases import (
     DecideAction,
     FindOrdersByCustomerCpf,
+    GetApprovalStatus,
     GetDeliveryDetails,
     GetInspections,
     GetItem,
@@ -96,7 +97,7 @@ def _csv(value: str) -> list[str]:
 
 def build_use_cases(
     repos: Repositories,
-    actions: PendingActions,
+    ledger: ApprovalLedger,
     approval_ttl: timedelta = APPROVAL_TTL,
     idempotency: IdempotencyStore | None = None,
 ) -> UseCases:
@@ -110,8 +111,9 @@ def build_use_cases(
         get_inspections=GetInspections(repos.inspections),
         supplier_quality_summary=SupplierQualitySummary(repos.suppliers, repos.inspections),
         request_reorder=RequestReorder(
-            repos.inventory, actions, clock=_now, ttl=approval_ttl, idempotency=idempotency
+            repos.inventory, ledger, clock=_now, ttl=approval_ttl, idempotency=idempotency
         ),
+        get_approval_status=GetApprovalStatus(ledger),
         get_delivery_details=GetDeliveryDetails(repos.orders, repos.customers, repos.drivers),
         find_orders_by_customer_cpf=FindOrdersByCustomerCpf(repos.customers, repos.orders),
     )
@@ -120,8 +122,7 @@ def build_use_cases(
 @dataclass(frozen=True, slots=True)
 class Gateway:
     app: Starlette
-    reorder_log: ReorderLog
-    approvals: PendingActions
+    ledger: ApprovalLedger
 
 
 def make_pseudonymizer(s: Settings) -> Pseudonymizer:
@@ -163,14 +164,14 @@ def _valkey(s: Settings) -> redis.Redis:
     )
 
 
-def make_pending_actions(s: Settings) -> PendingActions:
+def make_approval_ledger(s: Settings) -> ApprovalLedger:
     if s.approval_store == "valkey":
-        return ValkeyPendingActions(_valkey(s), _now)
-    return InMemoryPendingActions(_now)
+        return ValkeyApprovalLedger(_valkey(s), _now)
+    return InMemoryApprovalLedger(_now)
 
 
 def make_idempotency(s: Settings) -> IdempotencyStore:
-    """Same backend as the pending actions: a key must outlive a process restart exactly when they do."""
+    """Same backend as the approval ledger: a key must outlive a process restart exactly when they do."""
     if s.approval_store == "valkey":
         return ValkeyIdempotencyStore(_valkey(s))
     return InMemoryIdempotencyStore()
@@ -192,12 +193,11 @@ def build(
     approval_verifier = approval_verifier or JwksTokenVerifier(
         s.keycloak_issuer, s.keycloak_jwks_url, frozenset(_csv(s.approval_clients))
     )
-    reorder_log = InMemoryReorderLog()
-    approvals = make_pending_actions(s)
+    ledger = make_approval_ledger(s)
     server = build_server(
         build_use_cases(
             load_repositories(s.data_dir),
-            approvals,
+            ledger,
             timedelta(seconds=s.approval_ttl_seconds),
             make_idempotency(s),
         ),
@@ -219,11 +219,9 @@ def build(
     )
     app = server.streamable_http_app(host=s.host, transport_security=security)
     # the human side of P04: plain HTTP routes, outside MCP (no tool can reach them)
-    for route in approval_routes(
-        ListPending(approvals), DecideAction(approvals, reorder_log, _now), approval_verifier
-    ):
+    for route in approval_routes(ListPending(ledger), DecideAction(ledger, _now), approval_verifier):
         app.router.routes.append(route)
-    return Gateway(app, reorder_log, approvals)
+    return Gateway(app, ledger)
 
 
 def create_app(settings: Settings | None = None) -> Starlette:

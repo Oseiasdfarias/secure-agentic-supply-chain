@@ -8,6 +8,8 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
+from supplychain.orchestrator.adapters.memory_claims import InMemoryTaskClaims
+from supplychain.orchestrator.application.claims import Claim
 from supplychain.orchestrator.application.jobs import Delivery, Job
 
 
@@ -55,6 +57,13 @@ class InMemoryJobQueue:
                 if held is not None and held[1] == consumer:
                     self._pending[d.receipt] = (held[0], consumer, now)
 
+    def release(self, consumer: str, deliveries: Sequence[Delivery]) -> None:
+        with self._lock:
+            for d in deliveries:
+                held = self._pending.get(d.receipt)
+                if held is not None and held[1] == consumer:  # idle "forever": any reclaim takes it
+                    self._pending[d.receipt] = (held[0], consumer, float("-inf"))
+
     def ack(self, delivery: Delivery) -> None:
         with self._lock:
             self._pending.pop(delivery.receipt, None)
@@ -73,14 +82,25 @@ class InMemoryJobQueue:
 
 
 class InMemoryResults:
-    def __init__(self) -> None:
+    """Results; with ``claims``, a result fenced by a claim is stored only while that claim is current."""
+
+    def __init__(self, claims: InMemoryTaskClaims | None = None) -> None:
+        self._claims = claims
         self._results: dict[str, dict[str, Any]] = {}
         self._failures: dict[str, int] = {}
         self._lock = threading.Lock()
 
-    def put(self, job_id: str, result: Mapping[str, Any]) -> None:
-        with self._lock:
-            self._results[job_id] = dict(result)
+    def put(self, job_id: str, result: Mapping[str, Any], fence: Claim | None = None) -> bool:
+        def store() -> None:
+            with self._lock:
+                self._results[job_id] = dict(result)
+
+        if fence is None:
+            store()
+            return True
+        if self._claims is None:
+            raise ValueError("a fenced result needs the claims it is fenced by")
+        return self._claims.fenced(fence, store)
 
     def get(self, job_id: str) -> dict[str, Any] | None:
         with self._lock:

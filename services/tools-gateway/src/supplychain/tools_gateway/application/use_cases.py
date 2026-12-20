@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from statistics import fmean
 
-from supplychain.domain.approval import APPROVAL_TTL, Decision, PendingAction
+from supplychain.domain.approval import APPROVAL_TTL, ApprovalRecord, Decision, PendingAction, Status
 from supplychain.domain.catalog import Sku
 from supplychain.domain.errors import InvalidIdentifierError
 from supplychain.domain.identifiers import Cpf
@@ -20,6 +20,7 @@ from supplychain.domain.procurement import MAX_REORDER_QTY, MIN_REORDER_QTY, Reo
 from supplychain.domain.quality import InspectionResult
 from supplychain.security.idempotency import IdempotencyStore
 from supplychain.tools_gateway.application.dto import (
+    ApprovalStatusView,
     CustomerOrdersView,
     DecisionView,
     DeliveryDetailsView,
@@ -32,17 +33,17 @@ from supplychain.tools_gateway.application.dto import (
 )
 from supplychain.tools_gateway.application.errors import (
     AlreadyDecidedError,
+    IntegrityError,
     InvalidInputError,
     NotFoundError,
 )
 from supplychain.tools_gateway.application.ports import (
+    ApprovalLedger,
     CustomerRepository,
     DriverRepository,
     InspectionRepository,
     InventoryRepository,
     OrderRepository,
-    PendingActions,
-    ReorderLog,
     SupplierRepository,
 )
 
@@ -182,7 +183,7 @@ class SupplierQualitySummary:
 
 
 class RequestReorder:
-    """Ask for a restock. Nothing is written: a pending action waits for a human (P04, ADR 0018).
+    """Ask for a restock. Nothing is written: an approval record waits for a human (P04, P15; ADR 0018, 0027).
 
     ``requested_by`` comes from the caller's token, never from the model. ``request_key`` (P12, ADR 0019) is
     the caller's idempotency key for the whole question, a queue message id for example: with it, the same
@@ -191,13 +192,13 @@ class RequestReorder:
     def __init__(
         self,
         inventory: InventoryRepository,
-        actions: PendingActions,
+        ledger: ApprovalLedger,
         clock: Callable[[], datetime],
         ttl: timedelta = APPROVAL_TTL,
         idempotency: IdempotencyStore | None = None,
     ) -> None:
         self._inventory = inventory
-        self._actions = actions
+        self._ledger = ledger
         self._clock = clock
         self._ttl = ttl
         self._idempotency = idempotency
@@ -206,7 +207,8 @@ class RequestReorder:
         code = _sku(sku)
         if not MIN_REORDER_QTY <= qty <= MAX_REORDER_QTY:
             raise InvalidInputError(f"quantity must be between {MIN_REORDER_QTY} and {MAX_REORDER_QTY}")
-        if self._inventory.get(code) is None:
+        item = self._inventory.get(code)
+        if item is None:
             raise NotFoundError("SKU")
         now = self._clock()
         action = PendingAction(
@@ -222,14 +224,20 @@ class RequestReorder:
             replay = self._replay(self._idempotency, key, action, now)
             if replay is not None:
                 return replay
+        evidence: dict[str, str | int] = {
+            "stock": item.stock,
+            "reorder_point": item.reorder_point,
+            "supplier_id": item.supplier_id,
+        }
+        record = ApprovalRecord.requested(action, evidence)
         try:
-            self._actions.add(action)
+            self._ledger.request(record)
         except Exception:
             if key and self._idempotency is not None:
                 self._idempotency.forget(key)  # nothing was created: let a retry create it
             raise
         audit.info("approval %s requested by %s: reorder", action.id, requested_by)
-        return PendingView.of(action)
+        return PendingView.of(record)
 
     def _replay(
         self, idempotency: IdempotencyStore, key: str, action: PendingAction, now: datetime
@@ -244,7 +252,7 @@ class RequestReorder:
             if first is None:
                 return None
             first_id, _, expires = first.partition("|")
-            found = self._actions.get(first_id)
+            found = self._ledger.get(first_id)
             if found is not None:
                 audit.info("approval %s: repeated request by %s, nothing new", first_id, action.requested_by)
                 return PendingView.of(found, replayed=True)
@@ -264,44 +272,71 @@ def _idempotency_key(requested_by: str, request_key: str, sku: str, qty: int) ->
 
 
 class ListPending:
-    def __init__(self, actions: PendingActions) -> None:
-        self._actions = actions
+    def __init__(self, ledger: ApprovalLedger) -> None:
+        self._ledger = ledger
 
     def __call__(self) -> list[PendingView]:
-        return [PendingView.of(a) for a in self._actions.pending()]
+        return [PendingView.of(r) for r in self._ledger.pending()]
 
 
 PAST = {Decision.APPROVE: "approved", Decision.REJECT: "rejected"}
 
 
 class DecideAction:
-    """A human's decision on a pending action. Not a tool: reachable only through the approval routes.
+    """A human's decision on an approval record. Not a tool: reachable only through the approval routes.
 
-    The decision is recorded once (set-if-absent), and only the first approval writes: the pending id is the
-    write's idempotency key, so a double click or a retry never orders twice."""
+    The decision and the order it causes are one atomic step in the ledger (P15, ADR 0027): a crash or a
+    failed write leaves the record pending and no order, never one without the other. The approval id is the
+    order's idempotency key, so a double click or a retry never orders twice."""
 
-    def __init__(self, actions: PendingActions, log: ReorderLog, clock: Callable[[], datetime]) -> None:
-        self._actions = actions
-        self._log = log
+    def __init__(self, ledger: ApprovalLedger, clock: Callable[[], datetime]) -> None:
+        self._ledger = ledger
         self._clock = clock
 
     def __call__(self, action_id: str, decision: Decision, decided_by: str) -> DecisionView:
-        action = self._actions.get(action_id)
-        if action is None:
-            raise NotFoundError("approval")
-        if not self._actions.decide(action_id, decision, decided_by):
-            raise AlreadyDecidedError
+        action = self._check(self._ledger.get(action_id)).action
         sku, qty = str(action.payload["sku"]), int(action.payload["qty"])
-        if decision is Decision.APPROVE:
-            try:
-                self._log.add(
-                    ReorderRequest(Sku(sku), qty, action.requested_by, self._clock(), action.id, decided_by)
-                )
-            except Exception:
-                self._actions.undecide(action_id)  # nothing was written: the human can press Approve again
-                raise
+        now = self._clock()
+        order = (
+            ReorderRequest(Sku(sku), qty, action.requested_by, now, action.id, decided_by)
+            if decision is Decision.APPROVE
+            else None
+        )
+        if not self._ledger.decide(action_id, decision, decided_by, now, order):
+            self._check(self._ledger.get(action_id))
+            raise AlreadyDecidedError  # it was pending a moment ago: someone else decided first
         audit.info("approval %s %s by %s", action.id, PAST[decision], decided_by)
         return DecisionView(action.id, decision.value, decided_by, sku, qty)
+
+    @staticmethod
+    def _check(record: ApprovalRecord | None) -> ApprovalRecord:
+        if record is None:
+            raise NotFoundError("approval")
+        if record.status is not Status.PENDING:
+            raise AlreadyDecidedError
+        if not record.intact():
+            audit.warning("approval %s refused: stored arguments changed", record.action.id)
+            raise IntegrityError
+        return record
+
+
+class GetApprovalStatus:
+    """A tool: the status of an approval the caller asked for (P15, ADR 0027). Read-only.
+
+    Another caller's approval answers exactly like an unknown id: the tool does not tell one agent what
+    another one asked for, nor that the id exists."""
+
+    def __init__(self, ledger: ApprovalLedger) -> None:
+        self._ledger = ledger
+
+    def __call__(self, approval_id: str, requested_by: str) -> ApprovalStatusView:
+        record = self._ledger.get(approval_id) if _APPROVAL_ID.fullmatch(approval_id) else None
+        if record is None or record.action.requested_by != requested_by:
+            raise NotFoundError("approval")
+        return ApprovalStatusView.of(record)
+
+
+_APPROVAL_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")  # what secrets.token_urlsafe gives; never a key path
 
 
 class GetDeliveryDetails:
@@ -366,5 +401,6 @@ class UseCases:
     get_inspections: GetInspections
     supplier_quality_summary: SupplierQualitySummary
     request_reorder: RequestReorder
+    get_approval_status: GetApprovalStatus
     get_delivery_details: GetDeliveryDetails
     find_orders_by_customer_cpf: FindOrdersByCustomerCpf

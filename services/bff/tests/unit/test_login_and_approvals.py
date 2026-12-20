@@ -223,3 +223,14 @@ def test_concurrent_requests_near_expiry_refresh_once():
     for t in threads:
         t.join()
     assert idp.refreshed == ["sergio-refresh"]  # a rotated refresh token is used once
+
+
+def test_pending_list_carries_the_evidence():
+    """The supervisor decides on what the gateway read, so the list keeps the gateway's evidence whole."""
+    login, _, _, _ = make()
+    gateway = FakeApprovals()
+    evidence = {"stock": 3, "reorder_point": 10, "supplier_id": "SUP-001"}
+    gateway.items[0]["evidence"] = evidence
+    session = sign_in(login, "sergio-code")
+    [item] = ListApprovals(login, gateway)(session)
+    assert item["evidence"] == evidence

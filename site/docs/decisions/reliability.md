@@ -1,6 +1,6 @@
 # Reliability and cost control: a request budget, retries with a breaker, idempotent tools
 
-<small>ADRs [0017](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0017-request-budget.md), [0019](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0019-async-execution-and-idempotency.md), [0020](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0020-resilience-retry-breaker-fallback.md)</small>
+<small>ADRs [0017](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0017-request-budget.md), [0019](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0019-async-execution-and-idempotency.md), [0020](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0020-resilience-retry-breaker-fallback.md), [0028](https://github.com/oseiasdfarias/secure-agentic-supply-chain/blob/develop/docs/adr/0028-task-claims-and-fencing.md)</small>
 
 ## 1. The business problem
 An agent loop has no natural end:
@@ -39,6 +39,7 @@ The agent loop is Strands' event loop. Tool calls go over MCP to the gateway, an
     - Each question gets a request key, sent with every tool call.
     - The gateway stores key + tool + arguments → result for 7 days, so a retried write returns the first result.
     - With that in place, async execution through a queue and a worker needs no change to the agent.
+- **One owner per session (ADR 0028).** A worker claims the session (a 120 s lease renewed while it works), and every result it stores is fenced by the claim's token, which rises with each new owner. A worker that stalls and wakes up late writes nothing. Measured: 1000 rounds of 8 workers, 0 with two owners; 200 late writes, 0 accepted.
 
 ## 5. Measured numbers
 | What | Value |

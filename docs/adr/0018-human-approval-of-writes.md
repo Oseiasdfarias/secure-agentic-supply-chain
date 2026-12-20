@@ -1,6 +1,6 @@
 # ADR 0018 — Authorization is not approval: a person decides every write the agent asks for
 
-- **Status:** accepted · 2026-12-17 · backlog P04
+- **Status:** accepted · 2026-12-17 · backlog P04 · superseded in part by [ADR 0027](0027-approval-as-a-record.md): the decision and the order are now one atomic step, and the record is kept
 
 ## Context
 `inventory___request_reorder` needed the `supplychain/write` scope, and the gateway took the caller's identity from the token, never from the model ([ADR 0005](0005-oauth2-jwt-and-per-tool-scopes.md)). Once authorized, though, the write ran at once, on the model's decision. A supervisor's chat token carries `write`, so a poisoned document or a confused 3B model could order 500 units in that supervisor's name. Scopes answer "may this caller do it?"; nobody answered "should it happen now?". OWASP LLM06 (*excessive agency*) is exactly this gap.

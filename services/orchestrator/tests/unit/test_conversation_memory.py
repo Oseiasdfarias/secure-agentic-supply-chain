@@ -151,3 +151,14 @@ def test_a_flagged_reply_is_not_remembered():
     assert ("prompt_attack", "flagged") in actions(answer)
     assert store.events == []
     assert scheduler.scheduled == []
+
+
+@pytest.mark.parametrize("blank", ["", "  \n "])
+def test_an_empty_answer_is_said_and_never_remembered(blank):
+    """Seen with qwen2.5:3b: a blank bubble in the panel, then a blank turn in the next prompt's history."""
+    ask, store, scheduler, _ = setup(blank)
+    answer = ask("oi", ANALYST, ANALYST_CREDS, session_id="s1")
+    assert "ask again" in answer.text
+    assert ("model", "empty") in actions(answer)
+    assert store.events == []
+    assert scheduler.scheduled == []

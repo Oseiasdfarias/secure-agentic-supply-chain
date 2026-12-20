@@ -1,4 +1,4 @@
-"""One contract for every JobQueue + Results: in-memory always, Valkey Streams with RUN_INTEGRATION=1."""
+"""One contract for every JobQueue + Results: in-memory and fakeredis always; Valkey: RUN_INTEGRATION=1."""
 
 import os
 import secrets
@@ -38,7 +38,20 @@ def valkey():
     )
 
 
-FACTORIES = [pytest.param(lambda: (InMemoryJobQueue(), InMemoryResults()), id="in-memory")]
+def fake_valkey():
+    """The Valkey adapters on fakeredis: the stream commands run on every check, without a server."""
+    import fakeredis
+
+    from supplychain.orchestrator.adapters.valkey_queue import ValkeyJobQueue, ValkeyResults
+
+    client = fakeredis.FakeRedis()
+    return ValkeyJobQueue(client), ValkeyResults(client)
+
+
+FACTORIES = [
+    pytest.param(lambda: (InMemoryJobQueue(), InMemoryResults()), id="in-memory"),
+    pytest.param(fake_valkey, id="fake-valkey"),
+]
 if INTEGRATION:
     FACTORIES.append(pytest.param(valkey, id="valkey", marks=pytest.mark.integration))
 
@@ -106,3 +119,12 @@ def test_touch_resets_the_idle_time_of_held_deliveries(backend):
     time.sleep(0.05)
     queue.touch("c1", taken)
     assert queue.reclaim("c2", 40, 10) == []  # still held: idle was reset
+
+
+def test_a_released_delivery_is_taken_by_the_next_reclaim_at_once(backend):
+    queue, _ = backend
+    queue.publish(Job("j1", "s", {}))
+    taken = queue.receive("c1", 10, 100)
+    queue.release("c1", taken)
+    again = queue.reclaim("c2", 600_000, 10)  # the production idle time: no waiting it out
+    assert [d.job.id for d in again] == ["j1"]
