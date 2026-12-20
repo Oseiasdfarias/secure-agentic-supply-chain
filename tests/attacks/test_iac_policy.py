@@ -111,18 +111,50 @@ def test_state_tables_are_encrypted_with_pitr_and_ttl(name, key):
     assert has_ttl is (name == "approvals")
 
 
-def test_runtime_reaches_only_the_three_tables():
-    runtime = TF["runtime.tf"]
-    statement = re.split(r'sid\s*=\s*"OwnStateTables"', runtime)[1].split("\n  }\n")[0]
-    actions = set(re.findall(r'"(dynamodb:\w+)"', statement))
-    assert actions == {
+def _statement(sid: str) -> str:
+    return re.split(rf'sid\s*=\s*"{sid}"', TF["runtime.tf"])[1].split("\n  }\n")[0]
+
+
+def _attached(policy: str) -> str:
+    return TF["runtime.tf"].split(f'resource "aws_iam_role_policy" "{policy}"')[1].split("\n}\n")[0]
+
+
+def test_each_runtime_has_its_own_role():
+    assert re.search(
+        r'resource "aws_iam_role" "runtime" \{\s*for_each\s*= aws_ecr_repository.service', TF["runtime.tf"]
+    )
+
+
+def test_only_the_gateway_reaches_approvals_and_orders():
+    """Review finding (P15): with one shared role, the orchestrator could mark its own approval approved."""
+    statement = _statement("ApprovalsAndOrders")
+    assert set(re.findall(r'"(dynamodb:\w+)"', statement)) == {
         "dynamodb:GetItem",
         "dynamodb:PutItem",
         "dynamodb:UpdateItem",
         "dynamodb:Scan",
         "dynamodb:ConditionCheckItem",
     }
-    for table in STATE_TABLES:
-        assert f"aws_dynamodb_table.{table}.arn" in statement
+    assert re.findall(r"aws_dynamodb_table\.(\w+)\.arn", statement) == ["approvals", "reorder_requests"]
+    assert 'aws_iam_role.runtime["tools-gateway"]' in _attached("gateway_state")
+
+
+def test_only_the_orchestrator_reaches_the_task_claims():
+    statement = _statement("TaskClaims")
+    assert set(re.findall(r'"(dynamodb:\w+)"', statement)) == {
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:ConditionCheckItem",
+    }
+    assert re.findall(r"aws_dynamodb_table\.(\w+)\.arn", statement) == ["task_claims"]
+    assert 'aws_iam_role.runtime["orchestrator"]' in _attached("orchestrator_state")
+
+
+def test_the_shared_runtime_policy_reaches_no_table():
+    shared = TF["runtime.tf"].split('data "aws_iam_policy_document" "runtime"')[1].split("\n}\n")[0]
+    assert "dynamodb" not in shared
+    tables = set(re.findall(r"aws_dynamodb_table\.(\w+)\.arn", TF["runtime.tf"]))
+    assert tables == set(STATE_TABLES)
     assert '"dynamodb:*"' not in ALL_TF
     assert "dynamodb:DeleteItem" not in ALL_TF  # a record is never deleted by the agents, only expired

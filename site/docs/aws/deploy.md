@@ -160,7 +160,9 @@ Each runtime's **IAM role** gets only what it uses:
 |---|---|
 | orchestrator | `bedrock:InvokeModel` (its model), `bedrock:ApplyGuardrail`, memory event and record APIs on its memory, the vault secrets |
 | specialist | `bedrock:Retrieve` on its knowledge base, `bedrock:InvokeModel` (its model) |
-| both | write logs to their own CloudWatch log group |
+| tools-gateway | the `approvals` and `reorder_requests` tables (P15): get, put, update, scan, condition check; no delete |
+| orchestrator, again | the `task_claims` table (P16): get, put, update, condition check; no scan, no delete |
+| all | write logs to their own CloudWatch log group |
 
 Neither role can manage resources or read the other's secrets.
 
