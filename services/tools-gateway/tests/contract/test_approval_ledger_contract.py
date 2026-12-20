@@ -72,6 +72,22 @@ def fake_valkey(clock: Clock):
     return _valkey_ledger(fakeredis.FakeRedis(), clock)
 
 
+class Serialized:
+    """moto checks a transaction's conditions and applies it without a lock: 8 threads can both pass (11 of 40
+    runs, measured). DynamoDB itself serializes conditional writes to one item, so the test does too."""
+
+    def __init__(self, client) -> None:
+        self._client = client
+        self._lock = threading.Lock()
+
+    def transact_write_items(self, **kwargs):
+        with self._lock:
+            return self._client.transact_write_items(**kwargs)
+
+    def __getattr__(self, name: str):
+        return getattr(self._client, name)
+
+
 def dynamodb(clock: Clock):
     import json
 
@@ -82,7 +98,7 @@ def dynamodb(clock: Clock):
 
     mock = mock_aws()
     mock.start()
-    client = boto3.client("dynamodb", region_name="us-east-1")
+    client = Serialized(boto3.client("dynamodb", region_name="us-east-1"))
     create_tables(client)
     ledger = DynamoApprovalLedger(client, clock)
     ledger._mock = mock  # stopped by the fixture
