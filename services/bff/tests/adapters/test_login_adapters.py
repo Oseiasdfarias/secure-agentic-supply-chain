@@ -132,3 +132,11 @@ def test_approval_id_cannot_escape_the_route():
     with pytest.raises(NotFoundError):
         client.decide(Credentials("person"), "../mcp", "approve")
     assert seen == []
+
+
+def test_a_conflict_without_the_gateways_json_is_already_decided():
+    """A proxy's 409 page is not JSON: the supervisor sees "already decided", not a server error."""
+    page = httpx.MockTransport(lambda request: httpx.Response(409, text="<html>Conflict</html>"))
+    client = HttpApprovals(httpx.Client(base_url="http://gw", transport=page))
+    with pytest.raises(AlreadyDecidedError):
+        client.decide(Credentials("person"), "a1", "approve")
