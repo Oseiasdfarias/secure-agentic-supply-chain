@@ -114,6 +114,23 @@ def test_the_gateway_may_delete_idempotency_keys_and_nothing_else():
         gateway.delete("pii:acl-probe:fwd:x")
 
 
+def test_the_gateways_list_and_script_grants_reach_approval_keys_only():
+    """P15 review: +rpush/+lrange/+evalsha sit in an ~approval:* selector, not beside ~pii:*."""
+    import redis
+    from contract.test_vault_contract import env_value
+
+    gateway = redis.Redis(
+        host="127.0.0.1", port=6379, username="gateway", password=env_value("VALKEY_GATEWAY_PASSWORD")
+    )
+    gateway.rpush("approval:acl-probe:orders", "1")
+    gateway.expire("approval:acl-probe:orders", 60)  # the gateway cannot delete approval keys
+    assert gateway.lrange("approval:acl-probe:orders", 0, -1) == [b"1"]
+    with pytest.raises(redis.exceptions.NoPermissionError):
+        gateway.rpush("pii:acl-probe:fwd:list", "1")
+    with pytest.raises(redis.exceptions.NoPermissionError):
+        gateway.lrange("pii:acl-probe:fwd:list", 0, -1)
+
+
 def test_the_orchestrator_may_read_the_vaults_epoch(vaults):
     gateway, orchestrator, _ = vaults
     assert orchestrator.epoch() == orchestrator.epoch() == gateway.epoch()
