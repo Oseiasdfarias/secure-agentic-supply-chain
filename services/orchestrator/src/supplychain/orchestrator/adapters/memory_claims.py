@@ -70,6 +70,16 @@ class InMemoryTaskClaims:
             }
             return True
 
+    def fenced(self, claim: Claim, write: Callable[[], None]) -> bool:
+        """Run ``write`` only while ``claim`` is current, under the same lock: a fenced write in memory."""
+        now = self._clock()
+        with self._lock:
+            row = self._rows.get(claim.resource)
+            if row is None or not _current(row, claim, now):
+                return False
+            write()
+            return True
+
     def last_done(self, resource: str) -> Mapping[str, str] | None:
         with self._lock:
             row = self._rows.get(resource)
