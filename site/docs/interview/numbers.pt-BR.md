@@ -77,7 +77,7 @@ Todo número que um entrevistador pode pedir, com o relatório de onde ele vem. 
 ## Como citar os números
 
 - **Comece pela comparação, não pelo valor absoluto.**
-    - "A cascata levou o recall do guardrail de 0,61 a 0,95 num hold-out" é uma decisão.
+    - "A cascata levou o recall do guardrail de 0,61 a 0,95 em 116 casos, e de 0 a 0,83 no hold-out" é uma decisão.
     - "Recall de 0,95" sozinho é vanglória.
 - **Dê o tamanho do dataset junto com o número.** Por exemplo, 20 casos de agente ou 116 de guardrail. Conjuntos pequenos são portões de regressão, não benchmarks, e dizer isso primeiro gera confiança.
 - **Tenha um resultado surpreendente pronto:**

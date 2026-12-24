@@ -62,7 +62,7 @@ The grey-zone cascade, which calls the model only when the heuristic is unsure, 
 - It is tested offline with botocore's Stubber.
 
 ## 8. How to tell it
-- **30 seconds:** "Cheap deterministic checks first, then a small model judge in a cascade. Recall went from 0.61 to 0.95 on a hold-out set, for 3.6 s a text on CPU. The same policy file builds the Bedrock Guardrail, and Bedrock plugs into the same port."
+- **30 seconds:** "Cheap deterministic checks first, then a small model judge in a cascade. Recall went from 0.61 to 0.95 on 116 cases, and from 0 to 0.83 on the hold-out, for 3.6 s a text on CPU. The same policy file builds the Bedrock Guardrail, and Bedrock plugs into the same port."
 - **2 minutes:**
     - why heuristics alone fail on paraphrases;
     - why a judge alone is slow and itself attackable;

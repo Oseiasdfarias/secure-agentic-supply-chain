@@ -62,7 +62,7 @@ A cascata de zona cinzenta, que chama o modelo só quando a heurística está em
 - Ele é testado offline com o Stubber do botocore.
 
 ## 8. Como contar
-- **30 segundos:** "Verificações baratas e determinísticas primeiro, depois um juiz pequeno em cascata. O recall foi de 0,61 a 0,95 num hold-out, a 3,6 s por texto em CPU. O mesmo arquivo de política constrói o Bedrock Guardrail, e o Bedrock entra na mesma porta."
+- **30 segundos:** "Verificações baratas e determinísticas primeiro, depois um juiz pequeno em cascata. O recall foi de 0,61 a 0,95 em 116 casos, e de 0 a 0,83 no hold-out, a 3,6 s por texto em CPU. O mesmo arquivo de política constrói o Bedrock Guardrail, e o Bedrock entra na mesma porta."
 - **2 minutos:**
     - por que só a heurística falha nas paráfrases;
     - por que só o juiz é lento e também atacável;

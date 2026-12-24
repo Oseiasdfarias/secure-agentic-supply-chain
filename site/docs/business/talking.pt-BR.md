@@ -51,7 +51,7 @@
 
 **Segurança**
 
-- *A IA pode ser enganada para vazar?* Os ataques conhecidos são bloqueados pela heurística, e as paráfrases por um modelo juiz pequeno em cascata (recall 0,95 num hold-out, com três ataques ainda passando). As defesas estruturais limitam o dano do que passa: pseudônimos, escopos, um especialista somente leitura, nenhuma rota de saída. Diga o limite antes que o encontrem.
+- *A IA pode ser enganada para vazar?* Os ataques conhecidos são bloqueados pela heurística, e as paráfrases por um modelo juiz pequeno em cascata (recall 0,95 no conjunto de teste inteiro e 0,83 no hold-out, com três ataques ainda passando). As defesas estruturais limitam o dano do que passa: pseudônimos, escopos, um especialista somente leitura, nenhuma rota de saída. Diga o limite antes que o encontrem.
 - *E se o provedor do modelo for invadido?* O provedor só guarda pseudônimos.
 
 **Operações**

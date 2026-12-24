@@ -80,7 +80,7 @@ A memória é um caminho clássico para o **envenenamento de memória**: o que �
 
 O guardrail é uma **cadeia de responsabilidade**: uma lista ordenada de etapas, em que cada uma inspeciona o texto e pode bloqueá-lo, mascarar parte dele ou sinalizá-lo. As etapas cobrem palavras proibidas, ataques ao prompt, credenciais, expressões regulares próprias e filtros de conteúdo. A configuração usa os mesmos nomes de campo de uma requisição `CreateGuardrail` do Amazon Bedrock, e cada etapa adiciona um evento ao trace.
 
-As etapas de ataque ao prompt e de conteúdo ficam atrás de interfaces. A heurística decide primeiro; um modelo juiz pequeno (ou, na AWS, o Bedrock Guardrails) decide o que ela deixa em aberto, em cascata. O recall foi de 0,61 a 0,95 num hold-out ([Guardrails](decisions/guardrails.md)).
+As etapas de ataque ao prompt e de conteúdo ficam atrás de interfaces. A heurística decide primeiro; um modelo juiz pequeno (ou, na AWS, o Bedrock Guardrails) decide o que ela deixa em aberto, em cascata. O recall foi de 0,61 a 0,95 nos 116 casos, e de 0 a 0,83 no hold-out ([Guardrails](decisions/guardrails.md)).
 
 ## Agentes independentes do modelo
 

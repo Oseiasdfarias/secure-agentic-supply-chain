@@ -80,7 +80,7 @@ Memory is a classic path for **memory poisoning**: whatever is stored is replaye
 
 The guardrail is a **chain of responsibility**: an ordered list of steps that each inspect the text and may block it, mask part of it, or flag it. The steps cover denied words, prompt attacks, credentials, custom regexes and content filters. Their configuration uses the same field names as an Amazon Bedrock `CreateGuardrail` request, and each step adds a trace event.
 
-The prompt-attack and content steps sit behind interfaces. Heuristics decide first; a small judge model (or, on AWS, Bedrock Guardrails) decides what they leave open, in a cascade. Recall went from 0.61 to 0.95 on a hold-out set ([Guardrails](decisions/guardrails.md)).
+The prompt-attack and content steps sit behind interfaces. Heuristics decide first; a small judge model (or, on AWS, Bedrock Guardrails) decides what they leave open, in a cascade. Recall went from 0.61 to 0.95 on all 116 cases, and from 0 to 0.83 on the hold-out ([Guardrails](decisions/guardrails.md)).
 
 ## Model-agnostic agents
 

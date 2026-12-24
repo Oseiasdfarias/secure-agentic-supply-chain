@@ -51,7 +51,7 @@
 
 **Security**
 
-- *Can the AI be tricked into leaking?* Known attacks are blocked by heuristics, and paraphrases by a small judge model in a cascade (recall 0.95 on a hold-out set, with three attacks still passing). The structural defenses limit the damage of what gets through: pseudonyms, scopes, a read-only specialist, no route out. Name the limit before they find it.
+- *Can the AI be tricked into leaking?* Known attacks are blocked by heuristics, and paraphrases by a small judge model in a cascade (recall 0.95 on the whole test set and 0.83 on the hold-out, with three attacks still passing). The structural defenses limit the damage of what gets through: pseudonyms, scopes, a read-only specialist, no route out. Name the limit before they find it.
 - *What if the model provider is breached?* The provider only ever holds pseudonyms.
 
 **Operations**
